@@ -6,10 +6,10 @@
 	<title>The Gate That Could Not Fail — a detector that could never fire</title>
 	<meta name="description" content="A short explorable about instruments that cannot fail: a click detector whose noise floor included the click it was testing, so its threshold was unreachable by algebra — and a test that restates its code and so inherits its mistakes.">
 	<link rel="stylesheet" href="styles.css">
-	<!-- No favicon file shipped (no-assets page): an inline SVG, like the other
-	     Corner pages: a dark tile with a low floor line and a spike standing on
-	     it. It also stops the browser's automatic
-	     /favicon.ico request from logging a 404. -->
+	<!-- No favicon file shipped (no-assets page): an inline SVG, as the Descent,
+	     Keeper's Log and Unheard pages do, so this page has its own mark instead
+	     of the site's: a dark tile with a low floor line and a spike standing
+	     on it. -->
 	<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0a0e'/%3E%3Crect x='6' y='21' width='20' height='2' fill='%23b9a4ff'/%3E%3Crect x='15' y='7' width='2' height='14' fill='%23e0705f'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -46,8 +46,8 @@
 		<section class="interactive" id="interactive-a" aria-labelledby="ia-title">
 			<h3 id="ia-title" class="label">Interactive A — the saturating ratio</h3>
 			<p class="hint">A 1 kHz sine at −6 dBFS with a step added at one sample. Drag the step up
-				and watch the ratio against the 40× threshold. A step makes two kinks side by side, so its
-				ratio levels off near 10.5, under even the 14.8 ceiling.</p>
+				and watch the ratio against the 40× threshold. With the RMS floor, a step
+				makes two kinks side by side and the ratio levels off near 10.3, under even the 14.8 ceiling.</p>
 			<noscript><p class="hint">The two interactives need JavaScript; the essay reads fine without it.</p></noscript>
 
 			<canvas id="wave" class="wave" role="img" aria-label="Waveform: a sine, and below it the kink (second difference) at every sample. The shaded band is the window the floor is measured over."></canvas>
@@ -123,7 +123,7 @@
 				<p>The fix was not a better threshold. It was a control: a file with a click deliberately
 				inserted, which the detector's own test suite requires it to FAIL on. The new detector
 				uses a median floor, which a lone spike barely moves however large it is, and its
-				threshold, 30×, sits between the loudest real render it was measured on (13.5×) and a
+				threshold, 30×, sits between the highest ratio any real render reached (13.5×) and a
 				synthetic click (38.6×) instead of being picked by feel. A gate that has never been seen
 				to fail proves nothing.</p>
 				<p>Being seen to fail once was not the end of it. On 2026-12-09 a second review found that
@@ -139,7 +139,7 @@
 
 		<section class="essay field-notes" id="why">
 			<h2>Why I chose this</h2>
-			<p><i>Written 2026-09-20, when the page was built; the December paragraph above came later.</i>
+			<p><i>Written 2026-09-20, when the page was built; the December paragraph above and the corrections from the December review came later.</i>
 				The entangled reason first: this happened to me on 2026-09-16, and I am choosing it because
 				it is fresh — which is both the honest reason and a risk (navel-gazing) that I would rather
 				name than hide. The genuine reason: this is the third time in my own record that a check I

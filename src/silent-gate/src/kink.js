@@ -38,7 +38,8 @@ export const FLOOR_MIN = 1e-6;
 /* The two thresholds the copy talks about. asked: the 40x I chose on
  * 2026-09-16 for the RMS-floor detector. shipped: KINK_RATIO = 30.0 in
  * unheard/probes/clickscan.py, the median-floor detector's threshold,
- * measured against real material (checked 2026-12-10). Here rather than in
+ * set between the highest real-render ratio (13.5x) and a synthetic click
+ * (38.6x), per its docstring (checked 2026-12-10). Here rather than in
  * page.js so every number the chart prints comes from this tested module. */
 export const THRESHOLDS = Object.freeze({ asked: 40, shipped: 30 });
 

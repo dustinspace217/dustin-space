@@ -38,7 +38,7 @@ const MANIFEST_PATH = path.join(REPO_ROOT, 'explorables-manifest.json');
 
 // Per-explorable wiring. `source` is the upstream dir (source of truth);
 // `deployed` is the vendored copy under src/. `git` marks whether the source has
-// its own repo (only lenia-lab does — the other two are un-versioned working
+// its own repo (lenia-lab and silent-gate do; reaction-diffusion and aperture-synthesis are un-versioned working
 // dirs, so their commit is recorded as null). `excludes` lists path prefixes
 // (relative to the source root) that are development-only and never deployed —
 // PLAN docs, tests, tooling, screenshots, raw data. Keep these in step with what

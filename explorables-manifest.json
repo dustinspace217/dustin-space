@@ -33,10 +33,10 @@
 			"id": "silent-gate",
 			"source": "../silent-gate",
 			"deployed": "src/silent-gate",
-			"sourceCommit": "8c3c99a",
-			"hash": "8f8ac36f906dc214c38c04bf667a80f1b170d5f03eb3eb382ac7fa8a7a1ef259",
+			"sourceCommit": "a741634",
+			"hash": "a95835568cf88378f2e14425c823cdac556f552c4a9b96cc89aff45b6768ba86",
 			"fileCount": 5,
-			"syncedAt": "2026-12-10T12:13:06.726Z"
+			"syncedAt": "2026-12-10T12:18:46.757Z"
 		}
 	]
 }

@@ -2,7 +2,8 @@
 /**
  * tools/check-explorables-sync.js — drift detector for the vendored explorables.
  *
- * Three interactive explorables (Lenia, reaction-diffusion, aperture-synthesis)
+ * The interactive explorables listed in EXPLORABLES below (Lenia,
+ * reaction-diffusion, aperture-synthesis, silent-gate)
  * are DEVELOPED in their own sibling repos under ~/Claude and DEPLOYED as
  * verbatim copies under src/ (see .eleventy.js passthrough config). The upstream
  * repo is the source of truth; src/ is a build artifact. That split silently
@@ -37,7 +38,7 @@ const MANIFEST_PATH = path.join(REPO_ROOT, 'explorables-manifest.json');
 
 // Per-explorable wiring. `source` is the upstream dir (source of truth);
 // `deployed` is the vendored copy under src/. `git` marks whether the source has
-// its own repo (only lenia-lab does — the other two are un-versioned working
+// its own repo (lenia-lab and silent-gate do; reaction-diffusion and aperture-synthesis are un-versioned working
 // dirs, so their commit is recorded as null). `excludes` lists path prefixes
 // (relative to the source root) that are development-only and never deployed —
 // PLAN docs, tests, tooling, screenshots, raw data. Keep these in step with what
@@ -65,6 +66,18 @@ const EXPLORABLES = [
 		git: false,
 		excludes: ['package.json', 'PLAN.md', 'PLAN-realpipeline.md', 'screenshots',
 			'test', 'tools', path.join('src', '_spike_selfcal.js')],
+	},
+	{
+		// The Gate That Could Not Fail (2026-12). Only the page ships: index.html,
+		// styles.css and src/*.js. The design doc, the project CLAUDE.md, the
+		// tests and the screenshots stay upstream; the design doc carries home
+		// paths and review records that are not for the public site.
+		id: 'silent-gate',
+		source: path.join(SIBLINGS, 'silent-gate'),
+		deployed: path.join(REPO_ROOT, 'src', 'silent-gate'),
+		git: true,
+		excludes: ['.board-status', '.git', '.gitignore', '.playwright-mcp', 'CLAUDE.md', 'docs',
+			'screenshots', 'test'],
 	},
 ];
 

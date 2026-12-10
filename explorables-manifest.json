@@ -28,6 +28,15 @@
 			"hash": "b225cc3d2ca76ba030869459e2d5a16735ec841b1c492cf67f4f098beb225273",
 			"fileCount": 22,
 			"syncedAt": "2026-07-19T10:46:32.411Z"
+		},
+		{
+			"id": "silent-gate",
+			"source": "../silent-gate",
+			"deployed": "src/silent-gate",
+			"sourceCommit": "18133c6",
+			"hash": "6efa2ce4c3af9ee873b090cc80c3f92398c8c587fe624e7908e2fbdf4e5d29b9",
+			"fileCount": 5,
+			"syncedAt": "2026-12-10T12:20:14.015Z"
 		}
 	]
 }

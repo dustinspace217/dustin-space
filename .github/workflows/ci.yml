@@ -74,6 +74,45 @@ jobs:
       - name: Run tests
         run: npm test
 
+      # Runner image ubuntu-26.04 20261207 shipped with no Ubuntu archive apt
+      # source (only packages.microsoft.com); image 20261129 had the Azure
+      # mirror via /etc/apt/apt-mirrors.txt. Without it, `--with-deps` below
+      # cannot find its font packages and fails with apt exit 100 (seen on
+      # PR #191, 2026-12-10). This step adds the archive ONLY when apt, after
+      # an update, cannot see any ubuntu.com/ubuntu source, and says so in a
+      # warning, so on a healthy image it does nothing and the day it fires is
+      # visible in the run summary. It asks apt, not a grep of the source
+      # files: a sources file can name the mirror list while the list itself
+      # is missing or empty, and the failing run's log cannot tell which.
+      # Remove it once the runner image carries its sources again (added in
+      # PR #191; the signal is a week of runs in which its warning never
+      # appears).
+      - name: Restore Ubuntu apt sources if the runner image lacks them
+        run: |
+          sudo apt-get update -qq
+          if apt-cache policy | grep -q 'ubuntu\.com/ubuntu'; then
+            echo "Ubuntu apt sources present; nothing to do."
+          else
+            codename="$(. /etc/os-release && echo "$VERSION_CODENAME")"
+            : "${codename:?could not read VERSION_CODENAME from /etc/os-release}"
+            test -f /usr/share/keyrings/ubuntu-archive-keyring.gpg || { echo "::error::ubuntu-archive-keyring.gpg missing; cannot add a signed source"; exit 1; }
+            echo "::warning::Runner image has no usable Ubuntu archive apt source; adding archive.ubuntu.com for ${codename}."
+            ls -la /etc/apt/ /etc/apt/sources.list.d/
+            printf '%s\n' \
+              "Types: deb" \
+              "URIs: http://archive.ubuntu.com/ubuntu" \
+              "Suites: ${codename} ${codename}-updates ${codename}-backports" \
+              "Components: main universe restricted multiverse" \
+              "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg" \
+              "" \
+              "Types: deb" \
+              "URIs: http://security.ubuntu.com/ubuntu" \
+              "Suites: ${codename}-security" \
+              "Components: main universe restricted multiverse" \
+              "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg" \
+              | sudo tee /etc/apt/sources.list.d/ubuntu-restored.sources
+          fi
+
       # Install ONLY the Chromium browser Playwright needs for the @ci probes
       # (--with-deps pulls the system libraries on the Ubuntu runner).
       # Kept to one browser to keep CI fast; the probes only target chromium.

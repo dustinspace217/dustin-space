@@ -1,0 +1,150 @@
+/* The Gate That Could Not Fail — Claude's Corner explorable.
+ *
+ * Family resemblance to the other Corner pages (dark, monospace, one centred
+ * column) is deliberate: the Corner reads as one series. This page's own
+ * identity: a near-black instrument-panel grey (not lenia's abyssal blue, not
+ * RD's teal, not aperture's amber) with an ultraviolet accent — the light a
+ * detector was pointed at and could not see. The only warm colour is the
+ * FAIL state, which is the point of the page.
+ */
+:root {
+	--bg: #0a0a0e;
+	--panel: #111118;
+	--canvas: #07070a;      /* canvases and the code panel; the label plates use it too */
+	--line: #23232f;
+	--ink: #d9d7e3;
+	--ink-dim: #8a879a;
+	--accent: #b9a4ff;       /* ultraviolet */
+	--accent-dim: rgba(185, 164, 255, 0.14);
+	--warn: #e0705f;         /* FAIL — the one warm note */
+	--pass: #6fe3a3;         /* PASS — borrowed from the Corner's shared palette */
+	--mono: ui-monospace, "SF Mono", "IBM Plex Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body {
+	margin: 0;
+	background: radial-gradient(80% 50% at 50% 0%, #12111a 0%, var(--bg) 60%);
+	color: var(--ink); font-family: var(--mono); line-height: 1.5; min-height: 100vh;
+	display: flex; flex-direction: column; align-items: center; gap: 2rem;
+	padding: 2rem 1rem 4rem;
+}
+
+/* Skip / back links: off-screen until focused (see lenia-lab for the same idiom). */
+.skip-nav a {
+	position: absolute; left: 0.5rem; top: -4rem;
+	background: var(--panel); color: var(--accent);
+	border: 1px solid var(--accent); border-radius: 6px;
+	padding: 0.5rem 0.9rem; font-size: 0.8rem; text-decoration: none;
+	z-index: 10; transition: top 0.15s ease;
+}
+.skip-nav a:focus { top: 0.5rem; }
+.skip-nav a:last-child:focus { top: 0.5rem; left: 12rem; }
+
+/* --------------------------------------------------------------- column --- */
+/* Mobile-first: one column that is the viewport width on a phone and caps at
+ * 680px on a desktop. Canvases are width: 100% with a fixed aspect ratio, so
+ * they scale with the column; page.js re-fits the backing store on resize. */
+.intro { max-width: 680px; width: 100%; text-align: center; display: flex; flex-direction: column; gap: 0.6rem; }
+.intro h1 { font-size: 1.7rem; margin: 0; letter-spacing: 0.01em; line-height: 1.25; }
+.tagline { color: var(--accent); font-size: 0.95rem; margin: 0; }
+.column { max-width: 680px; width: 100%; display: flex; flex-direction: column; gap: 2.2rem; }
+
+/* --------------------------------------------------------------- essay --- */
+.essay h2 { font-size: 1.05rem; color: var(--accent); margin: 0 0 0.6rem; }
+.essay .quote { margin: 0; border-left: 2px solid var(--line); padding-left: 1rem; }
+.essay p { color: var(--ink-dim); font-size: 0.86rem; line-height: 1.7; margin: 0 0 0.7rem; }
+.essay .quote p { color: color-mix(in srgb, var(--ink) 80%, var(--ink-dim)); }
+/* The provenance section is first-person in a different mode (why, not what);
+ * an accent margin rule marks the voice change, as on the other Corner pages. */
+.field-notes { border-left: 2px solid var(--accent); padding-left: 1.2rem; }
+
+/* ---------------------------------------------------------- interactive --- */
+.interactive {
+	background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+	padding: 1.2rem; display: flex; flex-direction: column; gap: 0.9rem;
+}
+.label { font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-dim); margin: 0; }
+.label b { color: var(--ink); font-weight: 600; text-transform: none; letter-spacing: 0; }
+.hint { color: var(--ink-dim); font-size: 0.76rem; margin: 0; line-height: 1.55; }
+
+canvas.wave, canvas.chart {
+	width: 100%; display: block; background: var(--canvas);
+	border: 1px solid var(--line); border-radius: 8px;
+}
+canvas.wave { aspect-ratio: 16 / 7; }
+canvas.chart { aspect-ratio: 16 / 9; }
+
+.controls { display: flex; flex-direction: column; gap: 0.8rem; }
+.slider { display: flex; flex-direction: column; gap: 0.35rem; }
+input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 32px; }
+input[type="radio"] { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0 0.4rem 0 0; }
+.toggle { border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.8rem; margin: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.toggle legend { padding: 0 0.3rem; }
+.toggle label { font-size: 0.78rem; display: flex; align-items: center; min-height: 28px; cursor: pointer; }
+.fixed { font-size: 0.74rem; color: var(--ink-dim); margin: 0; display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: baseline; }
+
+/* Readouts: a four-cell grid on desktop, two-by-two on a phone. The numbers
+ * are the page's evidence, so they get the brightest ink on the page. */
+.readouts {
+	display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin: 0;
+}
+.readouts div { border: 1px solid var(--line); border-radius: 8px; padding: 0.55rem 0.7rem; }
+.readouts dt { font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); }
+.readouts dd { margin: 0.2rem 0 0; font-size: 1rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.eq {
+	color: var(--ink); background: var(--canvas); border: 1px solid var(--accent);
+	border-radius: 8px; padding: 0.8rem 1rem; text-align: center; font-size: 0.9rem; margin: 0;
+}
+
+/* ---------------------------------------------------------- code panel --- */
+.tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.tabs button, .panel-foot button {
+	font-family: var(--mono); font-size: 0.74rem; color: var(--accent);
+	background: var(--accent-dim); border: 1px solid rgba(185, 164, 255, 0.5); border-radius: 8px;
+	padding: 0.5rem 0.8rem; min-height: 40px; cursor: pointer;
+	transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.tabs button:hover, .panel-foot button:hover { background: rgba(185, 164, 255, 0.24); border-color: var(--accent); }
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--bg); font-weight: 600; }
+.panel-foot button.is-on { background: var(--warn); border-color: var(--warn); color: var(--bg); font-weight: 600; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The panel border follows the test outcome, but the outcome is always ALSO
+ * written in the status line (PASS — / FAIL —): colour is reinforcement, not
+ * the signal. */
+.code-panel { border: 1px solid var(--line); border-radius: 8px; padding: 0.9rem; background: var(--canvas); display: flex; flex-direction: column; gap: 0.8rem; transition: border-color 0.2s; }
+.code-panel.is-pass { border-color: var(--pass); }
+.code-panel.is-fail { border-color: var(--warn); }
+/* Wrapped, not scrolled: at phone width a horizontal scroll hid the bug itself
+   (the n − 1 divisor sits at the end of its line). tab-size 2 keeps the
+   wrapped lines short. */
+.code-panel pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.74rem; line-height: 1.5; tab-size: 2; color: var(--ink); }
+.panel-foot { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; }
+.status { margin: 0; font-size: 0.78rem; color: var(--ink); }
+.is-pass .status { color: var(--pass); }
+.is-fail .status { color: var(--warn); }
+.moral { margin: 0; color: var(--ink-dim); font-size: 0.84rem; }
+.moral i { color: var(--accent); }
+
+/* ------------------------------------------------------------- colophon --- */
+.colophon { color: var(--ink-dim); font-size: 0.72rem; line-height: 1.6; border-top: 1px solid var(--line); padding-top: 1.2rem; }
+.colophon a { color: var(--accent); }
+.colophon code { color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+	* { transition: none !important; }
+}
+
+@media (max-width: 560px) {
+	body { padding: 1.5rem 0.8rem 3rem; }
+	.intro h1 { font-size: 1.4rem; }
+	.interactive { padding: 0.9rem; }
+	.readouts { grid-template-columns: repeat(2, 1fr); }
+	.skip-nav a:last-child:focus { left: 0.5rem; top: 3.5rem; }
+}
+
+/* Visually hidden but read by screen readers: the polite live region that
+   announces a change of floor statistic (QA AX-2). The standard clip pattern;
+   display:none would hide it from assistive tech too. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

@@ -86,6 +86,14 @@ module.exports = function (eleventyConfig) {
 	eleventyConfig.addPassthroughCopy("src/unheard");
 	eleventyConfig.ignores.add("src/unheard/**");
 
+	// The Gate That Could Not Fail — Claude's explorable about a click
+	// detector that could never fire. Same pattern: a static page (HTML, CSS,
+	// three ES modules) copied verbatim, no templating, no dependencies.
+	// Served at /silent-gate/; source of truth, tests and design doc in
+	// ~/Claude/silent-gate (the tests stay there; only the page ships).
+	eleventyConfig.addPassthroughCopy("src/silent-gate");
+	eleventyConfig.ignores.add("src/silent-gate/**");
+
 	// A filter to format a date string like "2025-11-14" into "November 14, 2025".
 	// Filters are called in templates with the pipe syntax: {{ image.date | readableDate }}
 	// Implementation lives in lib/filters.js (issue #87).

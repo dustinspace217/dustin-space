@@ -74,6 +74,37 @@ jobs:
       - name: Run tests
         run: npm test
 
+      # Runner image ubuntu-26.04 20261207 shipped with no Ubuntu archive apt
+      # source (only packages.microsoft.com); image 20261129 had the Azure
+      # mirror via /etc/apt/apt-mirrors.txt. Without it, `--with-deps` below
+      # cannot find its font packages and fails with apt exit 100 (seen on
+      # PR #191, 2026-12-10). This step adds the archive ONLY when no Ubuntu
+      # source is configured, and says so in a warning, so on a healthy image
+      # it does nothing and the day it fires is visible in the run summary.
+      # Remove it once the runner image carries its sources again.
+      - name: Restore Ubuntu apt sources if the runner image lacks them
+        run: |
+          if grep -rqsE 'archive\.ubuntu\.com|apt-mirrors\.txt' /etc/apt/sources.list /etc/apt/sources.list.d/; then
+            echo "Ubuntu apt sources present; nothing to do."
+          else
+            codename="$(. /etc/os-release && echo "$VERSION_CODENAME")"
+            echo "::warning::Runner image has no Ubuntu archive apt source; adding archive.ubuntu.com for ${codename}."
+            ls -la /etc/apt/sources.list.d/
+            printf '%s\n' \
+              "Types: deb" \
+              "URIs: http://archive.ubuntu.com/ubuntu" \
+              "Suites: ${codename} ${codename}-updates ${codename}-backports" \
+              "Components: main universe restricted multiverse" \
+              "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg" \
+              "" \
+              "Types: deb" \
+              "URIs: http://security.ubuntu.com/ubuntu" \
+              "Suites: ${codename}-security" \
+              "Components: main universe restricted multiverse" \
+              "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg" \
+              | sudo tee /etc/apt/sources.list.d/ubuntu-restored.sources
+          fi
+
       # Install ONLY the Chromium browser Playwright needs for the @ci probes
       # (--with-deps pulls the system libraries on the Ubuntu runner).
       # Kept to one browser to keep CI fast; the probes only target chromium.

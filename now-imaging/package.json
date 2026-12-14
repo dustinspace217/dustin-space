@@ -14,7 +14,7 @@
 		"lint": "eslint . --max-warnings 0"
 	},
 	"dependencies": {
-		"@aws-sdk/client-s3": "^3.1184.0"
+		"@aws-sdk/client-s3": "^3.1189.0"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

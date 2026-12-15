@@ -716,7 +716,8 @@
 		"target": "NGC 6992",
 		"catalog": "NGC 6992 / Cygnus Loop",
 		"tags": [
-			"supernova-remnant"
+			"supernova-remnant",
+			"emission-nebula"
 		],
 		"catalogs": [],
 		"featured": true,

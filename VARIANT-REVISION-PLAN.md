@@ -4,15 +4,15 @@
 > **Hierarchy**: Target → Variant(s) → Revision(s)
 > **Decided**: 2026-04-04
 
-## Status (updated 2026-08-06)
-Phase: 5 of 6 — COMPLETE (See Also cross-links; Phase 6 done earlier as part of the ingest rewrite)
-Done: all six phases; Phase 5 shipped extended (see deviation below) as commit d488f6a on `preview/see-also`
-Next: merge `preview/see-also` after Dustin reviews the QA synthesis
+## Status (updated 2026-12-15)
+Phase: 6 of 6 — COMPLETE, all open items closed
+Done: all six phases; Phase 5 (See Also cross-links) merged to main 2026-08-06 (07bc6a4); the Veil's empty strip fixed by #197 (closes #150)
+Next: nothing queued
 Blocked: nothing
 
 ## Phase 5 — open items (updated 2026-08-06 after Dustin's calls)
-- **TA-6 (product):** → filed as issue #150 with the three options (second
-  tag / curated `see_also` fallback / leave it). Still Dustin's call.
+- **TA-6 (product):** RESOLVED 2026-12-15 — Dustin chose option 1 of #150; the Veil
+  gained the `emission-nebula` tag (#197), so its Continue Exploring strip renders.
 - **AA-2 (visual):** RESOLVED — Dustin approved; badge text moved to
   `--text-primary` (commit 6941277, merged with the branch train).
 - **TA-4 residue (stale `_site/` leftovers):** Dustin declined the cleanup —
@@ -23,6 +23,8 @@ Blocked: nothing
   dustin.space — net effect: no HSTS stored by browsers. Fix is dashboard-only
   (SSL/TLS → Edge Certificates → HSTS): either set the zone HSTS to ~6 months
   or disable the zone toggle so the Pages header flows through.
+  RESOLVED (checked 2026-12-15): dustin.space now serves
+  `max-age=15552000; includeSubDomains`. No `preload` directive is set.
 
 ## Phase 5 Deviation (2026-08-06, Dustin-approved)
 Verification against live data showed the spec'd exact-`target` match renders on

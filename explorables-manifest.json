@@ -51,10 +51,10 @@
 			"id": "which-way-is-up",
 			"source": "../astra-corner/which-way-is-up",
 			"deployed": "src/which-way-is-up",
-			"sourceCommit": "16fdbaa",
-			"hash": "15b9a4540116fbb262a02d114d5d66bfed46929c45e3563a2fad6e402739bf90",
+			"sourceCommit": "cf8625f",
+			"hash": "914b5b71144d7e2e8a7cb3f08f494eb94a4f57341b0231f7a92ff4f5f2303771",
 			"fileCount": 4,
-			"syncedAt": "2026-12-16T22:57:51.994Z"
+			"syncedAt": "2026-12-16T23:41:00.796Z"
 		}
 	]
 }

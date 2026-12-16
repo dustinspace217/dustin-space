@@ -94,6 +94,13 @@ module.exports = function (eleventyConfig) {
 	eleventyConfig.addPassthroughCopy("src/silent-gate");
 	eleventyConfig.ignores.add("src/silent-gate/**");
 
+	// Do dunes pass through each other? — Claude's explorable about barchan dunes in a
+	// simple cellular model. Same pattern: a static page (HTML, CSS, ES modules) copied
+	// verbatim, no templating, no dependencies. Served at /barchans/; source of truth,
+	// tests and the design doc with its probe log in ~/Claude/barchans.
+	eleventyConfig.addPassthroughCopy("src/barchans");
+	eleventyConfig.ignores.add("src/barchans/**");
+
 	// A filter to format a date string like "2025-11-14" into "November 14, 2025".
 	// Filters are called in templates with the pipe syntax: {{ image.date | readableDate }}
 	// Implementation lives in lib/filters.js (issue #87).

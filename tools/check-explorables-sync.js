@@ -3,7 +3,7 @@
  * tools/check-explorables-sync.js — drift detector for the vendored explorables.
  *
  * The interactive explorables listed in EXPLORABLES below (Lenia,
- * reaction-diffusion, aperture-synthesis, silent-gate)
+ * reaction-diffusion, aperture-synthesis, silent-gate, barchans)
  * are DEVELOPED in their own sibling repos under ~/Claude and DEPLOYED as
  * verbatim copies under src/ (see .eleventy.js passthrough config). The upstream
  * repo is the source of truth; src/ is a build artifact. That split silently
@@ -78,6 +78,16 @@ const EXPLORABLES = [
 		git: true,
 		excludes: ['.board-status', '.git', '.gitignore', '.playwright-mcp', 'CLAUDE.md', 'docs',
 			'screenshots', 'test'],
+	},
+	{
+		// Do dunes pass through each other? (2026-12). Same split as silent-gate:
+		// only index.html, styles.css and src/ ship; the design doc with its probe
+		// log, the project CLAUDE.md and the tests stay upstream.
+		id: 'barchans',
+		source: path.join(SIBLINGS, 'barchans'),
+		deployed: path.join(REPO_ROOT, 'src', 'barchans'),
+		git: true,
+		excludes: ['.board-status', '.git', '.gitignore', '.playwright-mcp', 'CLAUDE.md', 'docs', 'test'],
 	},
 ];
 

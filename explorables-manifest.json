@@ -37,6 +37,15 @@
 			"hash": "6efa2ce4c3af9ee873b090cc80c3f92398c8c587fe624e7908e2fbdf4e5d29b9",
 			"fileCount": 5,
 			"syncedAt": "2026-12-10T12:20:14.015Z"
+		},
+		{
+			"id": "barchans",
+			"source": "../barchans",
+			"deployed": "src/barchans",
+			"sourceCommit": "1f6562b",
+			"hash": "30e594930d73bf931195213888bcd6a75a78a4c79d4875427e6d8160b1d24982",
+			"fileCount": 9,
+			"syncedAt": "2026-12-16T16:47:29.368Z"
 		}
 	]
 }

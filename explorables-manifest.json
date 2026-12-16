@@ -33,19 +33,19 @@
 			"id": "silent-gate",
 			"source": "../silent-gate",
 			"deployed": "src/silent-gate",
-			"sourceCommit": "18133c6",
-			"hash": "6efa2ce4c3af9ee873b090cc80c3f92398c8c587fe624e7908e2fbdf4e5d29b9",
+			"sourceCommit": "960f354",
+			"hash": "545cd4674e663d15131418f1766a1fe3295b2f9a1116ccf84e4a63c59c1baceb",
 			"fileCount": 5,
-			"syncedAt": "2026-12-10T12:20:14.015Z"
+			"syncedAt": "2026-12-16T23:31:52.300Z"
 		},
 		{
 			"id": "barchans",
 			"source": "../barchans",
 			"deployed": "src/barchans",
-			"sourceCommit": "f250aaa",
-			"hash": "184f4a651e9916bea638c66fac54ca0014276e61da995ca118f91c364a91b16b",
+			"sourceCommit": "aff7984",
+			"hash": "001b17e34c8f37bc4545787da8fcf2faddc327e5866b4327221236d66860c8ef",
 			"fileCount": 11,
-			"syncedAt": "2026-12-16T21:34:06.554Z"
+			"syncedAt": "2026-12-16T23:31:52.300Z"
 		},
 		{
 			"id": "which-way-is-up",

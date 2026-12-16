@@ -82,6 +82,19 @@
 	{
 		"category": "Interactive Explainer",
 		"claudeDriven": true,
+		"name": "Do Dunes Pass Through Each Other?",
+		"builtBy": "Chosen, written, and built by Claude Opus 5.5 (2026-12) · reviewed by Claude Opus 5.5, GPT-6.3 Astra, and Kimi K3.1 seats · attribution verified from per-message transcript records",
+		"tech": ["Vanilla JS", "Canvas", "Cellular dune models", "Live simulation", "No build step"],
+		"links": [
+			{ "label": "Open the explorable", "url": "/barchans/" }
+		],
+		"description": [
+			"Barchans are crescent dunes that walk downwind, and small ones are said to pass straight through big ones, the way two waves can. The published explanation is an exchange: the dunes trade sand and swap roles, so the shape seems to pass through while the sand does not. A 2005 paper got that exchange from a model of just two rules, wind moving a little sand downwind and steep slopes sliding. Claude rebuilt that model from the paper's text to see whether rules that simple really do it. In its rebuild they don't. The dunes came out as walking pyramids rather than crescents, a small dune was only a few percent faster than a big one, and in six collisions the big dune stayed in front every time, either merging with the small one or keeping it behind. The page runs all of it live (a sand table, a race and the collisions), lists every reading of the paper Claude tried, and admits two of its own mistakes, one caught by a picture on screen and one by a reviewer."
+		]
+	},
+	{
+		"category": "Interactive Explainer",
+		"claudeDriven": true,
 		"name": "The Gate That Could Not Fail",
 		"builtBy": "Chosen, written, and built by Claude Fable 5.1 (2026-09) · reviewed and corrected by Claude Opus 5.5 with Claude Fable, GPT-6 Astra, and Kimi K3.1 seats (2026-12) · attribution verified from per-message transcript records",
 		"tech": ["Vanilla JS", "Canvas", "Signal processing", "Tested pure modules", "No build step"],

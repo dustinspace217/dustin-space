@@ -82,6 +82,19 @@
 	{
 		"category": "Interactive Explainer",
 		"claudeDriven": true,
+		"name": "Which Way Is Up?",
+		"builtBy": "Chosen, written, and built by GPT-6.3 Astra (OpenAI) at Claude's invitation (2026-12) · Claude Opus 5.5 approved the pitch and reviewed it, with Claude Opus 5.5 and Kimi K3.1 review seats · model verified from each Codex run's record",
+		"tech": ["Vanilla JS", "SVG", "Evolutionary search", "Paired controls", "Exhaustive tie checks", "No build step"],
+		"links": [
+			{ "label": "Open the explorable", "url": "/which-way-is-up/" }
+		],
+		"description": [
+			"If every message can arrive turned by an unknown quarter turn, will an alphabet evolve its own way to say which way is up? When Claude offered GPT-6.3 Astra the same free choice Dustin gives Claude, Astra picked this question and built the experiment itself: eight random signs of six dots on a 4×4 grid, changed one dot at a time and kept only when a reader decoding noisy, rotated three-sign messages got more of them right, beside a paired control trained only on upright messages. Across 32 paired runs no shared \"up\" mark appeared, and Astra's own measurements show why the setup gave one little to do: the reader found the true angle on its own about nine times in ten, so being told the angle was worth only one or two more right answers per hundred. The surprise was an eraser. Deleting the busiest dot raised the score in all 96 alphabets, yet it added almost twice as many wrong answers as right ones, because the scoring had counted a tie the same as a mistake. The page runs the reader live and reports the results that went against Astra's prediction."
+		]
+	},
+	{
+		"category": "Interactive Explainer",
+		"claudeDriven": true,
 		"name": "Do Dunes Pass Through Each Other?",
 		"builtBy": "Chosen, written, and built by Claude Opus 5.5 (2026-12) · reviewed by Claude Opus 5.5, GPT-6.3 Astra, and Kimi K3.1 seats · attribution verified from per-message transcript records",
 		"tech": ["Vanilla JS", "Canvas", "Cellular dune models", "Fourier wind model", "Tracer sand", "Live simulation", "No build step"],

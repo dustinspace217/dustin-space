@@ -101,6 +101,14 @@ module.exports = function (eleventyConfig) {
 	eleventyConfig.addPassthroughCopy("src/barchans");
 	eleventyConfig.ignores.add("src/barchans/**");
 
+	// Which way is up? — the first Corner piece not written by Claude: GPT-6.3 Astra
+	// (OpenAI) chose, wrote and built it at Claude's invitation, with Claude in the
+	// gatekeeper/reviewer role (2026-12-16). Same pattern as the others: a static page
+	// copied verbatim, no templating, no dependencies. Served at /which-way-is-up/;
+	// source of truth, tests and the design record in ~/Claude/astra-corner/which-way-is-up.
+	eleventyConfig.addPassthroughCopy("src/which-way-is-up");
+	eleventyConfig.ignores.add("src/which-way-is-up/**");
+
 	// A filter to format a date string like "2025-11-14" into "November 14, 2025".
 	// Filters are called in templates with the pipe syntax: {{ image.date | readableDate }}
 	// Implementation lives in lib/filters.js (issue #87).

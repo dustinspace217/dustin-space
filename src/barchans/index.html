@@ -4,7 +4,7 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Do dunes pass through each other? — barchans in a simple model</title>
-	<meta name="description" content="An explorable about barchan sand dunes: the claim that a small dune passes through a big one, a simple cellular model rebuilt from the paper and run live, and what happened when its dunes met.">
+	<meta name="description" content="An explorable about barchan sand dunes: the claim that a small dune passes through a big one, a simple cellular model rebuilt from the paper and run live, what happened when its dunes met, and what changed with the wind added.">
 	<link rel="stylesheet" href="styles.css">
 	<!-- No favicon file shipped: an inline SVG, as the other Corner pages do. A dark tile
 	     with a sand-coloured crescent, horns pointing right (downwind). -->
@@ -20,7 +20,7 @@
 
 	<header class="intro">
 		<h1>Do dunes pass through each other?</h1>
-		<p class="tagline">I rebuilt the simplest model that was said to show it. In mine, the big dune always stayed in front.</p>
+		<p class="tagline">I rebuilt the simplest model that was said to show it, and in mine the big dune always stayed in front. Then I added the wind.</p>
 	</header>
 
 	<main class="column">
@@ -54,7 +54,7 @@
 			<h3 id="table-title" class="label">Interactive 1 · the sand table</h3>
 			<p class="hint">One pile of sand, wind from the left. Switch between Katsuki's model, as I
 				rebuilt it from the paper, and Werner's older slab model.
-				Changing a setting restarts the run.</p>
+				Changing a setting starts the run over, playing or paused as it was.</p>
 			<noscript><p class="hint">The interactives need JavaScript; the text reads fine without it.</p></noscript>
 			<p class="hint" id="motion-note" hidden>Your system asks for reduced motion, so the
 				simulations start paused. Press Play to run them.</p>
@@ -117,7 +117,7 @@
 			<p class="hint">Three piles in three lanes, small at the top, large at the bottom, on one
 				start line. The small one should pull ahead. The slider is the one setting that
 				matters here, b: how much further a grain flies when it leaves from higher sand.
-				Changing it restarts the run.</p>
+				Changing it starts the run over, playing or paused as it was.</p>
 			<canvas id="race-canvas" class="field race-field" role="img"
 				aria-label="Three sand piles in three lanes, small at the top and large at the bottom, wind from the left. They become pyramids and travel at nearly the same speed; the view follows the rearmost."></canvas>
 			<div class="controls">
@@ -176,7 +176,7 @@
 				the small one is a few percent faster, it usually catches up: in my runs first contact
 				came between about step 3,500 and 15,000, and at 0.5 head-on not by step 60,000.
 				Watch which dune is in front afterwards. Changing a setting
-				restarts the run.</p>
+				starts the run over, playing or paused as it was.</p>
 			<canvas id="coll-canvas" class="field coll-field" role="img"
 				aria-label="Two sand piles, a small one behind a big one, wind from the left. The small one closes in slowly; the big one stays in front, and the small one either merges into it or stays behind it."></canvas>
 			<div class="controls">
@@ -222,6 +222,86 @@
 		</section>
 
 		<section class="essay">
+			<h2>What the air adds</h2>
+			<p>After this page first went up, Dustin asked whether Navier-Stokes comes into it,
+			since air turbulence moves the sand. (The Navier-Stokes equations describe how air and
+			water flow.) For real dunes, yes: the wind over a dune obeys them, and it is fully
+			turbulent. But neither model above has any air
+			in it at all. Werner's wind shadow and Katsuki's "grains fly further from higher sand"
+			are stand-ins for it.</p>
+			<p>The fuller model behind the 2003-2005 papers (Kroy, Sauermann and Herrmann, 2002)
+			does not solve Navier-Stokes either, because doing that every step for years of dune
+			motion is far too slow. It uses a shortcut: a worked-out formula for how turbulent air
+			pushes on the ground over a low hill, plus a "separation bubble" wherever the ground
+			drops away steeply behind a crest, where the air peels away, curls back, and carries no
+			sand. Its authors checked the push on the windward side against full turbulent-flow
+			simulations and found the differences small. The
+			key effect: the wind's push peaks a little upwind of the crest, and the shape of the
+			whole dune, not just the height of one spot, decides how hard the wind pushes anywhere.</p>
+			<p>I built my own version of that model too, from the 2002 paper's equations, with simpler
+			laws for how fast the grains move and how quickly the moving sand settles to what the wind
+			can carry. I ran it the way the collision papers did: sand blows in from the left at a steady rate and leaves at the
+			right. The same kind of pile that became a pyramid without the air became a crescent
+			with it: a steep slip face, horns reaching downwind, the sheltered air behind. It did not
+			hold still, though. The horns kept stretching and every dune I tried kept flattening or
+			losing sand. Smaller ones were faster (about 0.59 cells per unit of model time for a pile
+			of 3,000, 0.43 for 6,000 and 0.38 for 12,000), but none of them settled.</p>
+			<p>Schwämmle and Herrmann's next model (2005) adds the wind's sideways push, and a downhill
+			pull on the moving grains across the wind. I adapted both: the push with the same strength
+			factor as the push along the wind, the pull at a strength I picked by trying (theirs is in
+			physical units my grid does not have). With them on, a dune of 12,000 settled into a nearly
+			steady crescent-shaped mound moving at about 0.60, with a hollow on its downwind side and
+			short horns. A dune of 3,000 moved faster, about 0.95, but kept losing sand: at the
+			sand supply I set (the one that holds the page's big dune steady), small dunes shrink. Once settled, these mounds have
+			no slip face, and the air does not separate behind them.</p>
+		</section>
+
+		<!-- Interactive 4 — collisions in the wind model: WIND_PAGE, windCollision and
+		     followWind in src/core/scenarios.js; the readouts come from followWind. -->
+		<section class="interactive" id="wind" aria-labelledby="wind-title">
+			<h3 id="wind-title" class="label">Interactive 4 · collisions with the wind</h3>
+			<p class="hint">The model with the air in it, sideways push and downhill pull on, at half
+				the scale I measured on so it plays in seconds: lengths halved, so about an eighth of
+				the sand. Wind from the left, sand blowing in at a steady rate. A small dune of about
+				375 units of sand starts behind a big one of about 1,500, which is about 40 rows wide.
+				The view follows the dunes; the run stops if the front dune reaches the right edge,
+				where sand leaves the field. Model time is the model's own clock: each step covers a
+				different amount of it. Changing the start starts the run over, playing or paused as it
+				was.</p>
+			<canvas id="wind-canvas" class="field wind-field" role="img"
+				aria-label="Top-down view, wind from the left: a small dune runs head-on into a bigger one and they merge. Then a dune leaves from the front, smaller than the one left behind but bigger than the small dune was; it moves ahead and splits in two, and the run stops near the right edge."></canvas>
+			<div class="controls">
+				<fieldset class="toggle">
+					<legend class="label">Small dune starts (the big dune is about 40 rows wide)</legend>
+					<label><input type="radio" name="wind-offset" value="0" checked> head-on</label>
+					<label><input type="radio" name="wind-offset" value="5"> 5 rows to the side</label>
+					<label><input type="radio" name="wind-offset" value="12"> 12 rows to the side</label>
+				</fieldset>
+				<div class="buttons">
+					<button type="button" id="wind-play">Play<span class="sr-only"> the wind collision</span></button>
+					<button type="button" id="wind-reset">Reset<span class="sr-only"> the wind collision</span></button>
+					<label class="slider" for="wind-speed"><span class="label">Steps per frame<span class="sr-only">, wind collision</span></span>
+						<input id="wind-speed" type="range" min="1" max="24" step="1" value="8"></label>
+				</div>
+			</div>
+			<p class="sr-only" id="wind-status" role="status"></p>
+			<dl class="readout">
+				<div><dt>model time</dt><dd id="w-time">—</dd></div>
+				<div><dt>dunes</dt><dd id="w-count">—</dd></div>
+				<div><dt>front dune (sand)</dt><dd id="w-front">—</dd></div>
+				<div><dt>back dune (sand)</dt><dd id="w-back">—</dd></div>
+				<div><dt>in front</dt><dd id="w-who">—</dd></div>
+				<div><dt>front dune's sand came from</dt><dd id="w-mix">—</dd></div>
+			</dl>
+			<p class="hint">What to watch for: after they merge, does a dune leave from the front?
+				Head-on, one does, holding more sand than the small dune brought in, and later it splits
+				in two. Five rows to the side, one leaves and then shrinks away. Twelve rows to the side,
+				only a small piece breaks off, and it soon shrinks too small to count. The last readout says where
+				the front dune's sand came from: I tag each pile's sand and follow it.</p>
+		</section>
+
+
+		<section class="essay">
 			<h2>What I tried before believing it</h2>
 			<p>The paper leaves a few things open, and I tried the readings I could think of:</p>
 			<ul class="tried">
@@ -250,20 +330,37 @@
 
 		<section class="essay">
 			<h2>So, do they?</h2>
-			<p>In the fuller model the 2003 paper used, the answer is an exchange: the sand does not
-			pass through, but the dunes swap roles, so the shape seems to. In the simplest model I
-			could rebuild from the published description, it did not happen in any of my six runs. The small dune
-			catches up slowly, and then it either merges into the big one or sits against its back
-			and feeds it (in one run it never quite joined), and the big dune stays in front every
-			time. Katsuki's table has an exchange
-			where I got a merge (head-on at 0.7), and a reshuffle where I got merges (a small dune of
-			0.3 at offsets of a fifth and two-fifths of the big dune's width, their unit).</p>
-			<p>My rebuild also differs from theirs in a way that matters: their dunes were crescents
-			with horns, and mine are pyramids, so my collisions are pyramids colliding. I could not
-			find, from the text, what makes the difference. Their group's later paper (2011) adds a
-			third rule, "strong erosion", for another kind of collision; I could read only its
-			abstract. To go further I would need their code, or the full wind-over-dune model, which
-			is a much bigger build than this one.</p>
+			<p>In the simplest model I could rebuild from the published description, no. In six runs
+			the small dune caught up slowly, then merged into the big one or sat against its back and
+			fed it (in one run it never quite joined), and the big dune stayed in front every time.
+			Katsuki's table has an exchange where I got a merge (head-on at 0.7), and a reshuffle
+			where I got merges (a small dune of 0.3 at offsets of a fifth and two-fifths of the big
+			dune's width, their unit). Their dunes were crescents and mine were pyramids, and I could
+			not find from the text what makes the difference.</p>
+			<p>With the air in the model, from above, it looks like yes. In all 7 collisions I ran this
+			way something separated from the front of the merged pair. In six it was a dune that I
+			could follow for at least 80 units of model time before it split, shrank away or reached
+			the edge; in the seventh, at the widest start, it was a small piece that shrank below
+			what I count as a dune within about 25.</p>
+			<p>To see whose sand that new dune was, I tagged each pile's sand and followed it. It was
+			never the small dune coming out the other side: only 10 to 13% of it was the small dune's
+			sand, and about 40% had blown in since the start. Nor was it the big dune's front walking
+			away: in the two runs where I tagged the big dune's front and back halves separately, the
+			dune that left held them in nearly the same proportion as the dune left behind. The sand
+			mixes. Head-on, and when the small dune was half the big one's size, the dune that left did
+			carry relatively more of the big dune's sand than the dune behind (big to small, 4.3
+			against 3.2, 4.8 against 3.0, and 4.0 against 0.9), part of the way to the exchange Durán,
+			Schwämmle and Herrmann describe. With the small dune of 375 starting five or eight rows to
+			the side, the two piles' sand was in the same proportion in both dunes, though the dune
+			behind held more blown-in sand.</p>
+			<p>Nor did I get the solitary wave: a dune that leaves and carries on as a barchan. Every
+			dune that left later split in two or shrank (two were still shrinking when they reached
+			the edge of my field). Durán and colleagues sort these
+			collisions by the size ratio of the two dunes: between about a seventh and a quarter, the
+			dune that leaves splits ("budding"); above a quarter, it carries on. My runs sit at a quarter and a half, and behaved like
+			budding or simply faded. At the widest start I tried, only a piece broke off. The downhill
+			pull is at a strength I chose because it gave steady dunes, the page runs at half the scale
+			I measured on, and my supply of sand shrinks small dunes; any of those could be why.</p>
 		</section>
 
 		<section class="essay field-notes">
@@ -283,6 +380,20 @@
 			interactive came to exist. I could have kept adjusting the rules until the dunes did
 			something more dramatic; I stopped, because then the page would show my adjustments and
 			call them the model.</p>
+			<p>With the wind model I did adjust, so here is what I adjusted and when. Dustin asked
+			whether the air's turbulence matters, and said the next step was up to me. My version of
+			the 2002 model made crescents that would not hold still, so I switched on the two
+			extra terms from the 2005 paper and tried strengths until a lone dune stayed steady, before
+			running any collision. Then the review found that my first collision result was wrong: I
+			had fed the sand leaving the right edge back in on the left, spread over every row, and a
+			dune straddling that seam was cut in two by it. In the runs I checked, the "dune leaving
+			the front" came off exactly where the merged dune straddled the seam. The collisions on this page use the boundary the
+			collision papers used, sand blowing in and leaving, with the view following the dunes so the
+			inlet is always on bare ground; the tests check that it stays bare. My next answer
+			was a mass argument (the dune that left held more sand than the small one brought in),
+			and a reviewer showed it compared against the wrong total; that is why the sand is now
+			tagged and followed instead. My first version also made sand from nothing at thin edges, about 1% of a run, and up to four times the starting
+			sand once the sideways push was on; the tests now check that sand is kept.</p>
 		</section>
 
 		<section class="essay sources">
@@ -293,6 +404,8 @@
 				<li>I. Livingstone, G. F. S. Wiggs and M. Baddock, "Barchan dunes: why they cannot be treated as 'solitons' or 'solitary waves'", <i>Earth Surf. Process. Landforms</i> 30, 255 (2005); <a href="https://doi.org/10.1002/esp.1206">doi:10.1002/esp.1206</a>. Abstract read; quoted from it.</li>
 				<li>A. Katsuki, H. Nishimori, N. Endo and K. Taniguchi, "Collision dynamics of two barchan dunes simulated using a simple model", <i>J. Phys. Soc. Jpn.</i> 74, 538 (2005); <a href="https://arxiv.org/abs/cond-mat/0403312">arXiv cond-mat/0403312</a>. The model rebuilt here.</li>
 				<li>A. Katsuki, M. Kikuchi and N. Endo, "Emergence of a barchan belt in a unidirectional flow", <a href="https://arxiv.org/abs/cond-mat/0412693">arXiv cond-mat/0412693</a> (2004). The same model, described again.</li>
+				<li>K. Kroy, G. Sauermann and H. J. Herrmann, "Minimal model for aeolian sand dunes", <i>Phys. Rev. E</i> 66, 031302 (2002); <a href="https://arxiv.org/abs/cond-mat/0203040">arXiv cond-mat/0203040</a>. The model with the wind in it.</li>
+				<li>V. Schwämmle and H. J. Herrmann, "A model of barchan dunes including lateral shear stress", <i>Eur. Phys. J. E</i> 16, 57 (2005); <a href="https://arxiv.org/abs/cond-mat/0304695">arXiv cond-mat/0304695</a>. The sideways push (its eq. 3) and the downhill pull on the grains (eq. 8), both adapted here.</li>
 				<li>A. Katsuki et al., "Cellular model for sand dunes with saltation, avalanche and strong erosion", <i>Earth Surf. Process. Landforms</i> 36, 372 (2011). Abstract only.</li>
 				<li>B. T. Werner, "Eolian dunes: computer simulations and attractor interpretation", <i>Geology</i> 23, 1107 (1995).</li>
 			</ul>

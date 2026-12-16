@@ -71,6 +71,7 @@ canvas.field {
 canvas.table-field { aspect-ratio: 300 / 130; }	/* TABLE_W / TABLE_ROWS in main.js */
 canvas.race-field { aspect-ratio: 420 / 270; }	/* RACE_W / (3 * LANE_ROWS) */
 canvas.coll-field { aspect-ratio: 360 / 160; }	/* COLL_W / COLL_ROWS */
+canvas.wind-field { aspect-ratio: 256 / 64; }	/* WIND_W / WIND_ROWS */
 
 .controls { display: flex; flex-direction: column; gap: 0.8rem; }
 .toggle { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; }

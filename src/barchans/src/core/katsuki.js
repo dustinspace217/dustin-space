@@ -73,13 +73,19 @@ export class SandField {
 		if (heights !== null) {
 			if (heights.length !== this.h.length) throw new Error("SandField: heights has the wrong length");
 			for (let i = 0; i < heights.length; i++) {
-				if (!(heights[i] >= 0)) throw new Error("SandField: heights must be finite and >= 0");
+				if (!(heights[i] >= 0 && Number.isFinite(heights[i]))) throw new Error("SandField: heights must be finite and >= 0");
 			}
 			this.h.set(heights);
 		}
 		this.lost = 0;
 		this.steps = 0;
 		this.offset = 0;	// cells the field has been shifted upwind by recentre()
+		// Open along the wind (false) for this model. A subclass whose field is periodic
+		// both ways (the wind model, kroy.js) sets it true so avalanches cross the x seam.
+		this.wrapX = false;
+		// Tracer sand (kroy.js): null, or per-cell heights of sand by origin. When set, an
+		// avalanche moves each tag with the sand, in proportion to the giving cell's mix.
+		this._tags = null;
 		this._delta = new Float64Array(width * rows);
 		// Avalanche worklist: a ring buffer of cell indexes plus an "already queued" flag,
 		// so each cell is in the queue at most once and the ring never needs more than
@@ -173,13 +179,15 @@ export class SandField {
 		this._qLen++;
 	}
 
-	/** Put i's four neighbours on the worklist (open edges along x, wrapping across). */
+	/** Put i's four neighbours on the worklist (along x open unless wrapX; wrapping across). */
 	_enqueueNeighbours(i) {
 		const width = this.width;
 		const n = this.h.length;
 		const x = i % width;
 		if (x > 0) this._enqueue(i - 1);
+		else if (this.wrapX) this._enqueue(i + width - 1);
 		if (x < width - 1) this._enqueue(i + 1);
+		else if (this.wrapX) this._enqueue(i - width + 1);
 		this._enqueue(i >= width ? i - width : i - width + n);
 		this._enqueue(i + width < n ? i + width : i + width - n);
 	}
@@ -211,9 +219,11 @@ export class SandField {
 			const y = (i - x) / width;
 			let best = -1;
 			let bestDrop = T + tol;
-			// left, right (open edges: no neighbour past them), up, down (wrapping)
-			if (x > 0 && hi - h[i - 1] > bestDrop) { bestDrop = hi - h[i - 1]; best = i - 1; }
-			if (x < width - 1 && hi - h[i + 1] > bestDrop) { bestDrop = hi - h[i + 1]; best = i + 1; }
+			// left, right (open edges unless wrapX: no neighbour past them), up, down (wrapping)
+			const left = x > 0 ? i - 1 : this.wrapX ? i + width - 1 : -1;
+			const right = x < width - 1 ? i + 1 : this.wrapX ? i - width + 1 : -1;
+			if (left >= 0 && hi - h[left] > bestDrop) { bestDrop = hi - h[left]; best = left; }
+			if (right >= 0 && hi - h[right] > bestDrop) { bestDrop = hi - h[right]; best = right; }
 			const up = y > 0 ? i - width : i - width + n;
 			const down = y < rows - 1 ? i + width : i + width - n;
 			if (hi - h[up] > bestDrop) { bestDrop = hi - h[up]; best = up; }
@@ -223,6 +233,13 @@ export class SandField {
 			if (move > hi) move = hi;
 			h[i] -= move;
 			h[best] += move;
+			if (this._tags !== null) {
+				for (const tag of this._tags) {
+					const mk = tag[i] * (move / hi);	// hi > 0: zero cells were skipped above
+					tag[i] -= mk;
+					tag[best] += mk;
+				}
+			}
 			if (++moves > MAX_RELAX_MOVES) throw new Error("SandField: avalanche did not settle");
 			this._enqueue(i);
 			this._enqueue(best);

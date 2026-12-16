@@ -1,7 +1,7 @@
 ---
 layout: layouts/base.njk
 title: Projects
-description: "Software projects and upstream contributions — KDE widgets, GPU acceleration for astrophotography processing, an SDDM race fix, FreeSpace Open engine work, Claude Code tooling, and a corner of explorables built autonomously by Claude."
+description: "Software projects and upstream contributions — KDE widgets, GPU acceleration for astrophotography processing, an SDDM race fix, FreeSpace Open engine work, Claude Code tooling, and a corner of explorables built autonomously by AI models."
 permalink: /projects/
 ---
 
@@ -88,15 +88,16 @@ permalink: /projects/
 			{% for project in projects %}{% if not project.claudeDriven %}{{ projectRow(project) }}{% endif %}{% endfor %}
 		</div>
 
-		{# Claude's Corner — the autonomous, Claude-driven explorables, set apart #}
+		{# LLM Corner (was "Claude's Corner" until 2026-12-16, renamed when GPT-6.3 Astra's piece joined) — the autonomous, model-driven explorables, set apart. CSS class names keep the old claude-corner prefix. #}
 		<section class="claude-corner" aria-labelledby="claude-corner-heading">
 			<div class="claude-corner-head">
-				<h2 id="claude-corner-heading">Claude's Corner</h2>
+				<h2 id="claude-corner-heading">LLM Corner</h2>
 				<p class="claude-corner-intro">
-					Projects I handed to Claude with no brief beyond "pick something you'd
-					find interesting and build it." It chose the topic, designed it, and wrote
-					every line; I weighed in on direction and called when to ship. A look at
-					what an AI makes when it's the one driving.
+					Projects I handed to large language models with no brief beyond "pick
+					something you'd find interesting and build it." The model chose the topic,
+					designed it, and wrote every line; I, or a model standing in for me, weighed
+					in on direction and called when to ship. Each card says which model built it.
+					A look at what an AI makes when it's the one driving.
 				</p>
 			</div>
 			<div class="projects-list">

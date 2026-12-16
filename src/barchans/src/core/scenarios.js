@@ -52,7 +52,9 @@ export function race(width, laneRows, masses, params = {}) {
 /**
  * collision(width, rows, bigMass, ratio, offset, params) -> SandField with a big pile
  * downwind and a small pile (ratio x bigMass) upwind of it, the small one's centre moved
- * across the wind by offset x the big pile's spread x 4 (about its full width). The gap
+ * across the wind by offset x 4 x the big pile's starting spread (4 sigma: 45 cells for a
+ * pile of 12,000, whose dune is about 72 cells wide, so offset 0.6 is about 0.38 of the
+ * dune's width; QA FR-7: this comment first said "about its full width"). The gap
  * between the two piles' edges (3 spreads out from each centre) is 10 cells, so they
  * meet after the small one has gained about that much. Settled to repose.
  */
@@ -180,4 +182,22 @@ export function followDunes(field, minMass, keepFrac = 0.3, toFrac = 0.15) {
 		if (rear > field.width * keepFrac) field.recentre(Math.floor(rear - field.width * toFrac));
 	}
 	return dunes;
+}
+
+/**
+ * frontVerdict(dunes) -> which dune is in front, as the page words it: "one dune",
+ * "the bigger dune", "the smaller dune", or null with no dunes. dunes: front to back, as
+ * followDunes returns them. Front is compared with the rearmost (QA FR-8: this lived in
+ * main.js, untested).
+ */
+export function frontVerdict(dunes) {
+	if (dunes.length === 0) return null;
+	if (dunes.length === 1) return "one dune";
+	return dunes[0].mass > dunes[dunes.length - 1].mass ? "the bigger dune" : "the smaller dune";
+}
+
+/** crestLead(crests, offset) -> the front-most crest's x in field coordinates, or null. */
+export function crestLead(crests, offset) {
+	const xs = crests.map((c) => c.x).filter((x) => x !== null);
+	return xs.length ? Math.max(...xs) - offset : null;
 }

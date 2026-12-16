@@ -42,10 +42,10 @@
 			"id": "barchans",
 			"source": "../barchans",
 			"deployed": "src/barchans",
-			"sourceCommit": "cb3186b",
-			"hash": "3d9e15cca2a6114429b569cc786f6e0249ff6f574ca89b18d9fbb0e0396400ec",
+			"sourceCommit": "ea95065",
+			"hash": "14f94627e159aa815350f44e1ecd885c9efa1b17da2da2a543994307de06b5aa",
 			"fileCount": 9,
-			"syncedAt": "2026-12-16T16:33:27.304Z"
+			"syncedAt": "2026-12-16T16:39:42.408Z"
 		}
 	]
 }

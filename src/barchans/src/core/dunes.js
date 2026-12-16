@@ -92,7 +92,3 @@ export function wrap(v, size) {
 	return r < 0 ? r + size : r;
 }
 
-/** signedOffset(d, size) -> d folded into [-size/2, size/2): the short way round. */
-export function signedOffset(d, size) {
-	return wrap(d + size / 2, size) - size / 2;
-}

@@ -11,9 +11,11 @@
 const FLOOR = [46, 36, 33];
 const SHADE = [92, 58, 48];
 const LIT = [231, 169, 137];
-// Outline drawn on sand cells that border bare floor. SHADE on FLOOR is only 1.5:1, so the
-// shaded downwind side of a dune (where horns would be) nearly vanished; this edge colour
-// is 4.7:1 on FLOOR, so the outline always meets 3:1 (WCAG 1.4.11; QA AX-4).
+// Outline at the 0.3-cell contour: drawn on cells above 0.3 that border a cell at or below
+// 0.3. SHADE on FLOOR is only 1.5:1, so the shaded downwind side of a dune (where horns
+// would be) nearly vanished; this edge colour is 4.7:1 on FLOOR (WCAG 1.4.11; QA AX-4).
+// The contour is closed around every dune; thin scraps below 0.3 are not outlined.
+const EDGE_LEVEL = 0.3;
 const EDGE = [185, 132, 104];
 // Light direction (x right, y down, z up), normalised once.
 const LIGHT = normalise([-0.55, -0.45, 0.7]);
@@ -77,10 +79,13 @@ export function makePainter(canvas, width, rows) {
 				const inv = 1 / Math.sqrt(gx * gx + gy * gy + 1);
 				let lum = (-gx * LIGHT[0] - gy * LIGHT[1] + LIGHT[2]) * inv;
 				lum = Math.max(0, Math.min(1, (lum - 0.25) / 0.75));
-				// A cell with bare floor beside it (left/right/up/down) is the dune's edge.
-				const edge = h[y * width + xl] * heightScale <= floor || h[y * width + xr] * heightScale <= floor
-					|| h[yu * width + x] * heightScale <= floor || h[yd * width + x] * heightScale <= floor;
-				if (edge && v > 0.3) {
+				// A cell above the contour with a neighbour at or below it is on the outline.
+				// (QA FR-6: the first version tested neighbours against the floor, which left
+				// gaps wherever the faded margin sat between the floor and 0.3.)
+				const edge = v > EDGE_LEVEL && (h[y * width + xl] * heightScale <= EDGE_LEVEL
+					|| h[y * width + xr] * heightScale <= EDGE_LEVEL || h[yu * width + x] * heightScale <= EDGE_LEVEL
+					|| h[yd * width + x] * heightScale <= EDGE_LEVEL);
+				if (edge) {
 					data[o] = EDGE[0]; data[o + 1] = EDGE[1]; data[o + 2] = EDGE[2]; data[o + 3] = 255;
 					continue;
 				}

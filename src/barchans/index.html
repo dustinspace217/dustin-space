@@ -141,10 +141,12 @@
 				</tbody>
 			</table>
 			<p class="hint">steps <b id="r-steps">—</b>. What I measured, following each crest from step
-				2,000 to 14,000: at b = 1, small 0.0592, medium 0.0586, large 0.0577 cells per step,
-				with the small crest about a third as tall as the large one. That is 2.7% faster. At
-				b = 1.5: 0.0739, 0.0735, 0.0729, or 1.4%. In Katsuki's runs a dune a third as tall
-				was about a third faster. The live window is short, so its last digit wobbles.</p>
+				2,000 to 14,000: at b = 1, small 0.0592, medium 0.0586, large 0.0577 cells per step.
+				Over that stretch the small crest is between a quarter and two-fifths as tall as the
+				large one (it slowly loses sand), yet it is only about 3% faster. At b = 1.5: 0.0739,
+				0.0735, 0.0729, about 1%. In Katsuki's runs a dune a third as tall as another was about
+				a third faster (0.112 at height 5 against 0.083 at 15). The live window is short, so
+				its last digit wobbles.</p>
 		</section>
 
 		<section class="essay">
@@ -159,7 +161,8 @@
 			0.059 at 1.</p>
 			<p>Two checks a reviewer asked for. Katsuki measured speeds with the sand that blows off
 			the far edge fed back in along the near edge; with that boundary my rebuild gives the
-			same flat result (0.0600, 0.0588 and 0.0573 at heights 7, 11 and 16). And their
+			same flat result for lone dunes about 7, 11 and 16 cells tall (0.0600, 0.0588 and
+			0.0573). And their
 			companion paper settles avalanches all at once, marking every too-steep cell first;
 			done that way, speeds come out the same too (0.0603, 0.0585 and 0.0573).</p>
 		</section>
@@ -185,10 +188,10 @@
 					<label><input type="radio" name="coll-ratio" value="0.7"> 0.7</label>
 				</fieldset>
 				<fieldset class="toggle">
-					<legend class="label">Sideways offset</legend>
+					<legend class="label">Sideways offset (the big dune is about 72 cells wide)</legend>
 					<label><input type="radio" name="coll-offset" value="0" checked> head-on</label>
-					<label><input type="radio" name="coll-offset" value="0.3"> 0.3</label>
-					<label><input type="radio" name="coll-offset" value="0.6"> 0.6</label>
+					<label><input type="radio" name="coll-offset" value="0.3"> 13 cells</label>
+					<label><input type="radio" name="coll-offset" value="0.6"> 27 cells</label>
 				</fieldset>
 				<div class="buttons">
 					<button type="button" id="coll-play">Play<span class="sr-only"> the collision</span></button>
@@ -212,8 +215,8 @@
 					<tr><td>0.3</td><td>head-on</td><td>sits against the big one's back, feeding it: 2,485 of sand at step 15,300, 1,034 at 40,000</td></tr>
 					<tr><td>0.5</td><td>head-on</td><td>never joined by my test; still two at step 60,000, the big one in front, both shrunk (9,173 and 3,180)</td></tr>
 					<tr><td>0.7</td><td>head-on</td><td>absorbed; one dune from step 33,800</td></tr>
-					<tr><td>0.3</td><td>0.3</td><td>merged; one dune from step 20,200</td></tr>
-					<tr><td>0.3</td><td>0.6</td><td>merged; one dune from step 13,200</td></tr>
+					<tr><td>0.3</td><td>13 cells</td><td>merged; one dune from step 20,200</td></tr>
+					<tr><td>0.3</td><td>27 cells</td><td>merged; one dune from step 13,200</td></tr>
 				</tbody>
 			</table>
 		</section>
@@ -249,11 +252,12 @@
 			<h2>So, do they?</h2>
 			<p>In the fuller model the 2003 paper used, the answer is an exchange: the sand does not
 			pass through, but the dunes swap roles, so the shape seems to. In the simplest model I
-			could rebuild from the published description, it does not happen at all. The small dune
+			could rebuild from the published description, it did not happen in any of my six runs. The small dune
 			catches up slowly, and then it either merges into the big one or sits against its back
 			and feeds it (in one run it never quite joined), and the big dune stays in front every
 			time. Katsuki's table has exchanges
-			where I got merges.</p>
+			where I got merges: head-on at 0.7, and at offsets of a fifth and two-fifths of the big
+			dune's width with a small dune of 0.3.</p>
 			<p>My rebuild also differs from theirs in a way that matters: their dunes were crescents
 			with horns, and mine are pyramids, so my collisions are pyramids colliding. I could not
 			find, from the text, what makes the difference. Their group's later paper (2011) adds a

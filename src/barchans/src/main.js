@@ -1,22 +1,26 @@
-/* main.js — wires the two interactives to the models. No physics and no measurement
+/* main.js — wires the three interactives to the models. No physics and no measurement
  * here: every number the page shows comes from src/core (tested); this file reads it,
  * draws it and writes it into the page.
  *
- * One requestAnimationFrame loop serves both widgets. Each frame, every widget that is
- * playing AND on screen runs model steps until it has done its share or used its own
- * slice of the frame budget (so a slow phone drops speed, not frames, and one widget
- * cannot starve the other), then redraws.
+ * One requestAnimationFrame loop serves all three widgets. Each frame, every widget that
+ * is playing AND on screen runs model steps until it has done its share or used its slice
+ * of a shared frame budget, then redraws. The budget is split between the widgets that are
+ * active that frame, so a slow phone drops speed rather than frames and no widget starves.
  */
-import { katsukiPile, wernerPile, race, collision, laneCrests, followRear, followDunes, crestSpeeds, tallest, DUNE_FLOOR } from "./core/scenarios.js";
+import {
+	katsukiPile, wernerPile, race, collision, laneCrests, followRear, followDunes, crestSpeeds, tallest,
+	frontVerdict, crestLead, DUNE_FLOOR,
+} from "./core/scenarios.js";
 import { findDunes } from "./core/dunes.js";
 import { makePainter } from "./render.js";
 
-// A visitor who asked the system for less motion gets both widgets paused until they
+// A visitor who asked the system for less motion gets every widget paused until they
 // press play themselves.
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-// Each widget's slice of a 60 Hz frame (QA CR-8: one shared slice let the first widget
-// on the list starve the second).
-const WIDGET_BUDGET_MS = 6;
+// Model stepping per 60 Hz frame, split equally between the widgets active that frame
+// (QA CR-8: one first-come slice let the first widget starve the others; QA FR-5: a fixed
+// 6 ms each overran the frame with three widgets on screen). Drawing comes on top.
+const FRAME_BUDGET_MS = 10;
 const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------ sand table --- */
@@ -106,6 +110,7 @@ function makeRace() {
 		w.history = [];
 		w.frame = 0;
 		w.announcedReady = false;
+		w.blocked = null;
 		w.status.textContent = `Race restarted at b = ${b.toFixed(2)}. Speeds appear after ${FORMING_STEPS + WINDOW_STEPS} steps.`;
 		w.draw(true);
 	};
@@ -115,9 +120,10 @@ function makeRace() {
 		const crests = followRear(w.sim, LANE_ROWS, RACE_MASSES.length);
 		w.history.push({ steps: w.sim.steps, c: crests.map((c) => c.x) });
 		if (w.history.length > WINDOW_STEPS / 100 + 1) w.history.shift();
-		const lead = Math.max(...crests.map((c) => (c.x === null ? -Infinity : c.x))) - w.sim.offset;
-		if (lead > RACE_W - EDGE_MARGIN) {
+		const lead = crestLead(crests, w.sim.offset);
+		if (lead !== null && lead > RACE_W - EDGE_MARGIN) {
 			w.playing = false;
+			w.blocked = "The race has stopped at the edge of the field. Press Reset to run it again.";
 			w.status.textContent = "The race stopped: the front dune reached the edge of the field. Press Reset to run it again.";
 			w.syncButton();
 		}
@@ -173,7 +179,8 @@ function makeCollision() {
 		w.sim = collision(COLL_W, COLL_ROWS, COLL_BIG, w.ratio, offset);
 		w.dunes = followDunes(w.sim, COLL_BIG * w.ratio * 0.1);
 		w.frame = 0;
-		w.status.textContent = `Collision restarted: small dune ${w.ratio} of the big one, offset ${offset}.`;
+		const label = document.querySelector('input[name="coll-offset"]:checked').parentElement.textContent.trim();
+		w.status.textContent = `Collision restarted: small dune ${w.ratio} of the big one, ${label}.`;
 		w.draw(true);
 	};
 	w.step = () => {
@@ -195,10 +202,7 @@ function collisionReadout(w) {
 	$("c-count").textContent = String(d.length);
 	$("c-front").textContent = d.length === 0 ? "—" : Math.round(d[0].mass).toLocaleString("en-US");
 	$("c-back").textContent = d.length < 2 ? "—" : Math.round(d[d.length - 1].mass).toLocaleString("en-US");
-	let who = "—";
-	if (d.length === 1) who = "one dune";
-	else if (d.length >= 2) who = d[0].mass > d[d.length - 1].mass ? "the bigger dune" : "the smaller dune";
-	$("c-who").textContent = who;
+	$("c-who").textContent = frontVerdict(d) ?? "—";
 }
 
 /* ------------------------------------------------------------------ loop --- */
@@ -209,11 +213,21 @@ function wire(w, prefix) {
 	// visible word; a visually hidden suffix names the widget (QA AX-9).
 	w.syncButton = () => { play.firstChild.textContent = w.playing ? "Pause" : "Play"; };
 	play.addEventListener("click", () => {
+		// After the race's edge stop, Play would run a few more steps and stop again;
+		// say why instead (QA FR-10).
+		if (!w.playing && w.blocked) {
+			w.status.textContent = "";
+			w.status.textContent = w.blocked;
+			return;
+		}
 		w.playing = !w.playing;
 		w.syncButton();
 		if (!w.playing) w.draw(true);	// readouts match the frozen picture (QA XA-6)
 	});
-	$(`${prefix}-reset`).addEventListener("click", () => w.build());
+	$(`${prefix}-reset`).addEventListener("click", () => {
+		$("error-note").hidden = true;	// the note says "Reset to start again" (QA FR-9)
+		w.build();
+	});
 	w.syncButton();
 	// Animate while any part of the widget is on screen, not only the canvas: at high
 	// zoom the readouts sit a screen below the canvas (QA AX-1).
@@ -228,12 +242,13 @@ function loop(widgets) {
 	const tick = () => {
 		// Next frame first, so one bad frame cannot stop the clock (QA CR-8).
 		requestAnimationFrame(tick);	// intentionally endless: the page's animation clock
-		for (const w of widgets) {
-			if (!w.playing || !w.visible) continue;
+		const active = widgets.filter((w) => w.playing && w.visible);
+		const slice = active.length ? FRAME_BUDGET_MS / active.length : 0;
+		for (const w of active) {
 			const t0 = performance.now();
 			try {
 				const want = w.perFrame();
-				for (let k = 0; k < want && w.playing && performance.now() - t0 < WIDGET_BUDGET_MS; k++) w.step();
+				for (let k = 0; k < want && w.playing && performance.now() - t0 < slice; k++) w.step();
 				w.draw();
 			} catch (err) {
 				// A model cap was hit (see katsuki.js / model.js). Stop this widget and say

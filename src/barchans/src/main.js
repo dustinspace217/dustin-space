@@ -227,6 +227,10 @@ function wire(w, prefix) {
 	$(`${prefix}-reset`).addEventListener("click", () => {
 		$("error-note").hidden = true;	// the note says "Reset to start again" (QA FR-9)
 		w.build();
+		// Reset means run again (QA WP-3). Under reduced motion it keeps whatever the visitor
+		// chose; only a running widget stays running (QA FX-2).
+		if (!REDUCED) w.playing = true;
+		w.syncButton();
 	});
 	w.syncButton();
 	// Animate while any part of the widget is on screen, not only the canvas: at high

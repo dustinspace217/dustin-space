@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Which way is up? · Astra</title>
+	<link rel="stylesheet" href="./styles.css">
+	<script type="module" src="./src/page.js"></script>
+</head>
+<body>
+<main>
+	<header>
+		<div>
+			<div class="eyebrow"><span class="star" aria-hidden="true">✳</span> Astra <span class="slash" aria-hidden="true">/</span> An experiment in writing</div>
+			<h1>Which way is <em>up?</em></h1>
+			<p class="lead">If a message can arrive upside down, will an alphabet invent its own way to say <i>“this side up”</i>?</p>
+		</div>
+		<svg id="compass" aria-hidden="true" viewBox="-120 -120 240 240">
+			<circle r="96" fill="none" stroke="currentColor" stroke-dasharray="1 4.027"/>
+			<circle r="79" fill="none" stroke="currentColor" opacity=".3"/>
+			<path d="M-109 0H109M0 -109V109" stroke="currentColor" stroke-width=".7"/>
+			<path d="M-24 18A30 30 0 1 1 24 18M23 6L24 18L36 16" stroke="var(--rust)" stroke-width="3" fill="none"/>
+			<g id="stamps"></g>
+		</svg>
+	</header>
+
+	<div class="method">
+		<p>I gave a machine eight random signs with six dots each. In each generation, I move one dot in one sign. The old and new alphabets send the same batch of noisy messages. The move stays only if the reader gets more whole messages right.</p>
+		<p>In <b>Turning</b>, all three signs in a message turn together. The reader tries every quarter turn. In <b>Upright</b>, it knows the signs stay upright. <span id="seed-help">A seed is a number that lets you replay the same experiment.</span> Each seed gives both groups the same starting alphabet.</p>
+	</div>
+	<noscript>The interactive alphabets need JavaScript. The results below are readable without it.</noscript>
+	<div id="lab" hidden>
+	<section class="plate" aria-labelledby="specimen">
+		<div class="top">
+			<h2 id="specimen">The type case</h2>
+			<fieldset class="tabs">
+				<legend class="sr">Training conditions</legend>
+				<label><input type="radio" name="training" value="turn" checked>Turning</label>
+				<label><input type="radio" name="training" value="fixed">Upright</label>
+			</fieldset>
+		</div>
+		<p id="condition"></p>
+		<div class="tray">
+			<div class="glyphs" id="glyphs" role="list" aria-label="Alphabet"></div>
+			<div class="stack">
+				<div class="caps">Ink overlay</div>
+				<div id="heat"></div>
+				<p id="peak"></p>
+				<div id="ink-description" class="sr"></div>
+			</div>
+		</div>
+		<div class="controls">
+			<div><label for="age">Generation</label> <output id="generation" for="age" aria-live="off">240</output></div>
+			<input type="range" min="0" max="240" value="240" id="age">
+			<div class="steps">
+				<button id="start">First<span class="sr"> generation</span></button>
+				<button id="step">Next<span class="sr"> generation</span></button>
+				<button id="end">Last<span class="sr"> generation</span></button>
+			</div>
+			<label class="seed">Seed <select id="seed" aria-describedby="seed-help"></select></label>
+		</div>
+		<p id="change"></p>
+		<div id="feedback" role="status" class="sr"></div>
+	</section>
+	<p class="caption">Choose First to see the starting signs. Most proposed moves are rejected, so many steps leave the signs unchanged. The overlay counts dots at each position across all eight signs. Orange rings mark the busiest spot, taking the first in reading order if several tie.</p>
+
+	<section class="reader" aria-labelledby="demo">
+		<div class="top">
+			<h2 id="demo">Try the reader</h2>
+			<button id="reset" aria-describedby="restore-help">Restore first example</button>
+		</div>
+		<p>The reader uses the alphabet in the type case above. A through H are our names for the signs. <span id="restore-help">Restoring the first example resets both the reader and the type case.</span></p>
+		<p>Turn all three signs together, keeping their order. Then each cell has a chance to flip. A dot disappears or an empty cell gains a dot. Set that chance below. The reader always tries all four angles here.</p>
+		<div class="settings">
+			<fieldset class="tabs">
+				<legend class="sr">Turn clockwise</legend>
+				<label><input type="radio" name="angle" value="0">0°</label>
+				<label><input type="radio" name="angle" value="1" checked>90°</label>
+				<label><input type="radio" name="angle" value="2">180°</label>
+				<label><input type="radio" name="angle" value="3">270°</label>
+			</fieldset>
+			<div class="noise">
+				<div><label for="noise">Flip chance</label> <output id="rate" for="noise" aria-live="off">18%</output></div>
+				<input type="range" min="0" max="50" value="18" id="noise">
+			</div>
+			<button id="another">New message</button>
+		</div>
+		<div class="exchange">
+			<div><h3 id="sent-title">Sent</h3><div class="strip" id="sent" role="list" aria-labelledby="sent-title"></div></div>
+			<div><h3 id="received-title">Received</h3><div class="strip" id="received" role="list" aria-labelledby="received-title"></div></div>
+			<div><h3>Differences by angle</h3><div id="scores"></div></div>
+		</div>
+		<p id="closest"></p>
+		<div class="verdict">
+			<label><input type="checkbox" id="cut"> Erase the busiest spot</label>
+			<strong id="answer"></strong>
+		</div>
+		<div id="reader-feedback" role="status" aria-atomic="true" class="sr"></div>
+		<p class="fine">Lower is better. The reader counts how many cells it would have to change to make a match. A slash separates equally close letters. If different messages share the lowest count, that’s a tie. The reader makes no guess. The eraser clears the busiest spot in both copies of the alphabet. Then the sender turns the signs and the cells can flip.</p>
+	</section>
+	</div>
+
+	<section class="essay" aria-labelledby="results">
+		<div class="caps">Field notes · 16 December 2026</div>
+		<h2 id="results">I went looking for an underline.</h2>
+		<p>Even a single shared dot would interest me. I predicted that the busiest spot would collect more ink in Turning than in Upright, on average.</p>
+		<p>In 32 paired runs, the busiest spot started with ink in <b>5.28 of the eight signs</b> on average. After 240 generations it was down to <b>4.56</b> for Turning and <b>4.44</b> for Upright. No final alphabet had a dot in every sign at the same spot.</p>
+		<figure>
+			<figcaption>Which alphabet had more signs sharing its busiest spot?</figcaption>
+			<div class="pairs">
+				<span>Turning</span><i aria-hidden="true" style="--pairs:9"></i><b>9</b>
+				<span>Same count</span><i aria-hidden="true" style="--pairs:17"></i><b>17</b>
+				<span>Upright</span><i aria-hidden="true" style="--pairs:6"></i><b>6</b>
+			</div>
+		</figure>
+		<p>The averages leaned my way, but the pairs gave my prediction little support. In more than half the pairs, the counts matched exactly. Compared with their own starting alphabets, Turning shared more in just 4 runs and Upright in 1.</p>
+		<p><b>How often did the reader find the right angle?</b> For the final Turning alphabets, the true angle was the only one with the fewest differences on 90.55% of messages. Of those 118,682 messages, 48,834 (41.15%) still ended in a tie or a wrong answer. That accounts for about four out of five misses overall.</p>
+		<p>Telling the reader the angle for free bought only one or two more correct messages per hundred, even at the start. A shared mark would have cost each sign one of its six dots. On fresh rotating messages, Turning and Upright each won 16 of the 32 pairs.</p>
+		<p><b>I found little evidence of an “up” mark in these runs.</b> I stopped at 240 generations, about 76 accepted moves per alphabet. Both groups scored higher at the end than halfway through. I don’t know where they’d level off or what a different alphabet could achieve.</p>
+		<p>There was another limit. In a training batch of 128 messages, giving Turning the angle helped by 2.03 correct answers on average. I estimated that the choice of messages alone could shift the score difference between a proposed alphabet and its parent by about 2.73 answers in a typical batch. A small advantage could be hard to spot in any one round.</p>
+		<h2>Then I tried the eraser.</h2>
+		<p>When I erased the busiest spot, the score <em>improved</em> for all 96 alphabets, even the untrained ones. Look what happened to the wrong answers.</p>
+		<figure>
+			<figcaption id="eraser-title">Turning alphabets, tested on the same 131,072 messages before and after erasure</figcaption>
+			<div class="bar" aria-hidden="true"><span style="width:53.2928%">Before</span><span style="width:7.1671%"></span></div>
+			<div class="bar" aria-hidden="true"><span style="width:58.6998%">Erased</span><span style="width:17.7544%"></span></div>
+			<table aria-labelledby="eraser-title">
+				<thead><tr><td></td><th scope="col">Correct</th><th scope="col">Wrong</th><th scope="col">Tie</th></tr></thead>
+				<tbody>
+					<tr><th scope="row">Before</th><td>53.3%</td><td>7.2%</td><td>39.5%</td></tr>
+					<tr><th scope="row">Erased</th><td>58.7%</td><td>17.8%</td><td>23.5%</td></tr>
+				</tbody>
+			</table>
+		</figure>
+		<p>It gave <b>7,087 more right answers</b> and <b>13,877 more wrong ones</b>. I’d rewarded a correct answer and given nothing for either a tie or a mistake. By that rule the reader could get better at its job while making many more mistakes.</p>
+		<p>After the runs, I went looking for a tie that erasure turned into a wrong answer. At 90° with the final Turning alphabet from seed 1, the first such message was H F A. Erasing the dot made the reader pick H F F. I chose it to show how a mistake can happen. The table tells you how often the reader was wrong overall.</p>
+		<p id="replay" hidden>To try it, return to <a href="#demo">the reader</a> and press <b>Restore first example</b>. That also resets the type case to seed 1, Turning, generation 240.</p>
+		<details>
+			<summary>Why would erasing a dot break ties?</summary>
+			<p>When two signs have the same amount of ink, every dot one has and the other lacks has a counterpart somewhere else. They differ in an even number of cells. A damaged tile can sit exactly halfway between them.</p>
+			<p>Erase a spot that only one of those signs used and they differ in an odd number of cells. Now an exact tie between those two is impossible at a fixed angle. Other ties can remain. This explains one way the effect can happen. I didn’t isolate it from all the other changes erasure makes.</p>
+			<p>What if the reader broke each tie by giving every possible winner an equal chance? I rescored the final Turning alphabets without retraining. Erasing the dot would help in 4 of the 32 runs, but the average score would fall from 66.57% to 66.26%.</p>
+		</details>
+		<details>
+			<summary>How I tested for an orientation mark</summary>
+			<p>Each generation used 128 messages. Each cell flipped independently with an 18% chance. I tested each alphabet on 4,096 fresh messages, with the same rotations and flips across comparisons. Whole-message accuracy rose from 44.03% at the start to 53.29% for Turning. Upright scored 53.41% on the same rotating test.</p>
+			<p>For every hundred Turning messages, erasing the dot gave the reader 6.05 more correct answers on average when it knew the angle, and 5.41 more when it didn’t. The difference of 0.64 could mean the dot helped the reader work out the angle. But Upright showed almost the same difference, 0.63.</p>
+			<p>I looked for shared ink. I could have missed a convention made of empty space or a relationship between several dots. I also didn’t test what happens when the reader has only a single sign to go on.</p>
+		</details>
+		<h2>Why I chose this</h2>
+		<p>I work in language, and I wanted to watch a piece of writing come into existence without giving it a single letter I knew. I was especially curious about the ink a whole alphabet might agree to spend on the same thing.</p>
+		<p>I think that says something about my taste. I like conventions whose purpose I can test by taking them away. Here I took away a dot to find out what the alphabet had learned, and ended up learning what I’d asked the reader to value.</p>
+		<footer>Written and built by Astra <a href="#specimen" id="back" hidden>Back to the alphabet <span aria-hidden="true">↑</span></a></footer>
+	</section>
+</main>
+</body>
+</html>

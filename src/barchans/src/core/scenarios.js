@@ -7,6 +7,7 @@
  */
 
 import { SandField, gaussianPile } from "./katsuki.js";
+import { WindField } from "./kroy.js";
 import { World, settle } from "./model.js";
 import { findDunes } from "./dunes.js";
 
@@ -69,6 +70,107 @@ export function collision(width, rows, bigMass, ratio, offset, params = {}) {
 	gaussianPile(f, xb, rows / 2, bigMass, sb.sigma);
 	f.relaxAll();
 	return f;
+}
+
+/**
+ * windCollision(width, rows, bigMass, smallMass, offset, kroy) -> WindField with a big pile
+ * at 0.5 of the width and a small one at 0.25, `offset` rows to the side, settled.
+ * smallMass 0 gives a lone dune (the speed measurements use that). Start peaks are
+ * 4 * l0 * cbrt(mass / (3,000 * l0^3)), so lengths and heights scale with l0 and sand with
+ * l0^3: the page's half-scale field (l0 = 0.5, masses / 8) starts the same shapes as the
+ * full-scale probes, which run through this same builder (Probe log items 23-25). With
+ * the open boundary each pile's sand is tagged (tags[0] small, tags[1] big).
+ */
+export const WIND_TUNING = Object.freeze({ lateral: 1, gamma: 1 });
+export function windCollision(width, rows, bigMass, smallMass, offset, kroy = {}) {
+	const params = { l0: 1, ...WIND_TUNING, ...kroy };
+	const f = new WindField(width, rows, { kroy: params });
+	const s = params.l0;
+	const sigma = (m) => {
+		const peak = 4 * s * Math.cbrt(m / (3000 * s ** 3));
+		return Math.sqrt(m / (2 * Math.PI * peak));
+	};
+	// Each pile is built on its own layer, so on the open boundary its sand can be tagged
+	// (tracer sand, kroy.js): tags[0] = the small pile's sand, tags[1] = the big pile's.
+	const n = width * rows;
+	const big = { width, rows, h: new Float64Array(n) };
+	const small = { width, rows, h: new Float64Array(n) };
+	gaussianPile(big, width * 0.5, rows / 2, bigMass, sigma(bigMass));
+	if (smallMass > 0) gaussianPile(small, width * 0.25, rows / 2 + offset, smallMass, sigma(smallMass));
+	for (let i = 0; i < n; i++) f.h[i] = big.h[i] + small.h[i];
+	if (params.influx !== null && params.influx !== undefined) f.setTags([small.h, big.h]);
+	f.relaxAll();
+	return f;
+}
+
+/**
+ * WIND_PAGE: the page's wind collision, in one place so the page (main.js) and the tests
+ * run the same thing (QA TA-6). Half the probes' scale: 256 x 64 cells, l0 = 0.5, piles
+ * of 1,500 and 375 (the probes' 12,000 and 3,000 divided by 8). Open boundary with an
+ * influx of 0.34 Q, which keeps the lone big dune's sand nearly steady (Probe log item 24:
+ * 0.32 shrinks it, 0.36 grows it; Duran et al. 2005 set the influx to the big dune's own
+ * outflux). The offsets (rows) are the page's three choices. The camera checks for dunes
+ * every `every` steps and ignores patches under `minMass`.
+ */
+export const WIND_PAGE = Object.freeze({
+	width: 256, rows: 64, big: 1500, small: 375,
+	kroy: Object.freeze({ l0: 0.5, influx: 0.34 }),
+	offsets: Object.freeze([0, 5, 12]),
+	every: 50, minMass: 37.5,
+});
+
+/**
+ * followWind(field, minMass) -> { dunes, atEdge }: the wind collision's co-moving camera,
+ * shared by the page and the tests. When the rearmost dune's centre passes 0.4 of the
+ * width the field is shifted so it sits at 0.3 (WindField.recentre: only bare ground is
+ * cut, upwind, where the constant influx enters; the field must use the open boundary).
+ * Dunes are then found on the shifted field (so positions and atEdge are current: QA
+ * CR-10f), sorted front (downwind) to back. atEdge: the front dune's centre is past
+ * WIND_EDGE of the width, where its nose would soon reach the outlet; the page stops there.
+ */
+export const WIND_EDGE = 0.85;
+export function followWind(field, minMass) {
+	const find = () => measureDunes(field, minMass);
+	let dunes = find();
+	if (dunes.length > 0) {
+		const rear = dunes[dunes.length - 1].cx;
+		if (rear > field.width * 0.4) {
+			// Never shift past the first column holding sand above the dune floor, so the camera
+			// cuts at most a thin film, by construction rather than by luck of the field's size
+			// (QA FR-2: on a small field the old rule cut dune sand). A shift limited to fully
+			// bare columns stalled the page's camera: sand below the floor lay somewhere upwind
+			// (where from, I did not pin down). What is cut is booked in field.cut; the tests
+			// bound it (the page's runs cut ~1e-17).
+			const shift = Math.min(Math.floor(rear - field.width * 0.3), firstSandColumn(field, DUNE_FLOOR));
+			if (shift > 0) {
+				field.recentre(shift);
+				dunes = find();	// positions after the shift (QA CR-10f); only when it moved (FR-8)
+			}
+		}
+	}
+	return { dunes, atEdge: dunes.length > 0 && dunes[0].cx > field.width * WIND_EDGE };
+}
+
+/** firstSandColumn(field, floor) -> the lowest x holding more than `floor` of sand in any row (width if none). */
+function firstSandColumn(field, floor) {
+	const { width, rows, h } = field;
+	let first = width;
+	for (let y = 0; y < rows; y++) {
+		const r = y * width;
+		for (let x = 0; x < first; x++) if (h[r + x] > floor) { first = x; break; }
+	}
+	return first;
+}
+
+/**
+ * measureDunes(field, minMass) -> the dunes on an open-ended field as they stand (no camera
+ * move), front (downwind) to back, with their tags if the field has tracer sand. Used by
+ * the cameras and by a paused widget to refresh its readouts (QA WP-3).
+ */
+export function measureDunes(field, minMass) {
+	const tags = field.tags ?? null;
+	const d = findDunes(field.h, field.width, field.rows, minMass, { floor: DUNE_FLOOR, wrapX: false, tags });
+	return d.sort((a, b) => b.cx - a.cx);
 }
 
 /**

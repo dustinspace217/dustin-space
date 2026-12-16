@@ -1,14 +1,14 @@
-/* main.js — wires the three interactives to the models. No physics and no measurement
+/* main.js — wires the four interactives to the models. No physics and no measurement
  * here: every number the page shows comes from src/core (tested); this file reads it,
  * draws it and writes it into the page.
  *
- * One requestAnimationFrame loop serves all three widgets. Each frame, every widget that
+ * One requestAnimationFrame loop serves all four widgets. Each frame, every widget that
  * is playing AND on screen runs model steps until it has done its share or used its slice
  * of a shared frame budget, then redraws. The budget is split between the widgets that are
  * active that frame, so a slow phone drops speed rather than frames and no widget starves.
  */
 import {
-	katsukiPile, wernerPile, race, collision, laneCrests, followRear, followDunes, crestSpeeds, tallest,
+	katsukiPile, wernerPile, windCollision, followWind, measureDunes, WIND_PAGE, race, collision, laneCrests, followRear, followDunes, crestSpeeds, tallest,
 	frontVerdict, crestLead, DUNE_FLOOR,
 } from "./core/scenarios.js";
 import { findDunes } from "./core/dunes.js";
@@ -187,6 +187,7 @@ function makeCollision() {
 		w.sim.step();
 		if (w.sim.steps % 100 === 0) w.dunes = followDunes(w.sim, COLL_BIG * w.ratio * 0.1);
 	};
+	w.remeasure = () => { w.dunes = measureDunes(w.sim, COLL_BIG * w.ratio * 0.1); };
 	w.draw = (force = false) => {
 		painter.resize();
 		painter.paint(w.sim.h, 1, DUNE_FLOOR);
@@ -203,6 +204,94 @@ function collisionReadout(w) {
 	$("c-front").textContent = d.length === 0 ? "—" : Math.round(d[0].mass).toLocaleString("en-US");
 	$("c-back").textContent = d.length < 2 ? "—" : Math.round(d[d.length - 1].mass).toLocaleString("en-US");
 	$("c-who").textContent = frontVerdict(d) ?? "—";
+}
+
+/* ------------------------------------------------------------- the wind --- */
+// The model with the air in it (kroy.js), set up as WIND_PAGE says (scenarios.js): half
+// the probes' scale, open boundary with a steady influx, co-moving camera. The run stops
+// when the front dune nears the downwind edge (where the sand leaves the field).
+// What each start does, from the page-scale runs (Probe log item 25); the tests pin it.
+const WIND_LABELS = {
+	0: "Top-down view, wind from the left: a small dune runs head-on into a bigger one and they merge. Then a dune leaves from the front, smaller than the one left behind but bigger than the small dune was; it moves ahead and splits in two, and the run stops near the right edge.",
+	5: "Top-down view, wind from the left: a small dune runs into a bigger one a little to the side and they merge. Then a smaller dune leaves from the front, drifts sideways and shrinks away, leaving one dune.",
+	12: "Top-down view, wind from the left: a small dune runs into the side of a bigger one and they merge. A small piece breaks off the front and soon shrinks away, leaving one dune.",
+};
+const WIND_HEIGHT_SCALE = 1 / WIND_PAGE.kroy.l0;	// draw half-scale heights as at full scale
+
+function makeWind() {
+	const canvas = $("wind-canvas");
+	const painter = makePainter(canvas, WIND_PAGE.width, WIND_PAGE.rows);
+	const w = {
+		canvas, section: $("wind"), playing: !REDUCED, visible: false, frame: 0,
+		sim: null, dunes: [], blocked: null, status: $("wind-status"), split: false, lastVerdict: null,
+		perFrame: () => Number($("wind-speed").value),
+	};
+	w.build = () => {
+		const offset = Number(document.querySelector('input[name="wind-offset"]:checked').value);
+		const P = WIND_PAGE;
+		w.sim = windCollision(P.width, P.rows, P.big, P.small, offset, P.kroy);
+		w.dunes = followWind(w.sim, P.minMass).dunes;
+		w.blocked = null;
+		w.split = false;
+		w.lastVerdict = frontVerdict(w.dunes);
+		w.frame = 0;
+		canvas.setAttribute("aria-label", WIND_LABELS[offset]);
+		const label = document.querySelector('input[name="wind-offset"]:checked').parentElement.textContent.trim();
+		w.status.textContent = `Wind collision restarted, ${label}.`;
+		w.draw(true);
+	};
+	w.step = () => {
+		w.sim.step();
+		if (w.sim.steps % WIND_PAGE.every !== 0) return;
+		const seen = followWind(w.sim, WIND_PAGE.minMass);
+		// Say the moment the hint asks visitors to watch for, once (QA AX-8).
+		// The announcement compares camera checks with each other, not with w.dunes, which a
+		// pause may have re-measured in between (QA F2-4).
+		const verdict = frontVerdict(seen.dunes);
+		const was = w.lastVerdict;
+		w.lastVerdict = verdict;
+		if (verdict === "the smaller dune" && !w.split && was === "one dune") {
+			w.split = true;
+			// Worded to be true for the 12-row case too, where only a short-lived piece
+			// breaks off (QA FR-6).
+			w.status.textContent = "Sand has broken away from the front of the merged dune.";
+		}
+		w.dunes = seen.dunes;
+		if (seen.atEdge) {
+			w.playing = false;
+			w.blocked = "The front dune reached the right edge, where sand leaves the field; the run stops here. Reset to run it again.";
+			w.syncButton();
+			w.status.textContent = "";
+			w.status.textContent = w.blocked;
+		}
+	};
+	w.draw = (force = false) => {
+		painter.resize();
+		// The floor is compared after scaling, so scale it too: the drawn sand then matches
+		// the sand the readouts count (QA WP-7).
+		painter.paint(w.sim.h, WIND_HEIGHT_SCALE, DUNE_FLOOR * WIND_HEIGHT_SCALE);
+		if (force || w.frame++ % 15 === 0) {
+			const d = w.dunes;
+			$("w-time").textContent = w.sim.time.toFixed(0);
+			$("w-count").textContent = String(d.length);
+			$("w-front").textContent = d.length === 0 ? "—" : Math.round(d[0].mass).toLocaleString("en-US");
+			$("w-back").textContent = d.length < 2 ? "—" : Math.round(d[d.length - 1].mass).toLocaleString("en-US");
+			$("w-who").textContent = frontVerdict(d) ?? "—";
+			$("w-mix").textContent = d.length === 0 ? "—" : mixText(d[0]);
+		}
+	};
+	w.remeasure = () => { w.dunes = measureDunes(w.sim, WIND_PAGE.minMass); };
+	return w;
+}
+
+/**
+ * mixText(dune) -> the front dune's sand by origin, as the readout shows it: percent from
+ * the small dune, from the big dune, and blown in (tracer sand, kroy.js).
+ */
+function mixText(dune) {
+	const pct = (v) => Math.round((100 * v) / dune.mass);
+	const small = pct(dune.tags[0]), big = pct(dune.tags[1]);
+	return `${small}% small, ${big}% big, ${100 - small - big}% blown in`;
 }
 
 /* ------------------------------------------------------------------ loop --- */
@@ -222,7 +311,12 @@ function wire(w, prefix) {
 		}
 		w.playing = !w.playing;
 		w.syncButton();
-		if (!w.playing) w.draw(true);	// readouts match the frozen picture (QA XA-6)
+		// Readouts match the frozen picture (QA XA-6): the collision widgets measure their
+		// dunes only every 50-100 steps, so re-measure first (QA WP-3).
+		if (!w.playing) {
+			if (w.remeasure) w.remeasure();
+			w.draw(true);
+		}
 	});
 	$(`${prefix}-reset`).addEventListener("click", () => {
 		$("error-note").hidden = true;	// the note says "Reset to start again" (QA FR-9)
@@ -253,7 +347,9 @@ function loop(widgets) {
 			try {
 				const want = w.perFrame();
 				for (let k = 0; k < want && w.playing && performance.now() - t0 < slice; k++) w.step();
-				w.draw();
+				// A widget that stopped itself this frame (an edge stop) draws its final
+				// readouts now; otherwise they could be up to 14 frames old (QA XA-9).
+				w.draw(!w.playing);
 			} catch (err) {
 				// A model cap was hit (see katsuki.js / model.js). Stop this widget and say
 				// so on the page rather than freezing without a word.
@@ -271,9 +367,14 @@ function main() {
 	const table = makeTable();
 	const raceW = makeRace();
 	const coll = makeCollision();
+	const wind = makeWind();
 	wire(table, "table");
 	wire(raceW, "race");
 	wire(coll, "coll");
+	wire(wind, "wind");
+	for (const el of document.querySelectorAll('input[name="wind-offset"]')) {
+		el.addEventListener("change", () => wind.build());
+	}
 	for (const el of document.querySelectorAll('input[name="coll-ratio"], input[name="coll-offset"]')) {
 		el.addEventListener("change", () => coll.build());
 	}
@@ -285,8 +386,13 @@ function main() {
 	table.build();
 	raceW.build();
 	coll.build();
+	wind.build();
+	// The first builds wrote "... restarted" into the status regions; nobody restarted
+	// anything yet, so clear them in the same tick, before a screen reader announces them
+	// (QA AX-7).
+	for (const w of [table, raceW, coll, wind]) w.status.textContent = "";
 	if (REDUCED) $("motion-note").hidden = false;
-	loop([table, raceW, coll]);
+	loop([table, raceW, coll, wind]);
 }
 
 main();

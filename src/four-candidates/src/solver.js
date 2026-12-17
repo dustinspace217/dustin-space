@@ -64,7 +64,7 @@ export function minMaxRow(A) {
 	let lo = Infinity;
 	for (const row of A) for (const v of row) lo = Math.min(lo, v);
 	const K = 1 - lo;                                // every entry of A + K is >= 1
-	const m = A.length, n = 4, nv = n + m;           // z0..z3, slacks
+	const m = A.length, n = N, nv = n + m;           // z0..z3, slacks
 	const T = A.map((row, i) => {
 		const r = new Array(nv + 1).fill(0);
 		for (let c = 0; c < n; c++) r[c] = row[c] + K;
@@ -120,8 +120,8 @@ export function minMaxRow(A) {
 // Best guarantee D* for an election, and a lottery achieving it. Bisection on D between 1 and 3 (Random Dictatorship
 // guarantees 3, so D* <= 3); 50 halvings give well under 1e-12 of width.
 export function bestGuarantee(rankings, weights) {
-	if (rankings.length !== weights.length || rankings.some(r => r.length !== N || [...r].sort().join('') !== '0123')) {
-		throw new Error('each ranking must be a permutation of the four candidates, one per weight');      // review XK-5
+	if (rankings.length !== weights.length || rankings.some(r => r.length !== N || ![...r].sort((a, b) => a - b).every((c, i) => c === i))) {
+		throw new Error('each ranking must be a permutation of the four candidates, one per weight');
 	}
 	const s = weights.reduce((a, b) => a + b, 0);
 	if (!(s > 0) || weights.some(w => w < 0)) throw new Error('weights must be non-negative and not all zero');

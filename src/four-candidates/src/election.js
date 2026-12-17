@@ -12,10 +12,16 @@ export const RANKINGS = [[0, 1, 2, 3], [0, 2, 1, 3], [1, 2, 3, 0], [3, 2, 1, 0]]
 // (docs/astra-tight.md), just below D0 because the true maximiser has irrational weights.
 export const HARDEST = [22.9997, 22.9997, 13.3257, 40.6749];
 
-// Show a guarantee truncated, never rounded, to `places` decimals. Rounding could print a value above D0 (review
-// TA-1 / CR-3: 2.04957371 rounded to six places reads "2.049574", above the ceiling printed beneath it).
+// Upper limit for any displayed guarantee: D0 = 2.049573713016697377... (docs/astra-tight.md) plus room for the
+// solver's tiny over-estimate. Anything above it is treated as a solver failure by page.js.
+export const D0_CAP = 2.0495737130166974 + 1e-9;
+
+// Show a guarantee truncated, never rounded, to `places` decimals: rounding could print a value above D0
+// (2.04957371 rounded to six places reads "2.049574", above the ceiling printed beneath it). The +1e-4 of a unit in
+// the last place absorbs the solver's ~1e-11 under-shoot so an exact 2 shows as 2.000000, not 1.999999; it cannot
+// lift D0 (whose millionths digit is followed by .713...) to the next digit.
 export function formatGuarantee(d, places = 6) {
 	if (!Number.isFinite(d)) throw new Error('not a number');
 	const f = 10 ** places;
-	return (Math.floor(d * f) / f).toFixed(places);
+	return (Math.floor(d * f + 1e-4) / f).toFixed(places);
 }

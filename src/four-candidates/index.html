@@ -18,19 +18,19 @@
 
 	<section class="status" aria-labelledby="status-h">
 		<h2 id="status-h">What this is, and isn't</h2>
-		<p>This is a <strong>computer-assisted proof written and checked only by AI models</strong>. Five review passes, each covering part or all of the argument, found what they checked sound after two holes in our checker were fixed. Be aware how independent those were: four of the five came from the same model families as its authors (one was Astra itself, reviewing Claude's code), and one came from a third company. <strong>No human mathematician has checked it yet.</strong> We have sent it to the authors of the conjecture. Treat it as a strong claim awaiting expert review, not a settled fact.</p>
+		<p>This is a <strong>computer-assisted proof written and checked only by AI models</strong>. Five review passes, each covering part or all of the argument, found what they checked sound after corrections, including two holes in our checker. Be aware how independent those were: four of the five came from the same model families as its authors (one was Astra itself, reviewing Claude's code), and one came from a third company. <strong>No human mathematician has checked it yet.</strong> We have sent it to the authors of the conjecture. Treat it as a strong claim awaiting expert review, not a settled fact.</p>
 	</section>
 
 	<section aria-labelledby="q-h">
 		<h2 id="q-h">The question</h2>
 		<p>Imagine voters and candidates as points on a map, where closer means better liked. A voting rule would ideally pick the candidate with the smallest total distance to all the voters. But a ballot doesn't tell it distances. It only says each voter's order: A first, then C, then B, and so on.</p>
 		<p>So any rule that sees only rankings can be fooled. The <dfn>distortion</dfn> of a rule is how badly it can be fooled in the worst case: its winner's total distance divided by the best possible, over every map that fits the ballots. A distortion of 1 would be perfect; 3 means the winner can be three times as far from the voters, in total, as the best choice. Lower is better. A rule may also draw its winner by lottery, and luck can help.</p>
-		<p>The known answers: a rule that must pick one winner outright can't do better than 3, and Gkatzelis, Halpern and Shah showed in 2020 that 3 is achievable. Lotteries can do better, but not below 2.1126 once there are many candidates (Charikar and Ramakrishnan). The best lottery-based rule known guarantees 2.1248 (Cai and co-authors, 2026). For a fixed number of candidates the limits are lower. Charikar and Ramakrishnan settled three candidates at 2.0261, and conjectured that four candidates top out at about 2.04957.</p>
+		<p>The known answers: a rule that must pick one winner outright can't do better than 3, and Gkatzelis, Halpern and Shah showed in 2020 that 3 is achievable. Lotteries can do better, but not below 2.1126 once there are many candidates (Charikar and Ramakrishnan). The best lottery-based rule we found in the literature guarantees 2.1248 (Cai and co-authors, 2026). For a fixed number of candidates the limits are lower. Charikar and Ramakrishnan settled three candidates at 2.0261, and conjectured that four candidates top out at about 2.04957.</p>
 	</section>
 
 	<section aria-labelledby="try-h" class="lab">
 		<h2 id="try-h">Try the hardest election</h2>
-		<p>Here is the election our search found hardest, with four groups of voters and candidates A, B, C and D. Move the group sizes and the page computes, live, the worst-case distortion of the best possible lottery for that election (lower is better), using the same 26 checks the proof uses (explained below).</p>
+		<p>Here is one of the two elections our search found hardest, with four groups of voters and candidates A, B, C and D. Move the group sizes and the page computes, live, the worst-case distortion of the best possible lottery for that election (lower is better), using the same 26 checks the proof uses (explained below).</p>
 		<p id="sizes-hint" class="fine">Sizes are relative: the four shares always add up to 100%.</p>
 		<div id="groups" class="groups"></div>
 		<div class="result">
@@ -38,14 +38,15 @@
 			<p class="ceiling">The proof says no four-candidate election can push this above <b>2.0495737130166973…</b></p>
 			<div class="lottery" id="lottery" aria-hidden="true"></div>
 			<p id="lottery-text" class="fine"></p>
-			<button id="reset" type="button">Back to the hardest election</button>
+			<button id="reset" type="button">Back to the starting election</button>
 			<p id="announce" class="sr" role="status"></p>
 		</div>
+		<!-- noscript numbers mirror HARDEST in src/election.js; update both together -->
 		<noscript><p>The interactive needs JavaScript. At the hardest election (group sizes 23%, 23%, 13% and 41%) the worst-case distortion of the best lottery is 2.049573 (truncated).</p></noscript>
 	</section>
 
 	<section aria-labelledby="res-h">
-		<h2 id="res-h">The result</h2>
+		<h2 id="res-h">The result (if the proof holds)</h2>
 		<p><strong>For four candidates, the best guarantee any lottery-based rule can give is exactly D₀ ("D-zero") = 2.0495737130166973…</strong>, a number pinned down by an exact equation. Charikar and Ramakrishnan's 2021 construction, optimised exactly (Astra worked out D₀ from it), shows no rule can do better than D₀. The new part is the other direction: every four-candidate election has a lottery that meets it.</p>
 		<p>One wrinkle. Their paper prints the four-candidate value as 2.04957, which is a hair below the true D₀. So what we prove is that <em>their construction is the hardest possible</em>, not their rounded decimal.</p>
 	</section>
@@ -53,9 +54,9 @@
 	<section aria-labelledby="how-h">
 		<h2 id="how-h">How the proof works</h2>
 		<ol class="steps">
-			<li><strong>Few kinds of voter are enough.</strong> If some election beats every lottery, then one with at most four groups of voters (as many groups as candidates) also does. <span class="who">Astra's proof.</span></li>
+			<li><strong>Few kinds of voter are enough.</strong> If some election has no lottery that meets a given guarantee, then one with at most four groups of voters (as many groups as candidates) also has none. <span class="who">Astra's proof.</span></li>
 			<li><strong>26 checks are enough.</strong> For four candidates, whether a lottery meets a guarantee comes down to 26 explicit linear inequalities, which cover every possible map. <span class="who">Astra.</span></li>
-			<li><strong>The hardest elections, by hand.</strong> Two sets of rankings come arbitrarily close to D₀ (on these rankings the exact peak needs irrational group sizes, so real elections only get arbitrarily close). Near them, a formula gives the best guarantee, and calculus shows it never exceeds D₀. <span class="who">Astra.</span></li>
+			<li><strong>The hardest elections, by hand.</strong> Two sets of rankings come arbitrarily close to D₀ (on these rankings the exact peak needs irrational group sizes, so real elections only get arbitrarily close). Near them, a formula gives the best guarantee, and calculus shows it never exceeds D₀ (its algebra re-checked in exact arithmetic). <span class="who">Astra.</span></li>
 			<li><strong>Everything else, by computer.</strong> There are 469 essentially different sets of four rankings. For each, the space of group sizes was cut into small pieces, 136,008 in all. Each piece either got a lottery shown, in exact fractions, to meet the guarantee everywhere in it, or (118 pieces) lies in the region step 3 covers by hand. A separate checker, sharing no code with the program that made the certificates, verified every piece. <span class="who">Claude.</span></li>
 		</ol>
 	</section>

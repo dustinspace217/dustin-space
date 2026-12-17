@@ -2,7 +2,7 @@
 // All numbers come from solver.js; constants and formatting come from election.js. This file only reads controls and
 // writes the display. innerHTML below only ever receives fixed letters and computed numbers.
 import { bestGuarantee } from './solver.js';
-import { NAMES, RANKINGS, HARDEST, formatGuarantee } from './election.js';
+import { NAMES, RANKINGS, HARDEST, D0_CAP, formatGuarantee } from './election.js';
 
 // Fail loudly on a broken page rather than half-working.
 function el(id) {
@@ -17,9 +17,9 @@ const sliders = RANKINGS.map((rank, g) => {
 	row.className = 'group';
 	const label = document.createElement('label');
 	label.htmlFor = 'g' + g;
-	label.innerHTML = `Size of group ${g + 1} <span class="ranks">(ranks <b>${rank.map(c => NAMES[c]).join(', ')}</b>)</span>`;
+	label.innerHTML = `Size of group ${g + 1} <span class="ranks">(prefers <b>${rank.map(c => NAMES[c]).join(', then ')}</b>)</span>`;
 	const input = document.createElement('input');
-	// Step 1 (not 0.1): each arrow press changes the announced share visibly (review AX-2); the exact hardest sizes
+	// Step 1 (not 0.1): each arrow press changes the announced share visibly; the exact hardest sizes
 	// live in `weights`, so the coarser step costs nothing at reset.
 	input.type = 'range'; input.id = 'g' + g; input.min = '0'; input.max = '100'; input.step = '1';
 	input.setAttribute('aria-describedby', 'sizes-hint');
@@ -35,7 +35,7 @@ const sliders = RANKINGS.map((rank, g) => {
 const weights = HARDEST.slice();
 
 // Speak a short result once, 700 ms after the last committed change: a range fires 'change' on every arrow press,
-// so announcing each one would queue a sentence per key (review AX-3).
+// so announcing each one would queue a sentence per key.
 let speakTimer = 0;
 function announce(text) {
 	clearTimeout(speakTimer);
@@ -44,7 +44,7 @@ function announce(text) {
 
 // Recompute and draw. `speak` requests a (debounced) screen-reader announcement.
 function update(speak) {
-	clearTimeout(speakTimer);           // a newer state supersedes any queued announcement (review FR-1)
+	clearTimeout(speakTimer);           // a newer state supersedes any queued announcement
 	const total = weights.reduce((a, b) => a + b, 0);
 	sliders.forEach((s, g) => {
 		const pct = total > 0 ? (100 * weights[g] / total).toFixed(1) : '0.0';
@@ -61,8 +61,11 @@ function update(speak) {
 	let result;
 	try {
 		result = bestGuarantee(RANKINGS, weights);
+		// The theorem caps every election at D0; a number above it would mean a solver failure, not a
+		// counterexample, so route it through the same failure path instead of printing it.
+		if (result.dstar > D0_CAP) throw new Error('solver returned ' + result.dstar + ', above D0');
 	} catch (err) {
-		// Never leave the previous election's numbers on screen as if they belonged to this one (review CR-6).
+		// Never leave the previous election's numbers on screen as if they belonged to this one.
 		el('dstar').textContent = '(could not compute)';
 		el('lottery').innerHTML = '';
 		el('lottery-text').textContent = 'The solver failed on these sizes; try moving a slider.';

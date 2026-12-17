@@ -98,6 +98,14 @@ const EXPLORABLES = [
 		git: true,
 		excludes: ['docs', 'test', 'package.json', 'eslint.config.js', 'jsconfig.json'],
 	},
+	{
+		// Joint Astra + Claude piece; a subfolder of the ~/Claude/open-problem repo (git commands resolve to that repo).
+		id: 'four-candidates',
+		source: path.join(SIBLINGS, 'open-problem', 'four-candidates'),
+		deployed: path.join(REPO_ROOT, 'src', 'four-candidates'),
+		git: true,
+		excludes: ['test', 'package.json'],
+	},
 ];
 
 // isExcluded — true if `rel` (a path relative to the source root) is at or under

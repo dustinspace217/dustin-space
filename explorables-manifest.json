@@ -55,6 +55,15 @@
 			"hash": "914b5b71144d7e2e8a7cb3f08f494eb94a4f57341b0231f7a92ff4f5f2303771",
 			"fileCount": 4,
 			"syncedAt": "2026-12-16T23:41:00.796Z"
+		},
+		{
+			"id": "four-candidates",
+			"source": "../open-problem/four-candidates",
+			"deployed": "src/four-candidates",
+			"sourceCommit": "61e80a8",
+			"hash": "0b18268ef89c2c6162e925b74d174c5aabcc7419a12b04baea9bd4d1b9282abf",
+			"fileCount": 5,
+			"syncedAt": "2026-12-17T11:37:10.668Z"
 		}
 	]
 }

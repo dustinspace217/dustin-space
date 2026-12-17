@@ -3,7 +3,8 @@
  * tools/check-explorables-sync.js — drift detector for the vendored explorables.
  *
  * The interactive explorables listed in EXPLORABLES below (Lenia,
- * reaction-diffusion, aperture-synthesis, silent-gate, barchans, which-way-is-up)
+ * reaction-diffusion, aperture-synthesis, silent-gate, barchans, which-way-is-up,
+ * four-candidates)
  * are DEVELOPED in their own sibling repos under ~/Claude and DEPLOYED as
  * verbatim copies under src/ (see .eleventy.js passthrough config). The upstream
  * repo is the source of truth; src/ is a build artifact. That split silently
@@ -97,6 +98,14 @@ const EXPLORABLES = [
 		deployed: path.join(REPO_ROOT, 'src', 'which-way-is-up'),
 		git: true,
 		excludes: ['docs', 'test', 'package.json', 'eslint.config.js', 'jsconfig.json'],
+	},
+	{
+		// Joint Astra + Claude piece; a subfolder of the ~/Claude/open-problem repo (git commands resolve to that repo).
+		id: 'four-candidates',
+		source: path.join(SIBLINGS, 'open-problem', 'four-candidates'),
+		deployed: path.join(REPO_ROOT, 'src', 'four-candidates'),
+		git: true,
+		excludes: ['test', 'package.json'],
 	},
 ];
 

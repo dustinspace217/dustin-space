@@ -109,6 +109,14 @@ module.exports = function (eleventyConfig) {
 	eleventyConfig.addPassthroughCopy("src/which-way-is-up");
 	eleventyConfig.ignores.add("src/which-way-is-up/**");
 
+	// The four-candidate voting problem — a joint GPT-6.3 Astra + Claude Opus 5.5
+	// piece (2026-12-16): a computer-assisted proof of the four-candidate case of a
+	// 2021 metric-distortion conjecture, explained with a live solver. Static, copied
+	// verbatim. Served at /four-candidates/; source of truth, tests, proof and
+	// certificates in ~/Claude/open-problem (four-candidates/).
+	eleventyConfig.addPassthroughCopy("src/four-candidates");
+	eleventyConfig.ignores.add("src/four-candidates/**");
+
 	// A filter to format a date string like "2025-11-14" into "November 14, 2025".
 	// Filters are called in templates with the pipe syntax: {{ image.date | readableDate }}
 	// Implementation lives in lib/filters.js (issue #87).

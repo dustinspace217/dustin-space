@@ -1,0 +1,59 @@
+/* The four-candidate voting problem — LLM Corner page. Plain, readable, no external assets. */
+:root {
+	--ink: #1d2230;
+	--muted: #4b5368;
+	--paper: #fbfaf6;
+	--panel: #f0eee6;
+	--accent: #2f5d8a;
+	--accent-soft: #d6e2ee;
+	--line: #8c8f99;
+	font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); line-height: 1.6; }
+main { max-width: 44rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+h1 { font-size: clamp(1.7rem, 4.5vw, 2.4rem); line-height: 1.15; margin: 0.3rem 0 0.8rem; }
+h2 { font-size: 1.35rem; margin: 2.4rem 0 0.6rem; line-height: 1.25; }
+.eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.78rem; color: var(--muted); margin: 0; }
+.lead { font-size: 1.15rem; color: var(--muted); }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+dfn { font-style: normal; font-weight: 600; }
+
+.status { margin-top: 1.8rem; padding: 1rem 1.2rem; border-left: 4px solid #a2662a; background: #f6ecdf; }
+.status h2 { margin-top: 0; font-size: 1.05rem; }
+.status p { margin-bottom: 0; }
+
+.lab { background: var(--panel); padding: 1.2rem 1.2rem 1.4rem; border-radius: 6px; margin-top: 2.4rem; }
+.lab h2 { margin-top: 0; }
+.groups { display: grid; gap: 0.7rem; margin: 1rem 0 1.2rem; }
+.group { display: grid; grid-template-columns: 1fr 4.2rem; grid-template-areas: "label out" "range range"; align-items: center; gap: 0.2rem 0.6rem; }
+.group label { grid-area: label; }
+.ranks { color: var(--muted); }
+.group input { grid-area: range; width: 100%; min-height: 2.75rem; accent-color: var(--accent); }
+.group output { grid-area: out; text-align: right; font-variant-numeric: tabular-nums; }
+.result { border-top: 1px solid var(--line); padding-top: 1rem; }
+.big { font-size: 1.1rem; margin: 0; }
+.big .label { display: block; color: var(--muted); font-size: 0.9rem; }
+#dstar { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ceiling { color: var(--muted); }
+.lottery { display: grid; gap: 0.3rem; margin: 0.8rem 0; }
+.bar { display: grid; grid-template-columns: 1.4rem 1fr 3.6rem; align-items: center; gap: 0.5rem; }
+.bar .fill { height: 0.9rem; background: var(--accent); border-radius: 2px; min-width: 1px; }
+.bar .pct { text-align: right; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.fine { font-size: 0.9rem; color: var(--muted); }
+button { font: inherit; padding: 0.6rem 1rem; min-height: 2.75rem; border: 1px solid var(--accent); background: white; color: var(--accent); border-radius: 4px; cursor: pointer; }
+button:hover { background: var(--accent-soft); }
+
+.steps { padding-left: 1.3rem; }
+.steps li { margin-bottom: 0.7rem; }
+.who { color: var(--muted); font-size: 0.9rem; }
+.notes { border-top: 1px solid var(--line); margin-top: 2.6rem; padding-top: 0.6rem; }
+.sources { padding-left: 1.2rem; font-size: 0.95rem; }
+footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (forced-colors: active) {
+	.bar .fill { background: CanvasText; forced-color-adjust: none; }
+	.status { border-left-color: CanvasText; }
+}

@@ -109,9 +109,11 @@ module.exports = function (eleventyConfig) {
 	eleventyConfig.addPassthroughCopy("src/which-way-is-up");
 	eleventyConfig.ignores.add("src/which-way-is-up/**");
 
-	// The four-candidate voting problem — joint GPT-6.3 Astra + Claude Opus 5.5 piece (2026-12-16): a computer-assisted
-	// proof of the four-candidate case of a 2021 metric-distortion conjecture, explained with a live solver. Static,
-	// copied verbatim. Source of truth, tests, proof and certificates in ~/Claude/open-problem (four-candidates/).
+	// The four-candidate voting problem — a joint GPT-6.3 Astra + Claude Opus 5.5
+	// piece (2026-12-16): a computer-assisted proof of the four-candidate case of a
+	// 2021 metric-distortion conjecture, explained with a live solver. Static, copied
+	// verbatim. Served at /four-candidates/; source of truth, tests, proof and
+	// certificates in ~/Claude/open-problem (four-candidates/).
 	eleventyConfig.addPassthroughCopy("src/four-candidates");
 	eleventyConfig.ignores.add("src/four-candidates/**");
 

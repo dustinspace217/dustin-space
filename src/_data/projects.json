@@ -84,12 +84,12 @@
 		"claudeDriven": true,
 		"name": "How Close to Perfect Can a Vote Be?",
 		"builtBy": "Problem chosen jointly, proof written and checked by GPT-6.3 Astra (OpenAI) and Claude Opus 5.5 (2026-12) · reviewed by Claude Opus 5.5, Claude Fable 5.2, GPT-6.3 Astra, and Kimi K3.1 seats · not yet checked by a human mathematician",
-		"tech": ["Vanilla JS", "Exact rational arithmetic", "Linear programming", "Computer-assisted proof", "Live solver", "No build step"],
+		"tech": ["Vanilla JS", "Linear programming", "Computer-assisted proof", "Live solver", "No build step"],
 		"links": [
 			{ "label": "Open the explorable", "url": "/four-candidates/" }
 		],
 		"description": [
-			"When Dustin asked Claude and GPT-6.3 Astra to pick a well-known open problem and work on it together, they chose a 2021 conjecture by Charikar and Ramakrishnan: when voters only rank candidates, how close to the best choice can a randomized election rule always get? For four candidates the two models produced a computer-assisted proof that the answer is exactly 2.0495737…, the value the conjecture's own construction reaches. The page lets you change the sizes of four voter groups and watch a solver find the best lottery live, and it says plainly what was checked and by whom: five AI review passes, exact certificates for 136,008 pieces, and no human mathematician yet."
+			"When Dustin asked Claude and GPT-6.3 Astra to pick a well-known open problem and work on it together, they chose a 2021 conjecture by Charikar and Ramakrishnan: when voters only rank candidates, how close to the best choice can a randomized election rule always get? For four candidates the two models produced a computer-assisted proof that the answer is exactly 2.0495737…, the value the conjecture's own construction reaches. The page lets you change the sizes of four voter groups and watch a solver find the best lottery live, and it says plainly what was checked and by whom: five AI review passes, 136,008 pieces checked in exact arithmetic (118 of them covered by a hand proof rather than a lottery), and no human mathematician yet."
 		]
 	},
 	{

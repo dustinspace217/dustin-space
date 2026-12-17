@@ -3,7 +3,8 @@
  * tools/check-explorables-sync.js — drift detector for the vendored explorables.
  *
  * The interactive explorables listed in EXPLORABLES below (Lenia,
- * reaction-diffusion, aperture-synthesis, silent-gate, barchans, which-way-is-up)
+ * reaction-diffusion, aperture-synthesis, silent-gate, barchans, which-way-is-up,
+ * four-candidates)
  * are DEVELOPED in their own sibling repos under ~/Claude and DEPLOYED as
  * verbatim copies under src/ (see .eleventy.js passthrough config). The upstream
  * repo is the source of truth; src/ is a build artifact. That split silently

@@ -174,6 +174,10 @@ async function runPipeline(jobId, files, body, deps) {
 	// DZI upload starts, then { prefix, uploadedCount }. Issue #73.
 	let r2OrphanInfo = null;
 
+	// What a cancel would leave on this computer and how to remove it. Null until
+	// images.json is written; the cancel handler (catch block below) shows it.
+	let savedEntryMsg = null;
+
 	try {
 		// ── 0. determine mode and validate inputs ────────────────────────────
 		const mode = body.mode || 'new-target';
@@ -823,6 +827,23 @@ async function runPipeline(jobId, files, body, deps) {
 
 		ok('images.json updated');
 
+		// Nothing undoes this write: a failed build leaves the entry in place too, so
+		// a later cancel reports it instead. The git command carries a condition
+		// because images.json can also hold other unpublished images. The restart is
+		// needed because the server keeps its own copy of images.json in memory.
+		const savedEntry = mode === 'new-target' ? `the entry "${slug}"`
+			: mode === 'add-variant' ? `variant "${variantId}" of "${slug}"`
+			: `revision "${revisionId}" of variant "${variantId}" of "${slug}"`;
+		const alsoRestore = mode === 'add-revision' && body.isFinal === 'true'
+			? ` and put back that variant's earlier picture and deep-zoom fields, which this final revision replaced` : '';
+		savedEntryMsg = `Cancelled before the commit, so nothing was published. The image is still saved on this computer, and publishing any other image is refused until it is removed. To remove it: `
+			+ `(1) delete ${savedEntry} from ${IMAGES_JSON}${alsoRestore}; if that file has no other uncommitted changes, "git -C ${PROJECT_ROOT} restore src/_data/images.json" does this step. `
+			+ `(2) Delete these files: ${[previewPath, preview1200Path, thumbPath].join(', ')}. `
+			+ `(3) Restart the ingest server.`;
+
+		// How far publishing got, for a cancel that arrives too late to stop it.
+		let outcome = 'the image is saved on this computer and nothing was pushed';
+
 		// ── 10. git add / commit / push ──────────────────────────────────────
 		if (body.gitpush === 'true') {
 			// W2: prove the site still BUILDS with the new entry before the
@@ -838,6 +859,7 @@ async function runPipeline(jobId, files, body, deps) {
 				throw new Error(`Production build failed — NOT pushing. images.json was updated on the local working tree but the site does not build:\n${build.error}`);
 			}
 			ok('Production build passed');
+			if (isCancelled(jobId)) throw new CancelledError();
 
 			step('Committing and pushing to GitHub...');
 
@@ -858,6 +880,10 @@ async function runPipeline(jobId, files, body, deps) {
 			// the lock; network push and R2 uploads remain outside it.
 			await withImagesMutex(async () => {
 				const tree = await runOrThrow('git', ['-C', PROJECT_ROOT, 'ls-tree', '-r', '--name-only', '-z', 'HEAD', '--', 'src/'], { timeout: 60000 });
+				// The last point where a cancel works: nothing below waits until git add
+				// starts. Stopping after that would leave a staged change or a local
+				// commit, and the next push would publish the commit anyway.
+				if (isCancelled(jobId)) throw new CancelledError();
 				const available = new Set(tree.split('\0'));
 				for (const file of gitFiles) available.add(path.relative(PROJECT_ROOT, file).split(path.sep).join('/'));
 				const missing = new Set();
@@ -881,11 +907,13 @@ async function runPipeline(jobId, files, body, deps) {
 				// Explicit paths keep unrelated staged work out of this publish commit.
 				await runOrThrow('git', ['-C', PROJECT_ROOT, 'commit', '-F', msgFile, '--', ...gitFiles], { timeout: 60000 });
 			});
+			outcome = 'the image is committed on this computer but was not pushed';
 			// Local-only writes cannot change HEAD, and another ingest publisher
 			// must pass the same completeness guard. A slow push need not block them.
 			try {
 				await runOrThrow('git', ['-C', PROJECT_ROOT, 'push'], { timeout: 120000 });
 				ok('Pushed to GitHub');
+				outcome = 'the image was pushed and will go live';
 			} catch (pushErr) {
 				// The commit succeeded but the push failed — images.json is already
 				// updated locally. Tell the user how to recover instead of crashing.
@@ -894,10 +922,12 @@ async function runPipeline(jobId, files, body, deps) {
 		}
 
 		// ── done ─────────────────────────────────────────────────────────────
+		if (isCancelled(jobId)) warn(`The cancel came too late to stop this job: ${outcome}.`);
 		jobEmit(jobId, { type: 'done', slug, title });
 
 	} catch (err) {
 		if (err instanceof CancelledError) {
+			if (savedEntryMsg) warn(savedEntryMsg);
 			// If DZI tiles reached R2 before the cancel, they're orphaned — R2
 			// has no rollback, so tell the owner exactly what to remove. Only
 			// the single .dzi descriptor can be deleted with `wrangler r2 object

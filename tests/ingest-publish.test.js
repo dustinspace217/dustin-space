@@ -394,3 +394,94 @@ test('ingest: typed coordinates and filter rows reach the entry unchanged', asyn
 		{ name: 'OIII', frames: 25, minutes: 125 },
 	]);
 });
+
+// Starts a git repository holding the fixture's images.json, plus a runOrThrow
+// that records each git step, never contacts a remote, and calls onStep(name)
+// first so a test can press Cancel at that moment. Returns { calls, runOrThrow }.
+function gitFixture(f, onStep = () => {}) {
+	git(f.root, ['init', '--quiet']);
+	git(f.root, ['add', 'src/_data/images.json']);
+	git(f.root, ['commit', '--quiet', '-m', 'Fixture']);
+	const calls = [];
+	return { calls, runOrThrow: async (command, args) => {
+		assert.equal(command, 'git');
+		assert.deepEqual(args.slice(0, 2), ['-C', f.root]);
+		calls.push(args[2]);
+		onStep(args[2]);
+		return args[2] === 'push' ? '' : git(f.root, args.slice(2));
+	} };
+}
+
+test('ingest: a cancel before the commit publishes nothing and says what is left', async t => {
+	for (const [timing, expectedCalls] of [['build', []], ['ls-tree', ['ls-tree']]]) {
+		await t.test(`cancel during ${timing}`, async sub => {
+			const f = fixture(sub);
+			const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+			let pressed = false; // Cancel is pressed once, so the retry below can finish.
+			const cancelAt = step => {
+				if (step !== timing || pressed) return;
+				pressed = true;
+				for (const job of jobs.values()) job.cancelled = true;
+			};
+			const repo = gitFixture(f, cancelAt);
+			const head = git(f.root, ['rev-parse', 'HEAD']);
+			const form = { mode: 'new-target', slug: 'nebula', gitpush: 'true' };
+			const result = await f.run(form, 'image', {
+				validateBuild: async () => { cancelAt('build'); return { ok: true }; },
+				runOrThrow: repo.runOrThrow,
+			});
+			assert.equal(result.cancelled, true);
+			assert.equal(result.slug, null);
+			assert.deepEqual(repo.calls, expectedCalls, 'no git add, commit or push');
+			assert.equal(git(f.root, ['rev-parse', 'HEAD']), head);
+
+			// The entry was written before the build, so the user must be told.
+			const left = ['nebula-preview.webp', 'nebula-preview-1200.webp', 'nebula-thumb.webp'].map(name => path.join(f.galleryDir, name));
+			const warning = result.events.find(event => event.type === 'warn' && event.message.includes(f.imagesPath));
+			assert.ok(warning, 'the leftover entry must be reported');
+			assert.ok(warning.message.includes('"nebula"'));
+			for (const file of left) assert.ok(warning.message.includes(file));
+
+			// Following that message must be enough to publish the same slug again.
+			fs.writeFileSync(f.imagesPath, '[]');
+			for (const file of left) fs.unlinkSync(file);
+			assert.match(warning.message, /Restart the ingest server/);
+			f.gallery.loadGallery(); // What a restart does: read images.json again.
+			f.remote.clear();
+			const retried = await f.run(form, 'image', { validateBuild: async () => ({ ok: true }), runOrThrow: repo.runOrThrow });
+			assert.equal(retried.error, undefined, retried.error);
+			assert.equal(retried.slug, 'nebula');
+		});
+	}
+});
+
+test('ingest: a cancel after the commit has started is reported as too late', async t => {
+	for (const timing of ['commit', 'push']) {
+		await t.test(`cancel during ${timing}`, async sub => {
+			const f = fixture(sub);
+			const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+			const repo = gitFixture(f, step => { if (step === timing) for (const job of jobs.values()) job.cancelled = true; });
+			const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true', dzi: 'false' }, 'image', {
+				validateBuild: async () => ({ ok: true }), runOrThrow: repo.runOrThrow,
+			});
+			assert.deepEqual(repo.calls, ['ls-tree', 'add', 'commit', 'push']);
+			assert.equal(result.slug, 'nebula');
+			assert.ok(result.events.some(event => event.type === 'warn' && /cancel came too late.*pushed and will go live/.test(event.message)));
+		});
+	}
+});
+
+test('ingest: the cancel route promises only what the pipeline can still do', async t => {
+	const express = require('../ingest/node_modules/express');
+	const { jobs } = require('../ingest/lib/jobs');
+	const upload = { fields: () => (req, res, next) => next() };
+	const app = express().use('/api', require('../ingest/routes/process')({ upload, runPipeline: async () => {} }));
+	const server = app.listen(0, '127.0.0.1');
+	t.after(() => { server.close(); jobs.delete('job-1'); });
+	await new Promise(resolve => server.once('listening', resolve));
+	jobs.set('job-1', { events: [], listeners: [], status: 'running', cancelled: false });
+	const response = await fetch(`http://127.0.0.1:${server.address().port}/api/jobs/job-1`, { method: 'DELETE' });
+	assert.equal(response.status, 200);
+	assert.equal(jobs.get('job-1').cancelled, true);
+	assert.match(jobs.get('job-1').events.join(''), /"type":"cancelled".*Cancel requested/);
+});

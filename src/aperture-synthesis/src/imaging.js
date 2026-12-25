@@ -137,20 +137,26 @@ export function sampledVisibilities(skyRe, mask, n, noise) {
 	return { vr, vi };
 }
 
-// synthGrid — sample a KNOWN synthetic source (a shape at the phase centre) through a given
-// coverage mask. Powers the capstone validation: "what would a perfect ring / point / disk
-// look like through this exact coverage?" The shape sits at the FFT origin (phase-centre
-// convention, like real data), scaled to roughly the EHT ring (~5 px radius on a 128 grid).
-// Returns { vr, vi }. Exported (not buried in the UI) so the shipped shapes are unit-tested.
-export function synthGrid(mask, n, kind) {
+// synthShape — a known test source at the FFT origin (phase-centre convention, like real data),
+// scaled to roughly the EHT ring (~5 px radius on a 128 grid). kind: 'point' | 'ring' | 'disk' |
+// 'crescent' (a ring whose bright side is up and to the right, where M87*'s is not).
+export function synthShape(n, kind) {
 	const x0 = new Float64Array(n * n);
 	for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-		const dr = Math.min(r, n - r), dc = Math.min(c, n - c), rad = Math.hypot(dr, dc);
+		const dy = r < n / 2 ? r : r - n, dx = c < n / 2 ? c : c - n, rad = Math.hypot(dy, dx), onRing = rad >= 3 && rad <= 6;
 		x0[r * n + c] = kind === 'point' ? (r === 0 && c === 0 ? 1 : 0)
-			: kind === 'ring' ? (rad >= 3 && rad <= 6 ? 1 : 0)
+			: kind === 'ring' ? (onRing ? 1 : 0)
+			: kind === 'crescent' ? (onRing ? 1 + 0.8 * (dx - dy) / (Math.SQRT2 * rad) : 0)
 			: kind === 'disk' ? (rad <= 5 ? 1 : 0) : 0;
 	}
-	const vr = Float64Array.from(x0), vi = new Float64Array(n * n);
+	return x0;
+}
+
+// synthGrid — sample a KNOWN synthetic source through a given coverage mask. Powers the capstone
+// validation: "what would a perfect ring / point / disk look like through this exact coverage?"
+// Returns { vr, vi }. Exported (not buried in the UI) so the shipped shapes are unit-tested.
+export function synthGrid(mask, n, kind) {
+	const vr = synthShape(n, kind), vi = new Float64Array(n * n);
 	fft2d(vr, vi, n, false);
 	for (let i = 0; i < n * n; i++) if (!mask[i]) { vr[i] = 0; vi[i] = 0; }
 	return { vr, vi };

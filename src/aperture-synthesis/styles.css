@@ -303,3 +303,8 @@ footer p + p { margin-top: 0.7rem; }
 footer a { color: var(--cyan); text-decoration: none; border-bottom: 1px solid transparent; }
 footer a:hover { border-bottom-color: var(--cyan); }
 footer .roadmap { font-family: var(--font-mono); font-size: 0.72rem; }
+
+/* What is ours and what isn't, under the black-hole panels */
+.honest { margin-top: 1.8rem; max-width: 72ch; }
+.honest h3 { font-family: var(--font-display); font-weight: 600; font-size: 1.35rem; margin-bottom: 0.7rem; }
+.honest p { color: var(--ink-dim); margin-bottom: 0.7rem; }

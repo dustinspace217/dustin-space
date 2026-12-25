@@ -273,9 +273,13 @@ function connectToJob(jobId, rejoining) {
 				// pushed is false when "Commit and push" was off or the push failed: the
 				// image is saved on this computer, and nothing confirms it is online.
 				const online = event.pushed !== false;
-				appendLog('done', online
-					? `Done! Image "${event.title}" published as /${event.slug}/`
-					: `Done! Image "${event.title}" is saved on this computer as /${event.slug}/, but not pushed.`);
+				// otherBranch is set when the push went to a branch other than main, the
+				// only one the live site is built from.
+				appendLog('done', !online
+					? `Done! Image "${event.title}" is saved on this computer as /${event.slug}/, but not pushed.`
+					: event.otherBranch
+						? `Done! Image "${event.title}" was pushed to the branch "${event.otherBranch}". The live site does not show it until that branch is merged into main.`
+						: `Done! Image "${event.title}" published as /${event.slug}/`);
 				// Save form state to localStorage once the image is saved.
 				// Uses the title as the key so the same setup can be restored next time.
 				// Runs after the "Done" line because a failed save fills the notice under
@@ -283,7 +287,8 @@ function connectToJob(jobId, rejoining) {
 				// the publish having failed.
 				const saveError = saveFormToLocalStorage(document.getElementById('f-title').value.trim());
 				if (saveError) appendLog('warn', saveError);
-				statusEl.textContent = online ? '✓ Published' : 'Saved, not pushed';
+				statusEl.textContent = !online ? 'Saved, not pushed'
+					: event.otherBranch ? `Pushed to ${event.otherBranch}, not the live site` : '✓ Published';
 
 				// Refresh the browse panel so the new entry appears immediately.
 				// loadGallery() is defined in browse.js (loaded after this file).

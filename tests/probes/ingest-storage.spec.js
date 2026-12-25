@@ -1,7 +1,7 @@
 /**
  * Ingest page: what the user sees when the browser refuses to store the form
- * settings (issue #131), when an image was saved but not pushed, and when the
- * Cancel button appears. The real ingest/public files run in a real browser;
+ * settings (issue #131), when an image was saved but not pushed, or pushed to a
+ * branch that is not the live site, and when the Cancel button appears. The real ingest/public files run in a real browser;
  * only the server's /api answers are faked, so no ingest server, vips, git or
  * R2 is involved.
  */
@@ -187,6 +187,14 @@ test('@ci ingest: an image that was not pushed is not called published', async (
 	await publish(page);
 	await expect(page.locator('#publish-status')).toHaveText('Saved, not pushed');
 	await expect(page.locator('#progress-log .log-done')).toContainText('saved on this computer as /test-nebula/, but not pushed');
+	await expect(page.locator('#progress-log')).not.toContainText('published as');
+});
+
+test('@ci ingest: a push to another branch than main is not called published', async ({ page }) => {
+	await openIngest(page, { ...PUBLISHED, otherBranch: 'preview/viewer' });
+	await publish(page);
+	await expect(page.locator('#publish-status')).toHaveText('Pushed to preview/viewer, not the live site');
+	await expect(page.locator('#progress-log .log-done')).toContainText('was pushed to the branch "preview/viewer"');
 	await expect(page.locator('#progress-log')).not.toContainText('published as');
 });
 

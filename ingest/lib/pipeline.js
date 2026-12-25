@@ -151,14 +151,27 @@ async function runPipeline(jobId, files, body, deps) {
 	const ok   = msg => emit('ok',       msg);
 	const warn = msg => emit('warn',     msg);
 	const prog = msg => emit('progress', msg);
-	// fail() emits both an error event and a done event so the frontend
+	// The job's last event. The page stops listening at 'done', so it is sent from
+	// the finally block, after the cleanup and its warnings.
+	let doneEvent = null;
+	// fail() emits an error event and sets the done event so the frontend
 	// always receives a terminal event. Without the done event, early
 	// returns (missing JPG, duplicate slug, etc.) would deadlock the UI:
 	// publish button stays disabled, timer counts forever, status stuck.
+	// Also to the server log, because the page may be closed by then.
 	const fail = msg => {
 		emit('error', msg);
-		jobEmit(jobId, { type: 'done', slug: null, error: msg });
+		console.error(`[pipeline] ${msg}`);
+		doneEvent = { type: 'done', slug: null, error: msg };
 	};
+	// Receives the name an image's tiles have in R2; returns the slug of the image
+	// in images.json that uses them, or undefined. Another job with the same name
+	// can publish while this one uploads.
+	const tileOwner = prefix => getGallery().find(target => target.variants.some(variant =>
+		[variant, ...(variant.revisions || [])].some(record => record.dzi_url === `${R2_BASE_URL}/${prefix}.dzi`)))?.slug;
+	// The advice for that case, in place of the one to delete the tiles.
+	const keepTiles = owner => `Do not delete them: the image "${owner}" in images.json uses them. `
+		+ `This job wrote to the same names, so check that image's deep zoom.`;
 
 	const tmpDir = path.join(os.tmpdir(), `ingest-${jobId}`);
 	fs.mkdirSync(tmpDir, { recursive: true });
@@ -175,8 +188,8 @@ async function runPipeline(jobId, files, body, deps) {
 	// DZI upload starts, then { prefix, uploadedCount }. Issue #73.
 	let r2OrphanInfo = null;
 
-	// What a cancel would leave on this computer and how to remove it. Null until
-	// images.json is written; the cancel handler (catch block below) shows it.
+	// What a job that stops before its commit leaves on this computer and how to
+	// remove it. Null until images.json is written; the catch block below shows it.
 	let savedEntryMsg = null;
 
 	try {
@@ -636,7 +649,9 @@ async function runPipeline(jobId, files, body, deps) {
 			// upload orphan in R2 (reported in the message); a re-run overwrites them.
 			if (failed.length > 0) {
 				r2OrphanInfo = null; // This message names the leftover tiles itself.
-				throw new Error(`R2 upload incomplete: ${failed.length} of ${uploadedKeys.length + failed.length} tile object(s) failed after retries. Aborting before images.json write so no entry with a broken tile tree is published. The ${uploadedKeys.length} uploaded object(s) under "${filePrefix}_files/" are now orphaned in R2 — re-run to overwrite, or delete via the Cloudflare dashboard.`);
+				const owner = tileOwner(filePrefix);
+				throw new Error(`R2 upload incomplete: ${failed.length} of ${uploadedKeys.length + failed.length} tile object(s) failed after retries. Aborting before images.json write so no entry with a broken tile tree is published. The ${uploadedKeys.length} uploaded object(s) under "${filePrefix}_files/" `
+					+ (owner ? `are still in R2. ${keepTiles(owner)}` : 'are now orphaned in R2 — re-run to overwrite, or delete via the Cloudflare dashboard.'));
 			}
 			dziUrl = `${R2_BASE_URL}/${filePrefix}.dzi`;
 			ok(`DZI live at ${dziUrl}`);
@@ -847,20 +862,22 @@ async function runPipeline(jobId, files, body, deps) {
 		ok('images.json updated');
 
 		// Nothing undoes this write: a failed build leaves the entry in place too, so
-		// a later cancel reports it instead. The git command carries a condition
-		// because images.json can also hold other unpublished images.
+		// a later cancel or failure reports it instead. The git command carries a
+		// condition because images.json can also hold other unpublished images, and
+		// --staged because a commit can fail after git add.
 		const savedEntry = mode === 'new-target' ? `the entry "${slug}"`
 			: mode === 'add-variant' ? `variant "${variantId}" of "${slug}"`
 			: `revision "${revisionId}" of variant "${variantId}" of "${slug}"`;
 		const alsoRestore = mode === 'add-revision' && body.isFinal === 'true'
 			? ` and put back that variant's earlier picture and deep-zoom fields, which this final revision replaced, and set is_final back to true on the revision that had it, if any` : '';
-		savedEntryMsg = `Cancelled before the commit, so nothing was published. The image is still saved on this computer, and publishing any other image is refused until it is removed. To remove it: `
-			+ `(1) delete ${savedEntry} from ${IMAGES_JSON}${alsoRestore}; if that file has no other uncommitted changes, "git -C ${PROJECT_ROOT} restore src/_data/images.json" does this step. `
+		savedEntryMsg = `The job stopped before the image was committed, so nothing was published. The image is still saved on this computer, and publishing any other image is refused until it is committed or removed. To remove it: `
+			+ `(1) delete ${savedEntry} from ${IMAGES_JSON}${alsoRestore}; if that file has no other uncommitted changes, "git -C ${PROJECT_ROOT} restore --staged --worktree src/_data/images.json" does this step. `
 			+ `(2) Delete these files: ${[previewPath, preview1200Path, thumbPath].join(', ')}.`;
 
 		// How far publishing got: the text is for a cancel that arrives too late to
-		// stop it, the flag tells the page whether it may say "Published".
+		// stop it, the other two tell the page whether it may say "Published".
 		let pushed = false;
+		let otherBranch; // Set when the push went to a branch that is not the live site.
 		let outcome = 'the image is saved on this computer and nothing was pushed';
 
 		// ── 10. git add / commit / push ──────────────────────────────────────
@@ -897,6 +914,10 @@ async function runPipeline(jobId, files, body, deps) {
 				: `Add revision ${revisionId} to ${slug}`;
 			const msgFile = path.join(tmpDir, 'commit-msg.txt');
 			fs.writeFileSync(msgFile, `${commitLabel}\n\nCo-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>`);
+			// Cloudflare deploys the live site from main only, and "git push" sends
+			// whichever branch is checked out here.
+			const branch = (await runOrThrow('git', ['-C', PROJECT_ROOT, 'rev-parse', '--abbrev-ref', 'HEAD'], { timeout: 60000 })).trim();
+			const live = branch === 'main';
 			// The build can see other local-only captures. Check the actual commit's
 			// asset coverage, not disk existence, before selecting the shared JSON.
 			// Hold the same-process gallery mutex through commit so no ingest writer
@@ -933,57 +954,68 @@ async function runPipeline(jobId, files, body, deps) {
 			});
 			// "The push failed" and not "was not pushed": a push that ran into its time
 			// limit may still have reached GitHub.
-			outcome = 'the image is committed on this computer and the push failed, so the next publish or "git push" will put it online';
+			outcome = 'the image is committed on this computer and the push failed, so the next publish or "git push" will '
+				+ (live ? 'put it online' : `send it to the branch "${branch}", not to the live site`);
 			// Local-only writes cannot change HEAD, and another ingest publisher
 			// must pass the same completeness guard. A slow push need not block them.
 			try {
-				await runOrThrow('git', ['-C', PROJECT_ROOT, 'push'], { timeout: 120000 });
+				// A pre-push hook that lets the push through can still warn, for example
+				// that it could not scan the commits. The rest of stderr is git's progress.
+				await runOrThrow('git', ['-C', PROJECT_ROOT, 'push'], { timeout: 120000, onStderr: text => {
+					for (const line of text.split('\n')) if (line.startsWith('pre-push:')) warn(line);
+				} });
 				ok('Pushed to GitHub');
 				pushed = true;
-				outcome = 'the image was pushed and will go live';
+				if (!live) otherBranch = branch;
+				outcome = live ? 'the image was pushed and will go live' : `the image was pushed to the branch "${branch}", not to the live site`;
 			} catch (pushErr) {
 				// The commit succeeded but the push failed — images.json is already
 				// updated locally. Tell the user how to recover instead of crashing.
-				warn(`Git push failed: ${pushErr.message}. The commit is local — run "git -C ${PROJECT_ROOT} push" manually to retry.`);
+				const pushMsg = `Git push failed: ${pushErr.message}. The commit is local — run "git -C ${PROJECT_ROOT} push" manually to retry.`;
+				warn(pushMsg);
+				console.warn(`[pipeline] ${pushMsg}`); // The page may be closed by now.
 			}
 		}
 
 		// ── done ─────────────────────────────────────────────────────────────
 		if (isCancelled(jobId)) warn(`The cancel came too late to stop this job: ${outcome}.`);
-		jobEmit(jobId, { type: 'done', slug, title, pushed });
+		doneEvent = { type: 'done', slug, title, pushed, otherBranch };
 
 	} catch (err) {
-		// If DZI tiles reached R2 before the job stopped, they're orphaned — R2
-		// has no rollback, so tell the owner exactly what to remove. Only
+		// If DZI tiles reached R2 before the job stopped, they're orphaned unless
+		// another job's image uses them — R2 has no rollback, so tell the owner
+		// exactly what to remove. Only
 		// the single .dzi descriptor can be deleted with `wrangler r2 object
 		// delete`; the tile tree under <prefix>_files/ holds many objects
 		// that wrangler can't prefix-delete in one command (dashboard or an
 		// S3-compatible bulk tool). Issue #73 (Option 2: report, don't auto-delete).
 		// how — 'Cancelled' or 'Failed', the first word of the message.
 		const warnOrphanTiles = how => {
-			const orphanMsg =
-				`${how} after uploading ${r2OrphanInfo.uploadedCount} tile object(s) to R2 — these are now orphaned. `
-				+ `To clean up, delete the descriptor: `
+			// Once this job has saved its entry, the tiles can only be its own.
+			const owner = savedEntryMsg ? undefined : tileOwner(r2OrphanInfo.prefix);
+			const uploaded = `${how} after uploading ${r2OrphanInfo.uploadedCount} tile object(s) to R2`;
+			const orphanMsg = owner ? `${uploaded}. ${keepTiles(owner)}`
+				: `${uploaded} — these are now orphaned. `
+				+ `If no other job with the same name is running, clean up: delete the descriptor: `
 				+ `wrangler r2 object delete ${R2_BUCKET}/${r2OrphanInfo.prefix}.dzi --remote  `
 				+ `and remove the tile tree under the "${r2OrphanInfo.prefix}_files/" prefix `
 				+ `(via the Cloudflare dashboard or an S3-compatible bulk delete).`;
 			warn(orphanMsg);
 			console.warn(`[pipeline] ${orphanMsg}`);
 		};
+		if (savedEntryMsg) {
+			warn(savedEntryMsg);
+			// Also to the server log, which the launcher keeps in a file: the page
+			// may be closed by now.
+			console.warn(`[pipeline] ${savedEntryMsg}`);
+		}
 		if (err instanceof CancelledError) {
-			if (savedEntryMsg) {
-				warn(savedEntryMsg);
-				// Also to the server log, which the launcher keeps in a file: the page
-				// may have been closed right after the click on Cancel.
-				console.warn(`[pipeline] ${savedEntryMsg}`);
-			}
 			if (r2OrphanInfo) warnOrphanTiles('Cancelled');
-			jobEmit(jobId, { type: 'done', slug: null, cancelled: true });
+			doneEvent = { type: 'done', slug: null, cancelled: true };
 		} else {
 			// Once the entry is saved it uses the tiles, so they are not orphaned.
 			if (r2OrphanInfo && r2OrphanInfo.uploadedCount > 0 && !savedEntryMsg) warnOrphanTiles('Failed');
-			// fail() already emits both 'error' and 'done', so no separate
-			// done event needed here.
+			// fail() also sets the done event, so none is needed here.
 			fail(`Pipeline error: ${err.message}`);
 		}
 	} finally {
@@ -1024,9 +1056,8 @@ async function runPipeline(jobId, files, body, deps) {
 			}
 		}
 
-		// Surface all cleanup failures as one warning. This runs after the terminal
-		// 'done' event, so the client may have already settled — the warn is
-		// best-effort for the UI but always logged server-side. These are scratch
+		// Surface all cleanup failures as one warning, before the 'done' event below
+		// at which the page stops listening. These are scratch
 		// files under the OS temp dir / gallery temp prefix; the published entry is
 		// unaffected, so they're safe to remove by hand.
 		if (cleanupErrors.length > 0) {
@@ -1034,6 +1065,8 @@ async function runPipeline(jobId, files, body, deps) {
 			warn(msg);
 			console.error(`[pipeline] ${msg}`);
 		}
+		// Null only if the catch block itself threw; the route then sends 'done'.
+		if (doneEvent) jobEmit(jobId, doneEvent);
 	}
 }
 

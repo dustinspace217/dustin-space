@@ -41,12 +41,16 @@ export function isNoiseLabel(codaType) {
  *                        leading entries and drop the zero padding.
  *   - codaType (string) the symbolic coda label, e.g. "5R3" — THIS is the symbol
  *                        the information-theory pipeline operates on.
- *   - date     (string) recording day, verbatim "MM/DD/YYYY" — a session grouping key.
+ *   - date     (string) recording day, verbatim: DD/MM/YYYY or DD-MM-YYYY, both occur.
  *   - clan, unit (string) social-grouping labels. NOTE: the corpus holds TWO clans
  *                        (EC1 89.1%, EC2 10.9%), whose dialects differ — callers doing
  *                        sequence analysis should treat clan as a grouping variable,
  *                        not pool it away.
- *   - whaleId  (string) individual whale identity (the `IDN` column).
+ *   - whaleId  (string) the `IDN` column. "0" means the whale was NOT identified: those
+ *                        5,705 rows are many whales, so never group by it unfiltered.
+ *
+ * ROW ORDER IS NOT TIME ORDER: the rows of 2005 to 2010 are largely sorted by number of
+ * clicks. For codas in time order use joinTimedCodas (timed.js).
  *
  * WHY parse by header name: the header layout is `...,nClicks,Duration,ICI1..ICI9,
  * CodaType,Clan,Unit,UnitNum,IDN`. Indexing by name (rather than hard-coded
@@ -135,7 +139,7 @@ export function parseCodas(csvText) {
 			duration: parseFloat(fields[idx.Duration]),
 			ici,
 			codaType,
-			// Recording day, kept verbatim as the CSV's "MM/DD/YYYY" string. It is used
+			// Recording day, kept verbatim as the CSV's day-first string. It is used
 			// only as a session GROUPING KEY (string equality), never as a date value,
 			// so no parsing/timezone handling is needed — and string equality is exactly
 			// the right comparison for "were these two codas recorded the same day".

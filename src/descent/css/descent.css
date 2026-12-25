@@ -602,6 +602,12 @@ figcaption {
 	line-height: 1.55;
 }
 
+/* The correction note under the lede: same look, held to a readable line length. */
+.page-head .caveat {
+	max-width: 44rem;
+	margin-top: 1.5rem;
+}
+
 /* ---------- Controls ---------- */
 
 .controls {

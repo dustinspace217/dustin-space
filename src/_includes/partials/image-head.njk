@@ -53,6 +53,12 @@
 		"@type": "Person",
 		"name": {{ site.author | dumpSafe }}
 	},
+{%- if image.data_credit %}
+	"contributor": {
+		"@type": "Person",
+		"name": {{ image.data_credit | dumpSafe }}
+	},
+{%- endif %}
 	"keywords": {{ (image.tags | join(", ")) | dumpSafe }}
 }
 </script>

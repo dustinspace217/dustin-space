@@ -8,7 +8,7 @@ Astrophotography portfolio by Dustin K.
 
 - **Static site generator:** [Eleventy (11ty)](https://www.11ty.dev/) v3 with Nunjucks templates
 - **Hosting:** Cloudflare Pages (auto-deploys from `main`)
-- **Deep-zoom tiles:** Cloudflare R2 via `@aws-sdk/client-s3` ([tiles.dustin.space](https://tiles.dustin.space))
+- **Deep-zoom tiles:** Cloudflare R2 via `@aws-sdk/client-s3` (`tiles.dustin.space`)
 - **Deep-zoom viewer:** [OpenSeadragon](https://openseadragon.github.io/) v6
 - **Sky atlas:** [Aladin Lite](https://aladin.cds.unistra.fr/AladinLite/) v3.8.2
 - **Comments:** [Giscus](https://giscus.app/) (GitHub Discussions)
@@ -26,6 +26,13 @@ Production build:
 
 ```bash
 npm run build      # eleventy → _site/
+```
+
+Tests (Node 22, see `.nvmrc`) also cover the two sub-packages, so install those too:
+
+```bash
+npm ci && npm ci --prefix ingest && npm ci --prefix now-imaging
+npm test
 ```
 
 ## Image Ingest Tool

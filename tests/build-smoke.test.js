@@ -230,6 +230,20 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 			assert.ok(!/<(?:script|link)[^>]*(?:src|href)=["'][^"']*openseadragon/.test(html),
 				`gallery/${img.slug}/: an eager OpenSeadragon <script src>/<link href> is back — D5 lazy-load regressed`);
 
+			// The structured data parses, and names whoever took the exposures when
+			// that was not Dustin.
+			const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+			assert.equal(ld.contributor && ld.contributor.name, img.data_credit,
+				`gallery/${img.slug}/: contributor in the structured data`);
+
+			// A picture with a plate solution shows its field of view, with or without
+			// exposure rows (M101 and Tarantula have none). Multi-variant pages show it
+			// elsewhere, so only single-variant pages are checked.
+			if (img.variants.length === 1 && hpv.wcs) {
+				assert.match(html, /class="stat-value">\d+&#39; × \d+&#39;<\/span>\s*<span class="stat-label">Field of View/,
+					`gallery/${img.slug}/: solved picture without a field of view`);
+			}
+
 			const expectCards = relatedImages(
 				{ image: img, publishedImages: published }).length;
 			const sectionCount = (html.match(/class="see-also"/g) || []).length;

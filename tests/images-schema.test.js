@@ -33,6 +33,7 @@ const IMAGES_JSON  = path.join(__dirname, '..', 'src', '_data', 'images.json');
 // this require throws and the whole suite goes RED — which is exactly what a
 // wholesale revert of the W2 validator should do. The seam is not optional.
 const validator = require('../ingest/lib/validateImages');
+const { fieldOfView } = require('../lib/filters');
 
 test('validateImages module exports the shared validator API', () => {
 	assert.equal(typeof validator.validateImages, 'function',
@@ -48,6 +49,44 @@ test('images.json passes the shared ingest validator', () => {
 	const { valid, errors } = validator.validateImages(images);
 	assert.ok(valid,
 		`the checked-in images.json failed the shared validator:\n  ${errors.join('\n  ')}`);
+});
+
+// ── plate solutions ───────────────────────────────────────────────────────────
+// fieldOfView (lib/filters.js) turns variant.wcs into the size shown on the page.
+// An incomplete solution would give NaN there, and one in the wrong unit a size
+// thousands of times too large. pix_scale_arcsec states the same pixel size a
+// second time, so the two must agree.
+
+/**
+ * wcsProblem — what is wrong with a plate solution, or null when it is usable.
+ *
+ * @param {object} wcs — variant.wcs from images.json; the CD matrix is in degrees
+ * @returns {string|null}
+ */
+function wcsProblem(wcs) {
+	const needed = ['cd11', 'cd12', 'cd21', 'cd22', 'img_w', 'img_h', 'pix_scale_arcsec'];
+	const missing = needed.filter((key) => !Number.isFinite(wcs[key]));
+	if (missing.length) return `not a number: ${missing.join(', ')}`;
+	const { deg } = fieldOfView({ wcs });
+	const arcsec = (deg * 3600) / Math.max(wcs.img_w, wcs.img_h);
+	return Math.abs(arcsec / wcs.pix_scale_arcsec - 1) < 0.01
+		? null
+		: `the CD matrix gives ${arcsec} arcsec per pixel, pix_scale_arcsec says ${wcs.pix_scale_arcsec}`;
+}
+
+test('images.json: every plate solution is complete and in degrees', () => {
+	const images = JSON.parse(fs.readFileSync(IMAGES_JSON, 'utf8'));
+	const solved = images.flatMap((img) =>
+		img.variants.filter((v) => v.wcs).map((v) => ({ slug: img.slug, wcs: v.wcs })));
+	assert.ok(solved.length > 0, 'no plate solutions found, so nothing was checked');
+	for (const { slug, wcs } of solved) assert.equal(wcsProblem(wcs), null, slug);
+
+	// The check itself must notice both kinds of damage.
+	const { wcs } = solved[0];
+	assert.match(wcsProblem({ ...wcs, cd21: undefined }), /cd21/);
+	const inArcsec = { ...wcs };
+	for (const key of ['cd11', 'cd12', 'cd21', 'cd22']) inArcsec[key] *= 3600;
+	assert.match(wcsProblem(inArcsec), /arcsec per pixel/);
 });
 
 // ── mutation-style negative cases ─────────────────────────────────────────────

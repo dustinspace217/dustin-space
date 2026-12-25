@@ -25,7 +25,7 @@ This is a parallel schema to `images.json` (which is for deep-sky targets with c
   "date": "2024-05-11",
 
   // Human-readable location — appears under the title. Keep it short:
-  // "Pacific Northwest" rather than "47.6062° N, 122.3321° W".
+  // "Pacific Northwest" rather than "12.3456° N, 65.4321° W" (invented).
   "location": "Pacific Northwest",
 
   // One- or two-sentence description. Shown on hover (desktop) and on the

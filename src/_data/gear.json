@@ -59,7 +59,7 @@
 	"remote": {
 		"heading": "iTelescope Remote Network",
 		"intro": "Not every target is visible from my location, and not every night is clear. iTelescope.net rents time by the hour on telescopes at dark sites from New Mexico to Australia.",
-		"description": "I use it for southern hemisphere targets and for larger apertures than my own rig has. Some of the sites also have very steady air. Each image I take this way lists the telescope it was taken with."
+		"description": "I use it for southern hemisphere targets and for larger apertures than my own rig has. Some of the sites also have very steady air. Most images I take this way list the telescope they were taken with."
 	},
 	"software": {
 		"heading": "Software",

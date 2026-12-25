@@ -230,6 +230,14 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 			assert.ok(!/<(?:script|link)[^>]*(?:src|href)=["'][^"']*openseadragon/.test(html),
 				`gallery/${img.slug}/: an eager OpenSeadragon <script src>/<link href> is back — D5 lazy-load regressed`);
 
+			// A picture with a plate solution shows its field of view, with or without
+			// exposure rows (M101 and Tarantula have none). Multi-variant pages show it
+			// elsewhere, so only single-variant pages are checked.
+			if (img.variants.length === 1 && hpv.wcs) {
+				assert.match(html, /class="stat-value">\d+&#39; × \d+&#39;<\/span>\s*<span class="stat-label">Field of View/,
+					`gallery/${img.slug}/: solved picture without a field of view`);
+			}
+
 			const expectCards = relatedImages(
 				{ image: img, publishedImages: published }).length;
 			const sectionCount = (html.match(/class="see-also"/g) || []).length;

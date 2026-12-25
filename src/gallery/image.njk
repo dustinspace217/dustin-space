@@ -217,10 +217,11 @@ layout: "layouts/base.njk"
 	<!-- ─────────────────────────────────────────────────────
 	     STATS STRIP — key acquisition metrics at a glance.
 	     Computed from existing variant data — no extra schema fields needed.
-	     For single-variant targets: shows primary variant stats.
+	     For single-variant targets: shows primary variant stats. Without exposure
+	     rows, the field of view can still come from the plate solution.
 	     For multi-variant: each variant section gets its own strip.
 	──────────────────────────────────────────────────────── -->
-	{% if not isMulti and pv.acquisition and pv.acquisition.filters | length %}
+	{% if not isMulti %}
 	{% set statIntMin = pv.acquisition.filters | formatExposure %}
 	{% set statFrames = pv.acquisition.filters | totalFrames %}
 	{% set pvFov = pv | fieldOfView %}

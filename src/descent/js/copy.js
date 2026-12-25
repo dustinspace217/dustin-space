@@ -22,8 +22,8 @@
  * Returns: a string with a fixed two decimal places.
  *
  * WHY two decimals and not the three this page used to print. The third decimal is not
- * resolvable. The last rung reports 0.427 against a null that wanders by 0.014 from
- * draw to draw, on 1,663 pairs, already flagged for thin coverage: the digit sits an
+ * resolvable. The last rung reports 0.244 against a null that wanders by 0.037 from
+ * draw to draw, on 400 pairs, already flagged for thin coverage: the digit sits an
  * order of magnitude inside the noise of the thing it is being compared against.
  * Printing it is a confidence signal independent of anything the words alongside it
  * say, and on this page that is the one failure that matters.
@@ -79,14 +79,8 @@ export const RUNG_COPY = {
 	global: {
 		short: 'no control',
 		title: 'No control at all',
-		removes: 'Nothing yet. Two codas count as neighbours simply because one row follows the other in the data file, even when they are years apart and come from different animals.',
+		removes: 'Nothing yet. Two codas count as neighbours simply because one comes after the other in the list, even when they come from different animals or from two different recordings.',
 		chip: 'nothing',
-	},
-	whale: {
-		short: 'same whale',
-		title: 'Same whale',
-		removes: 'Different whales favour different codas. Once a pair has to come from one animal, some of the pattern turns out to be nothing more than hearing the same individual twice.',
-		chip: 'whale identity',
 	},
 	day: {
 		short: 'same day',
@@ -95,10 +89,10 @@ export const RUNG_COPY = {
 		chip: 'recording day',
 	},
 	session: {
-		short: 'whale + day',
-		title: 'Same whale, same day',
-		removes: 'Whale identity and recording day together. A pair is now two codas made by one animal inside one session.',
-		chip: 'whale and day',
+		short: 'same whale',
+		title: 'Same whale, same recording',
+		removes: 'Different whales favour different codas. A pair is now two codas made by one animal inside one stretch of recording, in the order it made them.',
+		chip: 'which whale',
 	},
 	'session-clean': {
 		short: '+ noise out',
@@ -146,7 +140,7 @@ export function coverageTension(rung) {
 		+ `which is ${required.toLocaleString('en-US')} pairs, and this step has only `
 		+ `${rung.pairs.toLocaleString('en-US')}. Thin coverage is a real reason for caution. `
 		+ `At the same time, the matched null has already been subtracted, which removes most `
-		+ `of the bias thin data creates, and the gap that remains is far outside the spread `
+		+ `of the bias thin data creates, and the gap that remains is well outside the spread `
 		+ `of that null. Read it as probably real, measured on less data than anyone would `
 		+ `like. Showing the confident looking number and hiding the flag would be exactly `
 		+ `the habit this page argues against.`;
@@ -194,9 +188,10 @@ export function descentSummary(ladder) {
 			+ `explanations, not structure in what the whales said. That is the lesson, and it `
 			+ `is the ordinary condition of a measurement before anyone controls anything. `
 			+ `The ending is not that it was all nothing: ${formatBits(last.corrected)} bits `
-			+ `survive every control this page applies, at ${formatZ(last.zScore)} null widths `
-			+ `above chance. Something real is in there. It is roughly a quarter of what the `
-			+ `opening number appeared to promise, and it comes with a coverage flag attached.`,
+			+ `remain after the steps on this page, at ${formatZ(last.zScore)} null widths `
+			+ `above chance. Stricter ways of counting leave less. Something is probably `
+			+ `there. It rests on only `
+			+ `${last.pairs.toLocaleString('en-US')} pairs, and it comes with a coverage flag attached.`,
 	};
 }
 

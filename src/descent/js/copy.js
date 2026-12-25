@@ -102,9 +102,9 @@ export const RUNG_COPY = {
 	},
 	'session-clean': {
 		short: '+ noise out',
-		title: 'Annotation noise removed',
-		removes: 'Some labels in this corpus mark artifacts of the annotation process rather than sounds a whale made. They are dropped, so they cannot manufacture pattern.',
-		chip: 'annotation artifacts',
+		title: 'Codas labelled noise removed',
+		removes: 'Some codas in this corpus carry a noise label. In an earlier paper from the same project, that marks a coda whose rhythm fits no type clearly enough to be sorted into one. They are dropped, so a catch-all label cannot manufacture pattern.',
+		chip: 'codas labelled noise',
 	},
 	'session-clean-norepeat': {
 		short: '+ repeats out',

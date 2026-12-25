@@ -154,8 +154,9 @@
 			<dd>
 				Every step measures the same thing: mutual information between one coda and the
 				coda that follows it, in bits. Zero bits means knowing one coda tells you nothing
-				about the next. A pair is only ever counted inside a block, so no pair straddles
-				two recording sessions.
+				about the next. A pair is only ever counted inside a block. At the
+				first step that block is the whole file; only the steps that control for the
+				recording day keep both codas of a pair inside one day.
 			</dd>
 			<dt>What is subtracted from it</dt>
 			<dd>
@@ -242,8 +243,8 @@
 				aria-label="Thirty second recording of a sperm whale pod: echolocation clicks, buzzes, and unlabelled coda-like click groups"></audio>
 			<p class="real-recording-note">
 				Recorded by NOAA (public domain). Echolocation clicks, foraging buzzes, and
-				coda-like click groups, none of them labelled by type. Levels raised for
-				audibility; otherwise untouched.
+				coda-like click groups, none of them labelled by type. A thirty-second cut, in mono, with
+				levels raised for audibility; otherwise untouched.
 			</p>
 		</figure>
 

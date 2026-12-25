@@ -1,0 +1,115 @@
+/**
+ * Ingest page: what the user sees when the browser refuses to store the form
+ * settings (issue #131). The real ingest/public files run in a real browser;
+ * only the server's /api answers are faked, so no ingest server, vips, git or
+ * R2 is involved.
+ */
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { test, expect } = require('@playwright/test');
+
+const PUBLIC_DIR = path.resolve(__dirname, '../../ingest/public');
+// A made-up host: every request to it is answered by openIngest() below, so a
+// real ingest server running on this machine can never receive a test job.
+const ORIGIN = 'http://ingest.test';
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
+
+// Opens the ingest page from disk with a faked API. Receives the Playwright
+// page; returns an array that collects any uncaught page errors.
+async function openIngest(page) {
+	const pageErrors = [];
+	page.on('pageerror', err => pageErrors.push(err.message));
+	await page.route('**/*', route => {
+		const { origin, pathname } = new URL(route.request().url());
+		// The page asks Google for its fonts; the test must not need the network.
+		if (origin !== ORIGIN) return route.abort();
+		if (pathname === '/api/process') return route.fulfill({ json: { jobId: 'job-1' } });
+		// The server's event stream for a job that published successfully.
+		if (pathname === '/api/progress/job-1') return route.fulfill({
+			contentType: 'text/event-stream',
+			body: 'data: {"type":"done","slug":"test-nebula","title":"Test Nebula"}\n\n',
+		});
+		if (pathname === '/api/settings') return route.fulfill({ json: { port: 3333 } });
+		if (pathname === '/api/check-slug') return route.fulfill({ json: { exists: false } });
+		if (pathname.startsWith('/api/')) return route.fulfill({ json: [] });
+		const file = path.join(PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname);
+		return route.fulfill({ contentType: TYPES[path.extname(file)], body: fs.readFileSync(file) });
+	});
+	await page.goto(`${ORIGIN}/`);
+	return pageErrors;
+}
+
+// Fills this origin's localStorage until the browser itself refuses another
+// byte, so the page meets a genuine QuotaExceededError rather than a mock.
+async function fillStorage(page) {
+	await page.evaluate(() => {
+		// Each refusal halves the block, which closes the gap to the limit. 200
+		// rounds is a safety cap; a quota of a few MB needs far fewer.
+		let size = 1024 * 1024;
+		for (let i = 0; i < 200 && size >= 1; i++) {
+			try { localStorage.setItem(`filler-${i}`, 'x'.repeat(size)); } catch { size = Math.floor(size / 2); }
+		}
+	});
+}
+
+test('@ci ingest: full storage is reported beside the title and keeps the form', async ({ page }) => {
+	const pageErrors = await openIngest(page);
+	await fillStorage(page);
+	await page.locator('#f-telescope').fill('Eon 70');
+	await page.locator('#f-title').fill('Test Nebula');
+	await page.locator('#f-title').blur();
+
+	const notice = page.locator('#storage-error');
+	await expect(notice).toBeVisible();
+	await expect(notice).toContainText('not saved');
+	await expect(notice).toContainText('storage for this page is full');
+	await expect(page.locator('#f-telescope')).toHaveValue('Eon 70');
+	await expect(page.locator('#f-title')).toHaveValue('Test Nebula');
+
+	// Once there is room again, the next save works and the notice goes away.
+	await page.evaluate(() => localStorage.clear());
+	await page.locator('#f-title').focus();
+	await page.locator('#f-title').blur();
+	await expect(notice).toHaveText('');
+	expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ingest-form-test nebula')).telescope)).toBe('Eon 70');
+	expect(pageErrors).toEqual([]);
+});
+
+test('@ci ingest: blocked storage is reported and throws nothing on the page', async ({ page }) => {
+	// With site data blocked, merely reading window.localStorage throws.
+	await page.addInitScript(() => Object.defineProperty(window, 'localStorage', {
+		get() { throw new DOMException('Access is denied for this document.', 'SecurityError'); },
+	}));
+	const pageErrors = await openIngest(page);
+	await page.locator('#f-title').fill('Test Nebula');
+	await page.locator('#f-title').blur();
+	await expect(page.locator('#storage-error')).toContainText('blocking storage');
+	await expect(page.locator('#f-title')).toHaveValue('Test Nebula');
+	expect(pageErrors).toEqual([]);
+});
+
+test('@ci ingest: a failed save after publishing does not hide that it published', async ({ page }) => {
+	const pageErrors = await openIngest(page);
+	await page.locator('#f-title').fill('Test Nebula');
+	await page.locator('#f-telescope').fill('Eon 70');
+	await page.locator('[name="jpg"]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpg') });
+	await fillStorage(page);
+	await page.locator('#btn-publish').click();
+
+	await expect(page.locator('#publish-status')).toHaveText('✓ Published');
+	await expect(page.locator('#progress-log .log-done')).toContainText('published as /test-nebula/');
+	await expect(page.locator('#progress-log .log-warn')).toContainText('not saved');
+	await expect(page.locator('#btn-publish')).toBeEnabled();
+	await expect(page.locator('#f-telescope')).toHaveValue('Eon 70');
+	expect(pageErrors).toEqual([]);
+});
+
+test('@ci ingest: a working save shows no storage notice', async ({ page }) => {
+	await openIngest(page);
+	await page.locator('#f-title').fill('Test Nebula');
+	await page.locator('#f-title').blur();
+	expect(await page.evaluate(() => localStorage.getItem('ingest-form-test nebula'))).toBeTruthy();
+	await expect(page.locator('#storage-error')).toHaveText('');
+});

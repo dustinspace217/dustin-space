@@ -270,8 +270,10 @@ function connectToJob(jobId, rejoining) {
 			if (event.slug) {
 				// Save form state to localStorage on successful publish.
 				// Uses the title as the key so the same setup can be restored next time.
-				saveFormToLocalStorage(document.getElementById('f-title').value.trim());
+				const saveError = saveFormToLocalStorage(document.getElementById('f-title').value.trim());
 				appendLog('done', `Done! Image "${event.title}" published as /${event.slug}/`);
+				// After the "Done" line, so it cannot read as the publish having failed.
+				if (saveError) appendLog('warn', saveError);
 				statusEl.textContent = '✓ Published';
 
 				// Refresh the browse panel so the new entry appears immediately.

@@ -147,6 +147,9 @@
 					<button type="button" class="btn-restore" onclick="applyLocalStorageRestore()">Restore</button>
 					<button type="button" class="btn-dismiss-restore" onclick="dismissRestore()">Dismiss</button>
 				</div>
+				<!-- Filled by saveFormToLocalStorage() when the browser refuses to store
+				     the settings; empty (and so invisible) otherwise. -->
+				<div id="storage-error" class="field-error" role="status"></div>
 			</div>
 			<div class="field">
 				<label for="f-slug">Slug <span class="hint">URL key</span></label>

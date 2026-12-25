@@ -217,13 +217,15 @@ layout: "layouts/base.njk"
 	<!-- ─────────────────────────────────────────────────────
 	     STATS STRIP — key acquisition metrics at a glance.
 	     Computed from existing variant data — no extra schema fields needed.
-	     For single-variant targets: shows primary variant stats.
+	     For single-variant targets: shows primary variant stats. Without exposure
+	     rows, the field of view can still come from the plate solution.
 	     For multi-variant: each variant section gets its own strip.
 	──────────────────────────────────────────────────────── -->
-	{% if not isMulti and pv.acquisition and pv.acquisition.filters | length %}
+	{% if not isMulti %}
 	{% set statIntMin = pv.acquisition.filters | formatExposure %}
 	{% set statFrames = pv.acquisition.filters | totalFrames %}
-	{% set statFov = pv.sky.fov_w | fovArcmin(pv.sky.fov_h) if pv.sky else null %}
+	{% set pvFov = pv | fieldOfView %}
+	{% set statFov = pvFov.w | fovArcmin(pvFov.h) if pvFov else null %}
 	{% if statIntMin != "—" or statFrames > 0 or statFov %}
 	<div class="stats-strip" role="region" aria-label="Image statistics">
 		{% if statIntMin and statIntMin != "—" %}
@@ -1090,6 +1092,7 @@ layout: "layouts/base.njk"
 {
 	"variants": [
 		{% for variant in image.variants %}
+		{% set fov = variant | fieldOfView %}
 		{
 			"id": {{ variant.id | dumpSafe }},
 			"dziUrl": {{ variant.dzi_url | dumpSafe }},
@@ -1098,11 +1101,11 @@ layout: "layouts/base.njk"
 			"sky": {% if variant.sky and variant.sky.aladin_target %}{
 				"containerId": {{ ("aladin-" ~ variant.id) | dumpSafe }},
 				"aladinTarget": {{ variant.sky.aladin_target | dumpSafe }},
-				"fovDeg": {{ variant.sky.fov_deg | dumpSafe }},
+				"fovDeg": {{ fov.deg | dumpSafe }},
 				"raDeg": {{ variant.sky.ra_deg | dumpSafe }},
 				"decDeg": {{ variant.sky.dec_deg | dumpSafe }},
-				"fovW": {{ variant.sky.fov_w | dumpSafe }},
-				"fovH": {{ variant.sky.fov_h | dumpSafe }}
+				"fovW": {{ fov.w | dumpSafe }},
+				"fovH": {{ fov.h | dumpSafe }}
 			}{% else %}null{% endif %},
 			{#
 				wcs — full plate solution (CD matrix + reference pixel + reference

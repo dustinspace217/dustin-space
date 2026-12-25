@@ -20,7 +20,8 @@ See `VARIANT-REVISION-PLAN.md` for the full design rationale and migration histo
 | published          | boolean        | no       | Defaults to true if omitted. Set to `false` to hide the entry from every public surface (gallery index, home page, RSS feed, detail page) while preserving the entry in `images.json` as a placeholder/draft. Filtered out by `src/_data/publishedImages.js`, which is what all public templates iterate. |
 | astrobin_id        | string or null | no       | AstroBin image ID (e.g. "d9vpf4") — renders a "View on AstroBin" link |
 | description        | string or null | no       | Long-form prose description of the object |
-| equipment_category | string         | no       | "personal", "itelescope", or "solar" — drives equipment filter on gallery page |
+| data_credit        | string         | no       | Who took the exposures, when it was not Dustin. Adds that person to the page's structured data as contributor; the visible credit is the text in `description` and `equipment.location` |
+| equipment_category | string         | no       | "personal", "itelescope", or "solar" — drives equipment filter on gallery page. Leave it out when the data came from someone else's telescope, and name that person in `equipment.location` and the description |
 | object_info        | object or null | no       | Simbad-sourced data (see Object Info below) |
 | variants           | variant[]      | yes      | At least one variant required |
 
@@ -76,7 +77,7 @@ See `VARIANT-REVISION-PLAN.md` for the full design rationale and migration histo
 |---------|----------------|-------|
 | mode    | string or null | "lucky" for lucky imaging; omit for standard long-exposure |
 | note    | string or null | Free-text capture note |
-| filters | filter[]       | [{name, frames, minutes}] — minutes: null for lucky/solar |
+| filters | filter[]       | [{name, frames, minutes}] — the frames that went into the published picture, not every frame taken; minutes: null for lucky/solar |
 
 ## Sky
 
@@ -119,6 +120,7 @@ Computed from the source FITS/TIF file, displayed on the stats strip.
 ## File Metadata
 
 EXIF/FITS header data extracted at ingest time.
+Only values read from the image's own source files belong here; with no source file, leave the block out.
 
 | Field        | Type           | Notes |
 |--------------|----------------|-------|
@@ -159,3 +161,7 @@ Annotations with `radius` render as sized circles; those without render as point
 `fov_deg` should equal `max(fov_w, fov_h)` — the widest dimension of the camera's
 field of view. The Aladin Lite widget is initialized to this value so the FOV
 rectangle fits within the sky atlas view without clipping.
+
+When a variant has a plate solution (`wcs`), the page takes all three field-of-view
+values from the solution (`fieldOfView` in `lib/filters.js`); the stored `fov_*`
+numbers are used only for unsolved images.

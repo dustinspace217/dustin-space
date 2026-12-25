@@ -10,7 +10,7 @@
 
 const { test } = require('node:test');
 const assert   = require('node:assert/strict');
-const { readableDate, formatExposure, dumpSafe } = require('../lib/filters');
+const { readableDate, formatExposure, dumpSafe, fieldOfView } = require('../lib/filters');
 
 // ── readableDate ─────────────────────────────────────────────────────────────
 test('readableDate: ISO date string formats to en-US long form', () => {
@@ -112,4 +112,41 @@ test('dumpSafe: preserves all non-< characters', () => {
 	const result = dumpSafe(obj);
 	const parsed = JSON.parse(result.replace(/\\u003c/g, '<'));
 	assert.deepEqual(parsed, obj);
+});
+
+// ── fieldOfView ──────────────────────────────────────────────────────────────
+// Whole arcminutes, as the page shows them.
+const arcmin = ({ w, h, deg }) => [w, h, deg].map((x) => Math.round(x * 60));
+
+test('fieldOfView: the plate solution wins over the stored numbers', () => {
+	// Orion as it was: the stored field was half again too wide. Its height is
+	// 85.499 arcminutes, so rounding to three decimals of a degree first gives 86.
+	const variant = {
+		wcs: {
+			img_w: 2400, img_h: 1585,
+			cd11: 0.00012050887452270682, cd12: 0.000890928444129325,
+			cd21: 0.000890928444129325, cd22: -0.00012050887452270682,
+		},
+		sky: { fov_w: 3.21, fov_h: 2.14, fov_deg: 3.21 },
+	};
+	assert.deepEqual(arcmin(fieldOfView(variant)), [129, 85, 129]);
+});
+
+test('fieldOfView: deg is the longer side of a portrait image', () => {
+	// M51, rotated about 27 degrees: one matrix entry alone would be too small.
+	const variant = {
+		wcs: {
+			img_w: 803, img_h: 1072,
+			cd11: 0.0002280424577242256, cd12: 0.00011656577915794161,
+			cd21: -0.00011656577915794161, cd22: 0.0002280424577242256,
+		},
+	};
+	assert.deepEqual(arcmin(fieldOfView(variant)), [12, 16, 16]);
+});
+
+test('fieldOfView: an unsolved image uses the stored numbers, no data gives null', () => {
+	const sky = { fov_w: 3.53, fov_h: 2.26, fov_deg: 3.53 };
+	assert.deepEqual(fieldOfView({ sky }), { w: 3.53, h: 2.26, deg: 3.53 });
+	assert.equal(fieldOfView({ sky: null }), null);
+	assert.equal(fieldOfView(null), null);
 });

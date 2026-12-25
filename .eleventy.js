@@ -137,8 +137,12 @@ module.exports = function (eleventyConfig) {
 		return filters.reduce(function (sum, f) { return sum + (f.frames || 0); }, 0);
 	});
 
+	// Width, height and longer side of a variant's image in degrees, taken from
+	// its plate solution when it has one. Implementation lives in lib/filters.js.
+	eleventyConfig.addFilter("fieldOfView", filters.fieldOfView);
+
 	// Converts field of view from degrees to a human-readable arcminute string.
-	// Accepts width and height in degrees (from sky.fov_w, sky.fov_h).
+	// Accepts width and height in degrees (from the fieldOfView filter).
 	// Returns a string like "166' x 111'" or null if either value is missing.
 	eleventyConfig.addFilter("fovArcmin", function (fovW, fovH) {
 		if (!fovW || !fovH) return null;

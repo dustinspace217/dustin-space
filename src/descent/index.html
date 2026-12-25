@@ -4,11 +4,12 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>The Descent: how much of a whale-song result is really there?</title>
-	<!-- The 1.6 and 0.427 below are the ONLY numbers typed into this page (QA CR-12):
-	     a meta description is read by crawlers before any script runs, so it cannot be
+	<!-- The 0.54 and 0.24 below, and the figures in the correction note, are the
+	     only results typed into this page (QA CR-12): a meta description is read
+	     by crawlers before any script runs, so it cannot be
 	     filled in live like every other figure here. If the ladder is ever recomputed,
-	     re-check these two against docs/ladder-result.txt (rung 1 and rung 6). -->
-	<meta name="description" content="Sperm whale codas carry 1.6 bits of information from one coda to the next, until you remove the rival explanations one at a time and watch the number fall to 0.427.">
+	     re-check them against docs/ladder-result.txt (first and last rung). -->
+	<meta name="description" content="Sperm whale codas seem to carry 0.54 bits of information from one coda to the next, until you remove the rival explanations one at a time and watch the number fall to 0.24.">
 	<!-- A descending stair of clicks, inline so the page fetches nothing external. -->
 	<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23071115'/%3E%3Cg fill='%2357E0BE'%3E%3Crect x='4' y='8' width='5' height='20'/%3E%3Crect x='11' y='14' width='5' height='14'/%3E%3Crect x='18' y='19' width='5' height='9'/%3E%3Crect x='25' y='24' width='4' height='4'/%3E%3C/g%3E%3C/svg%3E">
 	<link rel="stylesheet" href="css/descent.css">
@@ -24,9 +25,37 @@
 		Sperm whales speak in codas: short, patterned bursts of clicks. Ask how much one
 		coda tells you about the coda that follows it and the answer comes back as
 		<strong id="lede-headline">an impressive looking number</strong>, which sounds like
-		evidence of a code. Most of it is not what it looks like. Take away one rival
+		evidence of a code. About half of it is not what it looks like. Take away one rival
 		explanation at a time, and watch.
 	</p>
+	<!-- Typed, not computed: these figures describe the earlier version of the page.
+	     Source: docs/unidentified-whales-2026-12-24.md. -->
+	<aside class="caveat" aria-label="Correction">
+		<p>
+			<strong>Correction, 24 December 2026.</strong> An earlier version of this page
+			said the number falls from 1.60 bits to 0.43, and that 0.43 holds for codas made by one and the same whale. That was wrong, for two
+			reasons. In the data file, whales that were not identified all carry the number 0.
+			The page treated those 5,705 of 8,719 codas, from two clans and at least twelve
+			family groups, as one animal. It also took the order of the rows for the order in
+			time. For 2005 to 2010 the rows are largely sorted by number of clicks, and sorting makes
+			a pattern where the whales made none.
+		</p>
+		<p>
+			Time and speaker are published for 3,840 codas. The page now uses the 3,495 of
+			them whose type could be matched and leaves out the other 345. The result is
+			smaller, because the sorted rows are gone: about 0.24 bits. It is also less
+			certain, because the last step has 400 pairs instead of 1,663: the margin runs
+			from about 0.15 to 0.35 (95 percent, estimated by leaving out one block at a
+			time). A second, separate count gave 0.25. Stricter ways of counting gave 0.14 to
+			0.23, and a limit of 5 seconds between two codas gave 0.09, which chance could
+			also produce.
+		</p>
+		<p>
+			All 400 pairs come from one clan on about a dozen days, so they say nothing about
+			sperm whales in general. "Next" usually means seconds later, but the longest gap
+			between two neighbouring codas is 54 minutes.
+		</p>
+	</aside>
 	<!-- The listen strip: "coda type" is the load-bearing concept of every number on
 	     this page, and a rhythm is a thing ears get instantly that labels never
 	     convey. Buttons are filled in by the script from the SAME data file the
@@ -154,8 +183,8 @@
 			<dd>
 				Every step measures the same thing: mutual information between one coda and the
 				coda that follows it, in bits. Zero bits means knowing one coda tells you nothing
-				about the next. A pair is only ever counted inside a block, so no pair straddles
-				two recording sessions.
+				about the next. After the first step, a pair is only counted inside a block (one day,
+				or one whale in one stretch of recording), so no pair straddles two of them.
 			</dd>
 			<dt>What is subtracted from it</dt>
 			<dd>
@@ -169,20 +198,27 @@
 				number is the real measurement minus the average of those nulls, and the error bar
 				is how far the nulls themselves wander.
 			</dd>
-			<dt>Where the last shuffle is approximate</dt>
+			<dt>How the last shuffle works</dt>
 			<dd>
 				The final step removes repeated neighbours from both the real sequence and its
-				nulls. Most blocks are sampled uniformly from valid orders. The largest blocks
-				use a bounded approximation that keeps the rule but can favour some orders.
-				Their contribution is counted beside the last result. The spread of the nulls
-				does not measure that remaining sampler bias.
+				nulls. Blocks are sampled uniformly from valid orders. A block too large for that
+				would use a bounded approximation that keeps the rule but can favour some orders,
+				and its contribution would be counted beside the last result.
 			</dd>
 			<dt>What the coverage flag means</dt>
 			<dd>
 				A step is flagged when it has fewer than five observed pairs for each cell of the
 				table of possible neighbour pairs. The rule is deliberately strict, and it is
-				applied to the last step even though that step's result is far above its null.
+				applied to every step even when the result is far above its null.
 				Both facts are shown together rather than the flattering one alone.
+			</dd>
+			<dt>Which codas are used, and which whale made them</dt>
+			<dd>
+				The published catalogue names the type of each coda but not its time. A second
+				published file has the time of each coda and which whale in the recording made it.
+				The two are matched here by the intervals between the clicks. Whales are told apart
+				within one stretch of recording only, because most of them were never identified
+				by name.
 			</dd>
 			<dt>Where the numbers come from</dt>
 			<dd>
@@ -242,8 +278,8 @@
 				aria-label="Thirty second recording of a sperm whale pod: echolocation clicks, buzzes, and unlabelled coda-like click groups"></audio>
 			<p class="real-recording-note">
 				Recorded by NOAA (public domain). Echolocation clicks, foraging buzzes, and
-				coda-like click groups, none of them labelled by type. Levels raised for
-				audibility; otherwise untouched.
+				coda-like click groups, none of them labelled by type. A thirty-second cut, in mono, with
+				levels raised for audibility; otherwise untouched.
 			</p>
 		</figure>
 
@@ -258,7 +294,7 @@
 </main>
 
 <footer class="page-foot">
-	<p>An explorable about what a measurement can and cannot claim. Structure, yes. Meaning, unproven.</p>
+	<p>An explorable about what a measurement can and cannot claim. Some structure, probably. Meaning, unproven.</p>
 </footer>
 
 <script type="module" src="js/main.js"></script>

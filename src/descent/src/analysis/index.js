@@ -3,6 +3,7 @@
 // '../src/analysis/index.js'`. Each function's contract lives in its own file.
 export { mulberry32 } from './rng.js';
 export { parseCodas, symbolSequence, isNoiseLabel } from './parse.js';
+export { joinTimedCodas } from './timed.js';
 export { frequencies, zipf } from './frequencies.js';
 export {
 	shannonEntropy,

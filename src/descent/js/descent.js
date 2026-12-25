@@ -89,10 +89,10 @@ function copyFor(rung) {
  * Returns: a path `d` string, or '' when there is nothing to draw.
  *
  * WHY tread-and-riser rather than joining the tops with a diagonal polyline: a
- * diagonal through six points is a trend line, and reads as one. It invites the eye to
+ * diagonal through five points is a trend line, and reads as one. It invites the eye to
  * interpolate between the steps and to extrapolate past the last one, neither of which
  * this measurement supports. A staircase silhouette is made of right angles: it says
- * six discrete states, each one a deliberate act by the reader, with nothing claimed
+ * five discrete states, each one a deliberate act by the reader, with nothing claimed
  * about the space in between.
  */
 function stairPath(treads) {
@@ -125,7 +125,7 @@ function stairPath(treads) {
  * which barely moves for the first five steps. The dark mass is how much a matched
  * shuffle of the same data produces on its own. Only the bright band is evidence, and
  * watching the dark mass grow to swallow it is the argument this page is making, in
- * one picture. A plain bar chart of the corrected number would show the same six
+ * one picture. A plain bar chart of the corrected number would show the same five
  * values while hiding the mechanism that produces them.
  *
  * WHY THE BRIGHT BAND IS ON THE BOTTOM, against the usual convention that puts the
@@ -136,6 +136,9 @@ function stairPath(treads) {
  * read against the axis. Every other band is a floating height, which is the hardest
  * quantity in all of charting to compare by eye. So the choice of what sits on the
  * baseline is the choice of what the chart is ABOUT.
+ *
+ * (The figures in the next two paragraphs are those of the ladder as published before
+ * the correction of 2026-12-24, on which this choice was made.)
  *
  * With the null on the bottom, the axis-readable quantity was the RAW measurement:
  * 1.684, 1.693, 1.717, 1.733, 1.757, 1.273. That rises across five of the six steps.
@@ -173,7 +176,7 @@ function renderStaircase(svg, ladder, revealed, onStep) {
 	const y = (bits) => baseline - (bits / maxBits) * plotHeight;
 	const slot = plotWidth / ladder.length;
 	// WHY the bars nearly fill their slots: at the old 0.56 the gaps were wider than the
-	// bars, which is the signature of a bar chart comparing six unrelated categories.
+	// bars, which is the signature of a bar chart comparing five unrelated categories.
 	// This page is not comparing categories, it is walking down one staircase, and the
 	// treads of a staircase touch. The remaining sliver of gap keeps the columns
 	// countable and gives the through-line's risers somewhere to land.
@@ -222,7 +225,7 @@ function renderStaircase(svg, ladder, revealed, onStep) {
 		// is caveated never renders in the same confident colour as one that is not.
 		//
 		// Each column is also a control: clicking it jumps the descent to that step
-		// (artist review, ranked change 7 — six labelled slots that respond to nothing
+		// (artist review, ranked change 7 — the labelled slots that respond to nothing
 		// is a missed affordance). Done as SVG groups with role="button" and tabindex
 		// rather than HTML buttons positioned over the chart, so the hit target IS the
 		// drawing and cannot drift out of alignment with it when the layout scales.
@@ -240,7 +243,7 @@ function renderStaircase(svg, ladder, revealed, onStep) {
 		});
 		// The current step is announced as current, not just painted as current: the
 		// is-current highlight is class-only, which a screen reader never hears, so
-		// without this the six columns read as identical buttons (QA CR-5).
+		// without this the columns read as identical buttons (QA CR-5).
 		if (index === revealed) {
 			group.setAttribute('aria-current', 'step');
 		}
@@ -341,8 +344,8 @@ function renderStaircase(svg, ladder, revealed, onStep) {
  *          rendered under a value, and rows without one omit it.
  *
  * The null mean and its spread ship with every rung without exception, because a
- * number of 0.427 bits means nothing until the reader knows the null was at 0.847
- * and wandered by 0.016.
+ * number of 0.244 bits means nothing until the reader knows the null was at 1.259
+ * and wandered by 0.037.
  */
 function receiptRows(rung) {
 	return [
@@ -360,8 +363,7 @@ function receiptRows(rung) {
 			// more confident than this page can support.
 			//
 			// Capping the displayed value (printing "more than 100 null widths") was
-			// considered and rejected: five of the six steps are three digit, so a cap
-			// would flatten 602.3, 326.5, 138.3, 137.1 and 121.6 into one string and hide
+			// considered and rejected: a cap would flatten the large values into one string and hide
 			// the fact that this quantity falls down the ladder too, which is part of the
 			// argument. The table below would still print the real values, so the page
 			// would also be contradicting itself. Say what the number is instead.
@@ -396,7 +398,7 @@ function receiptRows(rung) {
  *
  * WHY one composed sentence rather than putting aria-live on the number itself:
  * a live region wrapped around a counting animation announces a stream of digits,
- * and a bare "0.427" tells a listener nothing about what changed. This sentence
+ * and a bare "0.24" tells a listener nothing about what changed. This sentence
  * carries the same four things the visual readout carries, in the order the page
  * argues them: what was removed, then the number, then its error bar, then its flag.
  */
@@ -547,7 +549,7 @@ function renderPanel(els, ladder, index, previous, reducedMotion, surrogates) {
  * Receives: `tbody` element and the `ladder`.
  * Returns: nothing.
  *
- * The table is the same six rungs in one view, offered inside a collapsed disclosure
+ * The table is the same five rungs in one view, offered inside a collapsed disclosure
  * so it does not give away the descent, and available to anyone who would rather
  * read the numbers than step through them. It is built from the ladder rather than
  * written by hand so it cannot disagree with the staircase.

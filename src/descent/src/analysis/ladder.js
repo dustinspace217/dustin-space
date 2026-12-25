@@ -1,15 +1,16 @@
 // THE NULL LADDER — the centre of this project.
 //
-// A single number like "1.60 bits of mutual information between adjacent codas"
+// A single number like "0.54 bits of mutual information between adjacent codas"
 // sounds like evidence of sequential structure. It mostly is not. Each rung below
 // removes ONE rival explanation for that number, and the number falls:
 //
-//   global shuffle .......... 1.60   (nothing controlled)
-//   within-whale ............ 1.48   (whales differ in repertoire)
-//   within-day .............. 1.12   (a recording day has its own context)
-//   within-(day,whale) ...... 0.98   (a session with one animal)
-//   + drop NOISE labels ..... 0.97   (annotation artifacts are not vocalizations)
-//   + collapse repeat-runs .. 0.43   (whales repeat the same coda; that is not syntax)
+//   global shuffle .......... 0.54   (nothing controlled)
+//   within-day .............. 0.47   (a recording day has its own context)
+//   within-(recording,whale)  0.47   (whales differ in repertoire)
+//   + drop NOISE labels ..... 0.46   (annotation artifacts are not vocalizations)
+//   + collapse repeat-runs .. 0.24   (whales repeat the same coda; that is not syntax)
+//
+// Until 2026-12-24 these read 1.60 down to 0.43; see docs/unidentified-whales-2026-12-24.md.
 //
 // The descent IS the lesson. The reader walks down it and watches an impressive
 // claim shrink to a modest one — that nonetheless refuses to reach zero.
@@ -37,7 +38,7 @@ const SEP = String.fromCharCode(1);
  * Blocks are the unit of both measurement and shuffling: adjacent PAIRS are only
  * ever counted WITHIN a block, so a pair never straddles two recording sessions.
  * Without this, the "adjacent" in "adjacent codas" quietly includes the seam between
- * a whale in 2005 and a different whale in 2018 — an adjacency that exists in the
+ * a whale in 2014 and a different whale in 2016 — an adjacency that exists in the
  * CSV, not in the ocean.
  *
  * Blocks shorter than 2 are dropped: they contain no adjacent pair and would only
@@ -60,7 +61,7 @@ export function groupIntoBlocks(codas, keyOf) {
  * Receives: `blocks` (array of symbol arrays).
  * Returns: new blocks with consecutive duplicates merged, length>=2 blocks only.
  *
- * WHY this is a null and not just cleanup: 71.6% of adjacent codas in this corpus are
+ * WHY this is a null and not just cleanup: 79.1% of one whale's adjacent codas here are
  * literally the SAME type — whales repeat a coda in a bout. Repetition is real
  * behaviour, but it is not evidence of a combinatorial code, and it dominates any
  * adjacency statistic. Collapsing runs asks the sharper question: once you ignore
@@ -173,7 +174,7 @@ export function shuffleBlocksNoRepeat(blocks, rng) {
  *   reliable,        false when the estimate is too data-starved to trust
  * }
  *
- * WHY report nullStd and zScore rather than just `corrected`: a corrected MI of 0.43
+ * WHY report nullStd and zScore rather than just `corrected`: a corrected MI of 0.24
  * bits means nothing without knowing how much the null itself wanders. Reporting the
  * spread is what lets a reader see "clearly above chance" versus "inside the noise",
  * and it is the honest counterpart to the shrinking headline number.
@@ -244,31 +245,31 @@ export function ladderRung(blocks, { surrogates = 20, rng = Math.random, noRepea
 
 /**
  * The standard ladder: the sequence of rungs this project reports.
- * Receives: `codas` (parsed records) and { surrogates, rng }.
+ * Receives: `codas` (joinTimedCodas records, already in time order) and { surrogates, rng }.
  * Returns: an array of { id, label, explains, ...ladderRung fields }, in descending
  *          order of how much the corrected number should fall.
  *
  * `explains` names the rival explanation that rung removes — the reason the number
  * drops. Every rung is computed from the SAME underlying data so the descent is a
  * like-for-like comparison, not four unrelated statistics.
+ *
+ * One animal is `recording` + `speaker`, never the catalogue's `whaleId`: 0 there means
+ * "not identified" and covers up to seven speakers in a single recording. Until
+ * 2026-12-24 this function grouped by whaleId and so treated all of them as one whale.
+ * There is no "same whale on any day" rung because one `speaker` number stands for
+ * different whales in different recordings.
  */
 export function standardLadder(codas, { surrogates = 20, rng = Math.random } = {}) {
 	const clean = codas.filter((c) => !/-NOISE$/i.test(c.codaType));
 	const all = () => 'ALL';
+	const oneAnimal = (c) => `${c.recording}${SEP}${c.speaker}`;
 
 	const rungs = [
 		{
 			id: 'global',
 			label: 'No control',
-			explains: 'nothing — every coda treated as adjacent to the next row in the file',
+			explains: 'nothing — every coda treated as adjacent to the next one in the list',
 			blocks: groupIntoBlocks(codas, all),
-			noRepeat: false,
-		},
-		{
-			id: 'whale',
-			label: 'Same whale',
-			explains: 'different whales favour different codas',
-			blocks: groupIntoBlocks(codas, (c) => c.whaleId),
 			noRepeat: false,
 		},
 		{
@@ -280,23 +281,23 @@ export function standardLadder(codas, { surrogates = 20, rng = Math.random } = {
 		},
 		{
 			id: 'session',
-			label: 'Same whale, same day',
-			explains: 'one animal within one session',
-			blocks: groupIntoBlocks(codas, (c) => `${c.date}${SEP}${c.whaleId}`),
+			label: 'Same whale, same recording',
+			explains: 'different whales favour different codas',
+			blocks: groupIntoBlocks(codas, oneAnimal),
 			noRepeat: false,
 		},
 		{
 			id: 'session-clean',
-			label: 'Same whale+day, annotation noise removed',
+			label: 'Same whale, annotation noise removed',
 			explains: 'N-NOISE labels are measurement artifacts, not vocalizations',
-			blocks: groupIntoBlocks(clean, (c) => `${c.date}${SEP}${c.whaleId}`),
+			blocks: groupIntoBlocks(clean, oneAnimal),
 			noRepeat: false,
 		},
 		{
 			id: 'session-clean-norepeat',
-			label: 'Same whale+day, clean, repetition removed',
+			label: 'Same whale, clean, repetition removed',
 			explains: 'whales repeat the same coda — repetition is not syntax',
-			blocks: collapseRuns(groupIntoBlocks(clean, (c) => `${c.date}${SEP}${c.whaleId}`)),
+			blocks: collapseRuns(groupIntoBlocks(clean, oneAnimal)),
 			noRepeat: true,
 		},
 	];

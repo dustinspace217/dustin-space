@@ -12,11 +12,13 @@ const DATA_URL = 'data/codas.json';
 /**
  * Translate one shipped coda record into the shape the analysis core reads.
  * Receives: a record from data/codas.json, using the short keys the build script
- *           writes: `t` coda type, `w` whale id, `d` recording day.
- * Returns: { codaType, whaleId, date } as src/analysis/ladder.js expects.
+ *           writes: `t` coda type, `d` recording day, `r` recording, `s` which
+ *           whale in that recording. `w`, the catalogue identity, is not passed on:
+ *           its 0 means "not identified" and must not be used as one whale.
+ * Returns: { codaType, date, recording, speaker } as src/analysis/ladder.js expects.
  *
  * WHY this adapter exists rather than either side simply renaming its fields:
- * the JSON uses one-letter keys because the field names repeat 8,719 times and the
+ * the JSON uses one-letter keys because the field names repeat once per coda and the
  * short form is worth roughly a third of the file size a reader has to download.
  * The analysis core, which is unit tested and also runs offline against the raw CSV,
  * speaks the long descriptive names that make its own code readable. Neither choice
@@ -40,8 +42,9 @@ const DATA_URL = 'data/codas.json';
 export function toAnalysisRecord(record) {
 	return {
 		codaType: record.t,
-		whaleId: record.w,
 		date: record.d,
+		recording: record.r,
+		speaker: record.s,
 	};
 }
 
@@ -142,9 +145,9 @@ export async function loadCorpus() {
 	}
 
 	const codas = payload.codas.map(toAnalysisRecord);
-	const firstIncomplete = codas.findIndex((c) => !c.codaType || !c.whaleId || !c.date);
+	const firstIncomplete = codas.findIndex((c) => !c.codaType || !c.date || !c.recording || !c.speaker);
 	if (firstIncomplete !== -1) {
-		throw new Error(`Coda record ${firstIncomplete} is missing its type, whale, or date.`);
+		throw new Error(`Coda record ${firstIncomplete} is missing its type, date, recording, or speaker.`);
 	}
 
 	// Three examples: enough to hear that types differ (the argument), few enough

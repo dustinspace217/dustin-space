@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 
-test('@ci Descent computes and discloses its approximation under the portfolio CSP', async ({ page }) => {
+test('@ci Descent computes its corrected result under the portfolio CSP', async ({ page }) => {
 	test.setTimeout(45000);
 	const headers = fs.readFileSync(path.resolve(__dirname, '../../src/_headers'), 'utf8');
 	const csp = headers.match(/^\s+Content-Security-Policy: (.+)$/m)[1];
@@ -25,10 +25,14 @@ test('@ci Descent computes and discloses its approximation under the portfolio C
 	const response = await page.goto('/descent/');
 	expect(response.headers()['content-security-policy']).toBe(csp);
 	await expect(page.locator('#stage')).toBeVisible({ timeout: 40000 });
-	await page.locator('[data-step="5"]').click();
-	await expect(page.locator('#mi-value')).toHaveText('0.43');
-	await expect(page.locator('#rung-failed-nulls')).toContainText('2 of the 135 recording blocks');
-	await expect(page.locator('#summary-failed-nulls')).toContainText('241 of the 1663 pairs');
+	// The ladder has five steps since the 2026-12-24 correction (0.43 was wrong).
+	await page.locator('[data-step="4"]').click();
+	await expect(page.locator('#mi-value')).toHaveText('0.24');
+	await expect(page.locator('#summary-body')).toContainText('400 pairs');
+	// Every shuffle of the last step is exact now, so no approximation note may show.
+	await expect(page.locator('#rung-failed-nulls')).toBeHidden();
+	await expect(page.locator('#summary-failed-nulls')).toHaveText('');
+	await expect(page.getByText('Correction, 24 December 2026.')).toBeVisible();
 	await expect(page.locator('#load-failure')).toBeHidden();
 	expect(startedWorkers).toBe(1);
 	await expect.poll(() => page.workers().length).toBe(0);

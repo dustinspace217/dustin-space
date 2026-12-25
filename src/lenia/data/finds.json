@@ -1,5 +1,5 @@
 {
-	"_source": "lenia-lab discovery sweep + curation — tools/curate.js. Every find is reproducible: reseed tools/search.js's world with the recorded seed at (mu, sigma) and it re-emerges.",
+	"_source": "lenia-lab discovery sweep + curation — tools/curate.js. Every find records its seed: the mutants (LL1-LL11) came from tools/mutate.js, the still-life (LLS1) from tools/search.js. Those tools are in the lenia-lab project, not on this site.",
 	"stats": {
 		"mutantMovers": 510,
 		"keptAfterDedupe": 16,
@@ -232,7 +232,7 @@
 			"nick": "Still-life",
 			"method": "soup (spontaneous)",
 			"featured": true,
-			"blurb": "the soup sweep's only spontaneous stable product — a motionless breather at mu 0.31, sigma 0.064",
+			"blurb": "one of the soup sweep's 11 spontaneous still-lifes — a motionless breather at mu 0.31, sigma 0.064",
 			"R": 13,
 			"T": 10,
 			"mu": 0.31,

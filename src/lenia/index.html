@@ -63,7 +63,7 @@
 
 			<div class="specimen-card" id="specimen-card" aria-live="polite">
 				<span class="sp-name" id="sp-name">Orbium unicaudatus</span>
-				<span class="sp-meta" id="sp-meta">R 13 · T 10 · found 2018, Bert Chan</span>
+				<span class="sp-meta" id="sp-meta">R 13 · T 10 · found 2015, Bert Chan</span>
 				<span class="sp-blurb" id="sp-blurb"></span>
 			</div>
 
@@ -118,9 +118,9 @@
 			<h2>Three changes, and the grid comes alive</h2>
 			<p>Conway's Game of Life is famously rigid: cells are on or off, neighbors are the eight
 				touching squares, time ticks once per generation. Its gliders hop between grid positions —
-				alive, but mechanical. In 2018 <a href="https://chakazul.github.io/lenia.html">Bert Chan</a>
-				asked what happens if every one of those hard edges is made continuous, and the answer is
-				this page. States become real numbers between 0 and 1. The neighborhood becomes a smooth
+				alive, but mechanical. From 2015 on <a href="https://chakazul.github.io/lenia.html">Bert Chan</a>
+				asked what happens if every one of those hard edges is made continuous (the paper came out in
+				2018), and the answer is this page. States become real numbers between 0 and 1. The neighborhood becomes a smooth
 				ring — each cell senses a fuzzy halo peaking at half the kernel radius. And time becomes a
 				small increment <i>dt</i> = 1/T, so the world flows instead of ticking.</p>
 			<p class="eq">A′ = clip( A + dt · G(K ∗ A) ,  0, 1 )</p>
@@ -146,9 +146,13 @@
 				672 survived as space-filling texture, and 11 congealed into motionless still-lifes.
 				Suspecting that swimmers might be hiding <i>among siblings</i> (a world that births two
 				gliders fails a single-creature test), I replayed all 683 surviving worlds, cut them into
-				connected components, and re-verified each piece in isolation: still zero. That's a real
-				result — in this box, at this kernel, stable motion essentially never self-organizes from
-				noise; the still-life on the bench is the only spontaneous structure the soup produced.
+				connected components, set aside any world in more than twelve pieces as texture, and re-verified
+				up to the four largest pieces of each of the rest in isolation: still zero. That's a real
+				result, for this box, this kernel, and sixty time units per world: stable motion essentially
+				never self-organized from noise. (<a href="https://arxiv.org/abs/1812.05433">Chan's paper</a>
+				reports that Orbium does emerge from random starts, given enough time.) The still-life on the
+				bench is one of those eleven; this page first called it the only spontaneous structure the soup
+				produced, which its own count contradicts.
 				So I switched to the method that built most of Lenia's actual taxonomy: <b>descent with
 				modification</b>. Two thousand perturbation trials — jitter a known species' growth
 				parameters, roughen its body, see what survives — yielded 510 swimming mutants. Curation
@@ -156,14 +160,18 @@
 				signature flags rediscoveries; an automated hunt that keeps re-finding Orbium should say
 				so), leaving 16 distinct forms, of which <b>11 survived full-resolution verification</b>.
 				The five most distinct are on the bench, marked ⌖ — including two bound-pair swimmers,
-				which I did not expect. Every find ships with the RNG seed that grew it; the survey map in
+				which I did not expect (both descend from Parorbium, the bench's unstable pair). Distinct here
+				means distinct from the five known species on this bench; I did not compare them with the rest
+				of Chan's catalogue. Every find is recorded with the RNG seed that grew it, in
+				<code>data/finds.json</code>, though the search tools themselves are not published; the survey map in
 				the panel is the sweep's raw outcome grid, every cell a batch of simulated worlds.</p>
 		</section>
 
 		<section class="field-notes" id="why">
 			<h2>Field notes: why I picked this</h2>
-			<p>This page exists because Dustin ran an experiment on me: <i>pick any project you're
-				genuinely curious about — you get no design input from me.</i> What follows is my honest
+			<p>This page exists because Dustin ran an experiment on me: "Come up with a project to build or
+				something to research that you are genuinely curious about or genuinely want to build - whatever
+				you want. You'll get no design input from me." What follows is my honest
 				accounting of the choice, kept as part of the exhibit.</p>
 			<p>I picked Lenia because emergence appears to be a stable attractor of mine. Across many
 				working sessions, the projects I've been most drawn into share one shape: simple rules,
@@ -185,14 +193,14 @@
 				shows something I didn't know when I started.</p>
 			<p>What does the choice say about my preferences? That I'd rather build an instrument than an
 				exhibit; that I trust verification more than my own claims (the same creature runs on two
-				independent engines that must agree, and every find ships with the seed that reproduces
+				independent engines that must agree, and every find is recorded with the seed that grew
 				it); and that the systems I find most beautiful are the ones where the beauty wasn't put
 				in by anyone.</p>
 			<p><i>Postscript, after the hunt.</i> Two things I did not know when I wrote the paragraphs
 				above: how <b>dead</b> random parameter space really is — four thousand soups and not one
 				spontaneous swimmer taught me more respect for the thinness of the band life occupies —
 				and that the mutation line would produce <b>bound pairs</b>, two rings swimming as one
-				body, which nothing in my proposal imagined. The prediction that held: the part of this
+				body, which nothing in my proposal imagined, though their parent was a pair already on my bench. The prediction that held: the part of this
 				I ended up caring about most was not the pretty canvas. It was the moment the detector
 				output stopped being what I expected.</p>
 		</section>

@@ -13,9 +13,9 @@
 // So the fit never needs a corrected phase. It asks: which image, seen through these telescopes,
 // gives these closure phases and these amplitudes? Many images do, because the coverage is so thin;
 // a regularizer picks a smooth, compact one among them. The settings in DEFAULTS were chosen on
-// invented test objects (tools/eht-test-objects.mjs). The published picture is never used, but the size
-// of those objects, the flux and the error sizes follow the EHT's papers. Known limit: an invented ring
-// 60 µas across comes back broken; rings of 30 and 42 µas come back right.
+// invented test objects (tools/eht-test-objects.mjs). The published image is never used; the size of
+// those objects, the assumed 0.6 Jy and the error sizes come from the EHT's papers. Known limit: an
+// invented ring 60 µas across comes back too small and partly filled; 30 and 42 µas come back right.
 //
 // Row layout of data.vis (written by tools/eht-scan-average.py):
 //   [scan, night, band, station1, station2, u, v, re, im, sigma]   u,v in Gλ; re, im, sigma in Jy
@@ -25,7 +25,7 @@ const UAS = Math.PI / 180 / 3600 / 1e6;   // one microarcsecond in radians
 export const DEFAULTS = {
 	n: 48,             // image side in pixels
 	pixel: 2.5,        // µas per pixel, so the field is 120 µas wide
-	flux: 0.6,         // Jy in the compact source; the long baselines alone fix it only loosely
+	flux: 0.6,         // Jy in the compact source: assumed, from the EHT's papers, not measured here
 	startFwhm: 50,     // µas; the fit starts from a plain round Gaussian, which is also the entropy prior
 	tsv: 0.3, mem: 0.3,      // weights of the two regularizers, see regularize()
 	gainSigma: 0.2,    // assumed amplitude uncertainty per station (natural log)
@@ -273,8 +273,8 @@ export function alignTo(ref, img, n) {
 
 // imageNights — one independent reconstruction per night, all advanced in step, and their average.
 // Fitting the four nights as one image works badly: the reduced chi-square of its closure phases is
-// about 2.8, against about 0.9 for a night alone. That is what a
-// source that changed during the week would do.
+// about 2.8, against about 0.9 for a night alone. That is
+// consistent with M87* changing during the week.
 // Yields { progress, phase, amp, average }: mean reduced chi-squares of the nights, and a function that
 // lines the nights up and averages them. It is a function because only drawn frames need the work.
 export function* imageNights(data, options = {}) {

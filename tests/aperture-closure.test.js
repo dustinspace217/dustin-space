@@ -49,6 +49,12 @@ test('invented skies come back as themselves, and only rings as rings', async ()
 		for (const other of Object.keys(like)) assert.ok(like[kind] >= like[other], `${kind} looks more like ${other}`);
 		middle[kind] = m.measureRing(got, n, pixel);
 	}
+	// The two most tempting mistakes: a disk whose first null lies where a 42 µas ring has it, and a
+	// smaller ring that a method biased towards 42 µas would enlarge.
+	const seen = (kind) => { const got = m.blurImage(m.run(m.observe(data, m.SKIES[kind], 1)).image, n, pixel, 15), truth = m.blurImage(m.drawSky(m.SKIES[kind], n, pixel, flux), n, pixel, 15); return { like: m.likeness(truth, got, n), got: m.measureRing(got, n, pixel), truth: m.measureRing(truth, n, pixel) }; };
+	const disk = seen('disk67'), small = seen('ring30');
+	assert.ok(disk.like > 0.97 && (!disk.got || disk.got.hole > 0.75), `67 µas disk: ${disk.like}, middle ${disk.got?.hole}`);
+	assert.ok(small.like > 0.95 && Math.abs(small.got.diameter - small.truth.diameter) < 2, `30 µas ring: ${small.like}, ${small.got?.diameter} against ${small.truth.diameter}`);
 	assert.ok(middle.ring.hole < 0.45, `the ring's middle is not dark: ${middle.ring.hole}`);
 	assert.ok(!middle.disk || middle.disk.hole > 0.75, `a hole was drawn into the disk: ${middle.disk?.hole}`);
 });

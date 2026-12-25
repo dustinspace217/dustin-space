@@ -11,6 +11,9 @@ export const SKIES = {
 	// bright side to the north-west, where M87*'s is not
 	crescent: (x, y) => { const h = Math.hypot(x, y), d = (h - 21) / 4; return Math.exp(-d * d / 2) * (1 + 0.8 * (y - x) / (Math.SQRT2 * Math.max(h, 1e-9))); },
 	point: (x, y) => box(x, y, 3),
+	ring30: (x, y) => { const d = (Math.hypot(x, y) - 15) / 4; return Math.exp(-d * d / 2); },
+	// brighter in the south; its size puts the first gap in its signal where a 42 µas ring has one
+	disk67: (x, y) => { const h = Math.hypot(x, y); return h > 50 ? 0 : (1 - 0.3 * y / 33.5) / (1 + Math.exp((h - 33.5) / 1.5)); },
 };
 
 // drawSky — a sky as an n×n image with total brightness `flux`; column 0 east, row 0 north.

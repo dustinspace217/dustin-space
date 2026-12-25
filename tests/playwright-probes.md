@@ -82,8 +82,10 @@ watching the live probe fail with the real `23rd sub tonight`, then restored.
 
 ## Ingest page storage failures (`ingest-storage.spec.js`)
 
-Seven `@ci` probes load `ingest/public` from disk with a faked API, most of them
-with `localStorage` full, blocked or failing (issue #131). They need no ingest server. Run them
+Nine `@ci` probes load `ingest/public` from disk with a faked API, most of them
+with `localStorage` full, blocked or failing (issue #131). One checks that an image that was
+not pushed is not called published, one that Cancel appears only once there is a job to
+cancel. They need no ingest server. Run them
 with `--grep "ingest:"`.
 
 ## Running them locally

@@ -1,6 +1,7 @@
 /**
  * Ingest page: what the user sees when the browser refuses to store the form
- * settings (issue #131). The real ingest/public files run in a real browser;
+ * settings (issue #131), when an image was saved but not pushed, and when the
+ * Cancel button appears. The real ingest/public files run in a real browser;
  * only the server's /api answers are faked, so no ingest server, vips, git or
  * R2 is involved.
  */
@@ -16,20 +17,27 @@ const PUBLIC_DIR = path.resolve(__dirname, '../../ingest/public');
 const ORIGIN = 'http://ingest.test';
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
 
+// The server's event stream for a job that published successfully.
+const PUBLISHED = { type: 'done', slug: 'test-nebula', title: 'Test Nebula', pushed: true };
+
 // Opens the ingest page from disk with a faked API. Receives the Playwright
-// page; returns an array that collects any uncaught page errors.
-async function openIngest(page) {
+// page, the one event the job's stream sends, and a promise that holds back the
+// answer to the upload until it resolves. Returns an array that collects any
+// uncaught page errors.
+async function openIngest(page, event = PUBLISHED, uploaded = Promise.resolve()) {
 	const pageErrors = [];
 	page.on('pageerror', err => pageErrors.push(err.message));
-	await page.route('**/*', route => {
+	await page.route('**/*', async route => {
 		const { origin, pathname } = new URL(route.request().url());
 		// The page asks Google for its fonts; the test must not need the network.
 		if (origin !== ORIGIN) return route.abort();
-		if (pathname === '/api/process') return route.fulfill({ json: { jobId: 'job-1' } });
-		// The server's event stream for a job that published successfully.
+		if (pathname === '/api/process') {
+			await uploaded;
+			return route.fulfill({ json: { jobId: 'job-1' } });
+		}
 		if (pathname === '/api/progress/job-1') return route.fulfill({
 			contentType: 'text/event-stream',
-			body: 'data: {"type":"done","slug":"test-nebula","title":"Test Nebula"}\n\n',
+			body: `data: ${JSON.stringify(event)}\n\n`,
 		});
 		if (pathname === '/api/settings') return route.fulfill({ json: { port: 3333 } });
 		if (pathname === '/api/check-slug') return route.fulfill({ json: { exists: false } });
@@ -165,4 +173,30 @@ test('@ci ingest: Restore says so when the saved settings are gone', async ({ pa
 	await page.evaluate(() => localStorage.clear());
 	await page.getByRole('button', { name: 'Restore', exact: true }).click();
 	await expect(page.locator('#storage-error')).toHaveText('No saved settings could be read for this title.');
+});
+
+// Fills in the two required fields and clicks Publish.
+async function publish(page) {
+	await page.locator('#f-title').fill('Test Nebula');
+	await page.locator('[name="jpg"]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpg') });
+	await page.locator('#btn-publish').click();
+}
+
+test('@ci ingest: an image that was not pushed is not called published', async ({ page }) => {
+	await openIngest(page, { ...PUBLISHED, pushed: false });
+	await publish(page);
+	await expect(page.locator('#publish-status')).toHaveText('Saved, not pushed');
+	await expect(page.locator('#progress-log .log-done')).toContainText('saved on this computer as /test-nebula/, but not pushed');
+	await expect(page.locator('#progress-log')).not.toContainText('published as');
+});
+
+test('@ci ingest: Cancel appears only once there is a job to cancel', async ({ page }) => {
+	let finishUpload;
+	await openIngest(page, { type: 'step', message: 'Working' }, new Promise(resolve => { finishUpload = resolve; }));
+	await publish(page);
+	await expect(page.locator('#publish-status')).toHaveText('Uploading files...');
+	await expect(page.locator('#btn-cancel')).toBeHidden();
+	finishUpload();
+	await expect(page.locator('#btn-cancel')).toBeVisible();
+	await expect(page.locator('#btn-cancel')).toBeEnabled();
 });

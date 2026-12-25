@@ -129,6 +129,7 @@ async function runPipeline(jobId, files, body, deps) {
 	const findTarget           = deps.findTarget           || galleryLib.findTarget;
 	const slugExists           = deps.slugExists           || galleryLib.slugExists;
 	const getGallery           = deps.getGallery           || galleryLib.getGallery;
+	const loadGallery          = deps.loadGallery          || galleryLib.loadGallery;
 	// The 1200px generator is newer (W6) than the DI test contract, so a caller
 	// that injects the 2400px preview generator (a fake/test context) but not the
 	// 1200 one falls back to that injected 2400 generator rather than the real
@@ -200,6 +201,14 @@ async function runPipeline(jobId, files, body, deps) {
 			fail(mode === 'new-target' ? 'No slug provided.' : 'No parent slug provided.');
 			return;
 		}
+
+		// The server keeps images.json in memory, and the user may have edited the
+		// file since, for example to remove a cancelled image. Read it again so the
+		// checks below see the file as it is. This needs no mutex: the writers in
+		// gallery.js wait for no I/O between reading the file and writing it, so a
+		// job that starts cannot replace the copy they are changing. Waiting for the
+		// mutex would hold a new job up while another one commits.
+		loadGallery();
 
 		// Mode-specific IDs and validation.
 		let variantId, revisionId;
@@ -626,6 +635,7 @@ async function runPipeline(jobId, files, body, deps) {
 			// (before dziUrl / images.json / git push) is the gate. The tiles that DID
 			// upload orphan in R2 (reported in the message); a re-run overwrites them.
 			if (failed.length > 0) {
+				r2OrphanInfo = null; // This message names the leftover tiles itself.
 				throw new Error(`R2 upload incomplete: ${failed.length} of ${uploadedKeys.length + failed.length} tile object(s) failed after retries. Aborting before images.json write so no entry with a broken tile tree is published. The ${uploadedKeys.length} uploaded object(s) under "${filePrefix}_files/" are now orphaned in R2 — re-run to overwrite, or delete via the Cloudflare dashboard.`);
 			}
 			dziUrl = `${R2_BASE_URL}/${filePrefix}.dzi`;
@@ -712,7 +722,7 @@ async function runPipeline(jobId, files, body, deps) {
 		// or a disk error), this deletes the just-placed WebPs so a failed publish
 		// doesn't leave orphan preview/1200/thumb files pointing at an entry that
 		// was never written. Best-effort — force:true makes a missing file a no-op;
-		// a delete failure is logged but must not mask the original write error the
+		// a delete failure is reported but must not mask the original error the
 		// caller needs to see (gallery.js commitOrRollback wraps this in its own
 		// try/catch for exactly that reason).
 		const rollbackWebp = async () => {
@@ -721,6 +731,7 @@ async function runPipeline(jobId, files, body, deps) {
 					fs.rmSync(p, { force: true });
 				} catch (rmErr) {
 					console.error(`[pipeline] Asset rollback failed for ${p}:`, rmErr.message);
+					warn(`Could not remove ${p} (${rmErr.message}). It is left over from this job. Delete it before you retry, or the retry is refused because the file already exists.`);
 				}
 			}
 		};
@@ -837,19 +848,19 @@ async function runPipeline(jobId, files, body, deps) {
 
 		// Nothing undoes this write: a failed build leaves the entry in place too, so
 		// a later cancel reports it instead. The git command carries a condition
-		// because images.json can also hold other unpublished images. The restart is
-		// needed because the server keeps its own copy of images.json in memory.
+		// because images.json can also hold other unpublished images.
 		const savedEntry = mode === 'new-target' ? `the entry "${slug}"`
 			: mode === 'add-variant' ? `variant "${variantId}" of "${slug}"`
 			: `revision "${revisionId}" of variant "${variantId}" of "${slug}"`;
 		const alsoRestore = mode === 'add-revision' && body.isFinal === 'true'
-			? ` and put back that variant's earlier picture and deep-zoom fields, which this final revision replaced` : '';
+			? ` and put back that variant's earlier picture and deep-zoom fields, which this final revision replaced, and set is_final back to true on the revision that had it, if any` : '';
 		savedEntryMsg = `Cancelled before the commit, so nothing was published. The image is still saved on this computer, and publishing any other image is refused until it is removed. To remove it: `
 			+ `(1) delete ${savedEntry} from ${IMAGES_JSON}${alsoRestore}; if that file has no other uncommitted changes, "git -C ${PROJECT_ROOT} restore src/_data/images.json" does this step. `
-			+ `(2) Delete these files: ${[previewPath, preview1200Path, thumbPath].join(', ')}. `
-			+ `(3) Restart the ingest server.`;
+			+ `(2) Delete these files: ${[previewPath, preview1200Path, thumbPath].join(', ')}.`;
 
-		// How far publishing got, for a cancel that arrives too late to stop it.
+		// How far publishing got: the text is for a cancel that arrives too late to
+		// stop it, the flag tells the page whether it may say "Published".
+		let pushed = false;
 		let outcome = 'the image is saved on this computer and nothing was pushed';
 
 		// ── 10. git add / commit / push ──────────────────────────────────────
@@ -863,11 +874,16 @@ async function runPipeline(jobId, files, body, deps) {
 			// with the entry only on the local working tree, never deployed.
 			step('Validating: production build before push...');
 			const build = await validateBuild(PROJECT_ROOT, prog);
+			// A cancel is tested first: after a failed build too, the user still needs
+			// the steps that remove the saved image.
+			if (isCancelled(jobId)) {
+				if (!build.ok) warn(`The production build failed as well:\n${build.error}`);
+				throw new CancelledError();
+			}
 			if (!build.ok) {
 				throw new Error(`Production build failed — NOT pushing. images.json was updated on the local working tree but the site does not build:\n${build.error}`);
 			}
 			ok('Production build passed');
-			if (isCancelled(jobId)) throw new CancelledError();
 
 			step('Committing and pushing to GitHub...');
 
@@ -909,18 +925,21 @@ async function runPipeline(jobId, files, body, deps) {
 					}
 				}
 				if (missing.size > 0) {
-					throw new Error(`Cannot publish: other unpublished captures have assets missing from this commit:\n${[...missing].join('\n')}\nCommit those assets before retrying publish. All captures remain local.`);
+					throw new Error(`Cannot publish: other unpublished captures have assets missing from this commit:\n${[...missing].join('\n')}\nCommit those assets before retrying publish or, if you cancelled that image, remove its entry from images.json and its files instead. All captures remain local.`);
 				}
 				await runOrThrow('git', ['-C', PROJECT_ROOT, 'add', ...gitFiles], { timeout: 60000 });
 				// Explicit paths keep unrelated staged work out of this publish commit.
 				await runOrThrow('git', ['-C', PROJECT_ROOT, 'commit', '-F', msgFile, '--', ...gitFiles], { timeout: 60000 });
 			});
-			outcome = 'the image is committed on this computer but was not pushed';
+			// "The push failed" and not "was not pushed": a push that ran into its time
+			// limit may still have reached GitHub.
+			outcome = 'the image is committed on this computer and the push failed, so the next publish or "git push" will put it online';
 			// Local-only writes cannot change HEAD, and another ingest publisher
 			// must pass the same completeness guard. A slow push need not block them.
 			try {
 				await runOrThrow('git', ['-C', PROJECT_ROOT, 'push'], { timeout: 120000 });
 				ok('Pushed to GitHub');
+				pushed = true;
 				outcome = 'the image was pushed and will go live';
 			} catch (pushErr) {
 				// The commit succeeded but the push failed — images.json is already
@@ -931,29 +950,38 @@ async function runPipeline(jobId, files, body, deps) {
 
 		// ── done ─────────────────────────────────────────────────────────────
 		if (isCancelled(jobId)) warn(`The cancel came too late to stop this job: ${outcome}.`);
-		jobEmit(jobId, { type: 'done', slug, title });
+		jobEmit(jobId, { type: 'done', slug, title, pushed });
 
 	} catch (err) {
+		// If DZI tiles reached R2 before the job stopped, they're orphaned — R2
+		// has no rollback, so tell the owner exactly what to remove. Only
+		// the single .dzi descriptor can be deleted with `wrangler r2 object
+		// delete`; the tile tree under <prefix>_files/ holds many objects
+		// that wrangler can't prefix-delete in one command (dashboard or an
+		// S3-compatible bulk tool). Issue #73 (Option 2: report, don't auto-delete).
+		// how — 'Cancelled' or 'Failed', the first word of the message.
+		const warnOrphanTiles = how => {
+			const orphanMsg =
+				`${how} after uploading ${r2OrphanInfo.uploadedCount} tile object(s) to R2 — these are now orphaned. `
+				+ `To clean up, delete the descriptor: `
+				+ `wrangler r2 object delete ${R2_BUCKET}/${r2OrphanInfo.prefix}.dzi --remote  `
+				+ `and remove the tile tree under the "${r2OrphanInfo.prefix}_files/" prefix `
+				+ `(via the Cloudflare dashboard or an S3-compatible bulk delete).`;
+			warn(orphanMsg);
+			console.warn(`[pipeline] ${orphanMsg}`);
+		};
 		if (err instanceof CancelledError) {
-			if (savedEntryMsg) warn(savedEntryMsg);
-			// If DZI tiles reached R2 before the cancel, they're orphaned — R2
-			// has no rollback, so tell the owner exactly what to remove. Only
-			// the single .dzi descriptor can be deleted with `wrangler r2 object
-			// delete`; the tile tree under <prefix>_files/ holds many objects
-			// that wrangler can't prefix-delete in one command (dashboard or an
-			// S3-compatible bulk tool). Issue #73 (Option 2: report, don't auto-delete).
-			if (r2OrphanInfo) {
-				const orphanMsg =
-					`Cancelled after uploading ${r2OrphanInfo.uploadedCount} tile object(s) to R2 — these are now orphaned. `
-					+ `To clean up, delete the descriptor: `
-					+ `wrangler r2 object delete ${R2_BUCKET}/${r2OrphanInfo.prefix}.dzi --remote  `
-					+ `and remove the tile tree under the "${r2OrphanInfo.prefix}_files/" prefix `
-					+ `(via the Cloudflare dashboard or an S3-compatible bulk delete).`;
-				warn(orphanMsg);
-				console.warn(`[pipeline] ${orphanMsg}`);
+			if (savedEntryMsg) {
+				warn(savedEntryMsg);
+				// Also to the server log, which the launcher keeps in a file: the page
+				// may have been closed right after the click on Cancel.
+				console.warn(`[pipeline] ${savedEntryMsg}`);
 			}
+			if (r2OrphanInfo) warnOrphanTiles('Cancelled');
 			jobEmit(jobId, { type: 'done', slug: null, cancelled: true });
 		} else {
+			// Once the entry is saved it uses the tiles, so they are not orphaned.
+			if (r2OrphanInfo && r2OrphanInfo.uploadedCount > 0 && !savedEntryMsg) warnOrphanTiles('Failed');
 			// fail() already emits both 'error' and 'done', so no separate
 			// done event needed here.
 			fail(`Pipeline error: ${err.message}`);

@@ -172,6 +172,11 @@ async function runPipeline(jobId, files, body, deps) {
 	// The advice for that case, in place of the one to delete the tiles.
 	const keepTiles = owner => `Do not delete them: the image "${owner}" in images.json uses them. `
 		+ `This job wrote to the same names, so check that image's deep zoom.`;
+	// The advice when no image in images.json uses them. That file cannot show a job
+	// that has not saved yet, or an image that is only on main, so the user checks.
+	const deleteTiles = prefix => `Delete them only if no other job with this name is running and no image on the live site uses this name: `
+		+ `"wrangler r2 object delete ${R2_BUCKET}/${prefix}.dzi --remote" for the descriptor, `
+		+ `and the tile tree under the "${prefix}_files/" prefix via the Cloudflare dashboard or an S3-compatible bulk delete.`;
 
 	const tmpDir = path.join(os.tmpdir(), `ingest-${jobId}`);
 	fs.mkdirSync(tmpDir, { recursive: true });
@@ -651,7 +656,7 @@ async function runPipeline(jobId, files, body, deps) {
 				r2OrphanInfo = null; // This message names the leftover tiles itself.
 				const owner = tileOwner(filePrefix);
 				throw new Error(`R2 upload incomplete: ${failed.length} of ${uploadedKeys.length + failed.length} tile object(s) failed after retries. Aborting before images.json write so no entry with a broken tile tree is published. The ${uploadedKeys.length} uploaded object(s) under "${filePrefix}_files/" `
-					+ (owner ? `are still in R2. ${keepTiles(owner)}` : 'are now orphaned in R2 — re-run to overwrite, or delete via the Cloudflare dashboard.'));
+					+ (owner ? `are still in R2. ${keepTiles(owner)}` : `are now orphaned in R2 — re-run to overwrite them. ${deleteTiles(filePrefix)}`));
 			}
 			dziUrl = `${R2_BASE_URL}/${filePrefix}.dzi`;
 			ok(`DZI live at ${dziUrl}`);
@@ -872,7 +877,8 @@ async function runPipeline(jobId, files, body, deps) {
 			? ` and put back that variant's earlier picture and deep-zoom fields, which this final revision replaced, and set is_final back to true on the revision that had it, if any` : '';
 		savedEntryMsg = `The job stopped before the image was committed, so nothing was published. The image is still saved on this computer, and publishing any other image is refused until it is committed or removed. To remove it: `
 			+ `(1) delete ${savedEntry} from ${IMAGES_JSON}${alsoRestore}; if that file has no other uncommitted changes, "git -C ${PROJECT_ROOT} restore --staged --worktree src/_data/images.json" does this step. `
-			+ `(2) Delete these files: ${[previewPath, preview1200Path, thumbPath].join(', ')}.`;
+			+ `(2) Delete these files: ${[previewPath, preview1200Path, thumbPath].join(', ')}.`
+			+ (dziUrl ? ` (3) Only after steps 1 and 2, because the saved image uses them: its deep-zoom tiles in R2. ${deleteTiles(filePrefix)}` : '');
 
 		// How far publishing got: the text is for a cancel that arrives too late to
 		// stop it, the other two tell the page whether it may say "Published".
@@ -991,15 +997,10 @@ async function runPipeline(jobId, files, body, deps) {
 		// S3-compatible bulk tool). Issue #73 (Option 2: report, don't auto-delete).
 		// how — 'Cancelled' or 'Failed', the first word of the message.
 		const warnOrphanTiles = how => {
-			// Once this job has saved its entry, the tiles can only be its own.
-			const owner = savedEntryMsg ? undefined : tileOwner(r2OrphanInfo.prefix);
+			const owner = tileOwner(r2OrphanInfo.prefix);
 			const uploaded = `${how} after uploading ${r2OrphanInfo.uploadedCount} tile object(s) to R2`;
 			const orphanMsg = owner ? `${uploaded}. ${keepTiles(owner)}`
-				: `${uploaded} — these are now orphaned. `
-				+ `If no other job with the same name is running, clean up: delete the descriptor: `
-				+ `wrangler r2 object delete ${R2_BUCKET}/${r2OrphanInfo.prefix}.dzi --remote  `
-				+ `and remove the tile tree under the "${r2OrphanInfo.prefix}_files/" prefix `
-				+ `(via the Cloudflare dashboard or an S3-compatible bulk delete).`;
+				: `${uploaded} — these are now orphaned. ${deleteTiles(r2OrphanInfo.prefix)}`;
 			warn(orphanMsg);
 			console.warn(`[pipeline] ${orphanMsg}`);
 		};
@@ -1009,12 +1010,14 @@ async function runPipeline(jobId, files, body, deps) {
 			// may be closed by now.
 			console.warn(`[pipeline] ${savedEntryMsg}`);
 		}
+		// Once the entry is saved it uses the tiles, so they are not orphaned, and the
+		// message above says when they can go.
+		if (r2OrphanInfo && r2OrphanInfo.uploadedCount > 0 && !savedEntryMsg) {
+			warnOrphanTiles(err instanceof CancelledError ? 'Cancelled' : 'Failed');
+		}
 		if (err instanceof CancelledError) {
-			if (r2OrphanInfo) warnOrphanTiles('Cancelled');
 			doneEvent = { type: 'done', slug: null, cancelled: true };
 		} else {
-			// Once the entry is saved it uses the tiles, so they are not orphaned.
-			if (r2OrphanInfo && r2OrphanInfo.uploadedCount > 0 && !savedEntryMsg) warnOrphanTiles('Failed');
 			// fail() also sets the done event, so none is needed here.
 			fail(`Pipeline error: ${err.message}`);
 		}

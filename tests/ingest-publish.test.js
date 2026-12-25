@@ -589,6 +589,12 @@ test('ingest: tiles are called orphaned only when no saved image uses them', asy
 		uploadDziToR2: async () => ({ uploadedKeys: ['other.dzi'], failed: ['other_files/0/0_0.webp'] }),
 	});
 	assert.match(incomplete.error, /now orphaned in R2/);
+	// The local images.json cannot show a job that has not saved yet, or an image
+	// that is only on main, so the advice to delete depends on both.
+	const condition = /only if no other job with this name is running and no image on the live site uses this name/;
+	assert.match(incomplete.error, condition);
+	const failed = await f.run({ mode: 'new-target', slug: 'third' }, 'third', { addTarget: async () => { throw new Error('made-up write error'); } });
+	assert.match(failed.events.find(event => event.type === 'warn' && /orphaned/.test(event.message)).message, condition);
 	assert.equal(incomplete.events.some(event => event.type === 'warn' && /orphaned/.test(event.message)), false);
 });
 
@@ -685,4 +691,26 @@ test('ingest: files left behind by the cleanup are reported before the job ends'
 	assert.equal(result.slug, 'nebula');
 	const order = result.events.map(event => /cleanup left 1 item/.test(event.message) ? 'warning' : event.type);
 	assert.deepEqual(order.slice(-2), ['warning', 'done'], 'the page stops listening at done');
+});
+
+test('ingest: a saved image keeps its tiles until its entry is removed', async t => {
+	for (const ending of ['cancelled', 'failed']) {
+		await t.test(`the job is ${ending} during the build`, async sub => {
+			const f = fixture(sub);
+			for (const method of ['warn', 'error']) sub.mock.method(console, method, () => {});
+			const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+			const run = dzi => f.run({ mode: 'new-target', slug: `nebula-${dzi}`, gitpush: 'true', dzi }, 'image', {
+				validateBuild: async () => {
+					if (ending === 'cancelled') for (const job of jobs.values()) job.cancelled = true;
+					return { ok: ending === 'cancelled', error: 'made-up build error' };
+				},
+			});
+			const withTiles = (await run('true')).events.filter(event => event.type === 'warn').map(event => event.message);
+			assert.equal(withTiles.some(text => /orphaned/.test(text)), false, 'the saved image still uses them');
+			const saved = withTiles.find(text => text.includes('still saved on this computer'));
+			assert.match(saved, /\(3\) Only after steps 1 and 2.*r2 object delete \S+\/nebula-true\.dzi.*nebula-true_files\//);
+			const withoutTiles = (await run('false')).events.map(event => event.message || '').join('\n');
+			assert.doesNotMatch(withoutTiles, /r2 object delete/, 'no tiles were uploaded');
+		});
+	}
 });

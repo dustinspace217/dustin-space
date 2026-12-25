@@ -76,7 +76,7 @@ See `VARIANT-REVISION-PLAN.md` for the full design rationale and migration histo
 |---------|----------------|-------|
 | mode    | string or null | "lucky" for lucky imaging; omit for standard long-exposure |
 | note    | string or null | Free-text capture note |
-| filters | filter[]       | [{name, frames, minutes}] — minutes: null for lucky/solar |
+| filters | filter[]       | [{name, frames, minutes}] — the frames that went into the published picture, not every frame taken; minutes: null for lucky/solar |
 
 ## Sky
 
@@ -160,3 +160,7 @@ Annotations with `radius` render as sized circles; those without render as point
 `fov_deg` should equal `max(fov_w, fov_h)` — the widest dimension of the camera's
 field of view. The Aladin Lite widget is initialized to this value so the FOV
 rectangle fits within the sky atlas view without clipping.
+
+When a variant has a plate solution (`wcs`), the page takes all three field-of-view
+values from the solution (`fieldOfView` in `lib/filters.js`); the stored `fov_*`
+numbers are used only for unsolved images.

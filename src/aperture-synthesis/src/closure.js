@@ -271,7 +271,7 @@ export function alignTo(ref, img, n) {
 
 // imageNights — one independent reconstruction per night, all advanced in step, and their average.
 // Fitting the four nights as one image works badly: the reduced chi-square of its closure phases is
-// about 2.9, against about 0.9 for a night alone. M87* changed during that week, as the EHT also reported.
+// about 2.8, against about 0.9 for a night alone. M87* changed during that week, as the EHT also reported.
 // Yields { progress, phase, amp, average }: mean reduced chi-squares of the nights, and a function that
 // lines the nights up and averages them. It is a function because only drawn frames need the work.
 export function* imageNights(data, options = {}) {

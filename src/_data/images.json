@@ -10,7 +10,7 @@
 		"catalogs": [],
 		"featured": false,
 		"astrobin_id": null,
-		"description": "At about 11 million light-years away, the Hidden Galaxy is a face-on spiral roughly the size of our own Milky Way — and by rights it should be one of the great showpieces of the northern sky. Instead, it hides. IC 342 lies only a few degrees off the plane of the Milky Way, so we see it through a thick screen of foreground stars and dust that dims its light by close to a factor of ten. Without that veil it would rival the Andromeda Galaxy — bright and broad enough that it might even be glimpsed with the naked eye.\n\nWhat comes through is still striking: loosely wound spiral arms freckled with pink knots of glowing hydrogen, each one a nursery of newborn stars, all winding into a small, bright core. The light in this frame left the galaxy around 11 million years ago — long before our own species existed.\n\nI built this from luminance, red, green, and blue for natural color, then layered in hydrogen-alpha to pull those star-forming regions out of the foreground glare — gathered over many nights from a dark site in the Utah desert, reaching for a galaxy that doesn't give itself up easily.",
+		"description": "At about 11 million light-years away, the Hidden Galaxy is a face-on spiral roughly the size of our own Milky Way — and by rights it should be one of the great showpieces of the northern sky. Instead, it hides. IC 342 lies only about ten degrees off the plane of the Milky Way, so we see it through a thick screen of foreground stars and dust that dims its light by close to a factor of ten. Without that veil it would be one of the brightest galaxies in our sky — bright and broad enough that it might even be glimpsed with the naked eye.\n\nWhat comes through is still striking: loosely wound spiral arms freckled with pink knots of glowing hydrogen, each one a nursery of newborn stars, all winding into a small, bright core. The light in this frame left the galaxy around 11 million years ago — long before our own species existed.\n\nI built this from luminance, red, green, and blue for natural color, then layered in hydrogen-alpha to pull those star-forming regions out of the foreground glare — gathered over many nights from a dark site in the Utah desert, reaching for a galaxy that doesn't give itself up easily.",
 		"variants": [
 			{
 				"id": "default",
@@ -447,7 +447,7 @@
 		],
 		"featured": true,
 		"astrobin_id": "0mvjr9",
-		"description": "Look at the constellation Orion on a clear night and find the three belt stars. Below them, in what appears to be the sword, there’s a faint fuzzy patch. That patch is the Orion Nebula — 1,344 light-years away, 24 light-years across, and one of the most active stellar nurseries in our region of the galaxy. Stars are being born inside it right now. The four bright stars at its core — the Trapezium — are less than a million years old, and their fierce ultraviolet radiation is ionizing the surrounding gas, creating the rose-colored glow visible even to the naked eye.",
+		"description": "Look at the constellation Orion on a clear night and find the three belt stars. Below them, in what appears to be the sword, there’s a faint fuzzy patch. That patch is the Orion Nebula — 1,344 light-years away, 24 light-years across, and one of the most active stellar nurseries in our region of the galaxy. Stars are being born inside it right now. The four bright stars at its core — the Trapezium — are at most a few million years old, and their fierce ultraviolet radiation is ionizing the surrounding gas, creating the rose-colored glow you see here. To the naked eye the same patch looks gray.",
 		"object_info": {
 			"object_type": "Emission Nebula / Reflection Nebula",
 			"constellation": "Orion",
@@ -1323,7 +1323,7 @@
 		],
 		"featured": true,
 		"astrobin_id": "x38902",
-		"description": "The light that made this image left the Andromeda Galaxy 2.5 million years ago — before modern humans existed. It’s the nearest large galaxy to our own, and at six times the apparent width of the full Moon, it’s the most distant object visible to the naked eye. What you’re looking at is a trillion stars, sweeping dust lanes, and two satellite galaxies (M32 and M110) caught in its gravitational pull. Andromeda is approaching the Milky Way at 110 km/s. In about 4.5 billion years, the two will merge.",
+		"description": "The light that made this image left the Andromeda Galaxy 2.5 million years ago — before modern humans existed. It’s the nearest large galaxy to our own, and at six times the apparent width of the full Moon, it’s the most distant object most people can see with the naked eye. What you’re looking at is a trillion stars, sweeping dust lanes, and two satellite galaxies (M32 and M110) caught in its gravitational pull. Andromeda is approaching the Milky Way at 110 km/s. The two may merge one day: the latest estimate gives it about even odds within the next 10 billion years.",
 		"object_info": {
 			"object_type": "Spiral Galaxy",
 			"constellation": "Andromeda",
@@ -1446,7 +1446,7 @@
 		"equipment_category": "itelescope",
 		"distance_ly": 2537000,
 		"distance_display": "2.5 million ly",
-		"short_description": "The nearest large galaxy — on a collision course with ours"
+		"short_description": "The nearest large galaxy — and it's moving toward ours"
 	},
 	{
 		"slug": "m101-pinwheel-galaxy",
@@ -1461,7 +1461,7 @@
 		],
 		"featured": false,
 		"astrobin_id": "492mey",
-		"description": "Twenty-one million light-years away — so far that the light in this image predates the entire evolutionary line that produced humans. The Pinwheel Galaxy is oriented almost perfectly face-on to us, revealing the full spiral structure that edge-on galaxies hide. The pink knots scattered along the arms are HII regions — clouds of hydrogen gas lit up by newborn stars. The blue patches are associations of young, hot stars. You’re looking at a galaxy roughly the size of the Milky Way, frozen in a moment 21 million years old.",
+		"description": "Twenty-one million light-years away — so far that the light in this image set out long before there were any humans. The Pinwheel Galaxy is oriented almost perfectly face-on to us, revealing the full spiral structure that edge-on galaxies hide. The pink knots scattered along the arms are HII regions — clouds of hydrogen gas lit up by newborn stars. The blue patches are associations of young, hot stars. You’re looking at a galaxy far wider than the Milky Way, frozen in a moment 21 million years old.",
 		"variants": [
 			{
 				"id": "default",
@@ -1655,7 +1655,7 @@
 		"catalogs": [],
 		"featured": false,
 		"astrobin_id": "mx6d55",
-		"description": "The Tarantula Nebula isn’t in our galaxy. It’s 161,000 light-years away, in the Large Magellanic Cloud — a satellite galaxy visible only from the southern hemisphere. Despite that distance, it’s so luminous that if it were as close as the Orion Nebula, it would cast shadows on the ground. At its core sits R136, a cluster of the most massive stars known — some over 100 times the mass of the Sun, burning through their fuel in a few million years. This is star formation on a scale our galaxy can’t match.",
+		"description": "The Tarantula Nebula isn’t in our galaxy. It’s 161,000 light-years away, in the Large Magellanic Cloud — a satellite galaxy best seen from the southern hemisphere. Despite that distance, it’s so luminous that if it were as close as the Orion Nebula, it would cast shadows on the ground. At its core sits R136, a cluster of the most massive stars known — some over 100 times the mass of the Sun, burning through their fuel in a few million years. This is star formation on a scale our galaxy can’t match.",
 		"object_info": {
 			"object_type": "Emission Nebula / H II Region",
 			"constellation": "Dorado",
@@ -1814,7 +1814,7 @@
 		"catalogs": [],
 		"featured": false,
 		"astrobin_id": "cq7ibh",
-		"description": "Three star-forming regions in the constellation Auriga, framed in a single wide-field exposure but at three very different distances along the same line of sight. The Flaming Star Nebula (IC 405, about 1,500 light-years away) glows around AE Aurigae — a runaway star ejected from the Orion region roughly 2.5 million years ago, currently passing through a cloud it has no connection to and ionizing it on the way. Eight thousand light-years deeper sits the Tadpole Nebula (IC 410), named for the two dense pillars of cooler gas surviving the radiation pressure of the embedded cluster NGC 1893 carving out its center. Further still is the Spider Nebula (IC 417, ~10,000 light-years), a smaller emission cloud cradling its own embedded cluster, NGC 1931. Three independent nurseries at three different stages of stellar life, captured together in eight hours of exposure across an eight-degree-wide patch of sky.",
+		"description": "Three star-forming regions in the constellation Auriga, framed in a single wide-field exposure but at very different distances along the same line of sight. The Flaming Star Nebula (IC 405, about 1,500 light-years away) glows around AE Aurigae — a runaway star ejected from the Orion region roughly 2.5 million years ago, currently passing through a cloud it has no connection to and ionizing it on the way. Far deeper, at roughly 12,000 light-years, sits the Tadpole Nebula (IC 410), named for the two dense pillars of cooler gas surviving the radiation pressure of the embedded cluster NGC 1893 carving out its center. The third is the Spider Nebula (IC 417, somewhere around 10,000 light-years), a smaller emission cloud cradling its own embedded cluster, Stock 8. Three independent nurseries at three different stages of stellar life, captured together in two hours of exposure across a patch of sky nearly four degrees wide.",
 		"variants": [
 			{
 				"id": "default",

@@ -188,8 +188,8 @@
 			<h2 class="capstone-title">Now the real thing — a <em>black hole</em>.</h2>
 			<p class="lede">Everything above is simulated. This is <strong>actual data</strong>: 51,119
 			visibilities the Event Horizon Telescope measured of M87* in April 2017 — the same numbers
-			behind the first-ever image of a black hole. Run them through the exact pipeline above and
-			see what the data alone gives you.</p>
+			behind the first-ever image of a black hole. Run them through the methods above, then through the one
+			that made our best picture: <b>Closure</b>.</p>
 			<button id="eht-load" class="observe eht-load">▼ Load the real EHT M87* data</button>
 
 			<div class="stage" id="eht-stage" hidden>
@@ -228,6 +228,7 @@
 								<button data-eht-source="ring" aria-pressed="false">Ring</button>
 								<button data-eht-source="point" aria-pressed="false">Point</button>
 								<button data-eht-source="disk" aria-pressed="false">Disk</button>
+								<button data-eht-source="crescent" aria-pressed="false">Crescent</button>
 							</div>
 						</div>
 						<div class="tool-row">
@@ -237,17 +238,38 @@
 								<button data-eht-method="clean" aria-pressed="false">CLEAN</button>
 								<button data-eht-method="positivity" aria-pressed="false">Positivity</button>
 								<button data-eht-method="selfcal" aria-pressed="false">Self-cal</button>
+								<button data-eht-method="closure" aria-pressed="false">Closure</button>
 							</div>
 						</div>
 					</div>
 					<p class="cap"><b>Method</b>, on the real M87* data: <b>CLEAN</b> gives a blob and <b>Positivity</b>
-					scatters — both trust the corrupted phases. <b>Self-cal</b> solves each telescope's phase error
-					instead, and the data resolves into the <b>ring</b> (watch it converge — the genuine pipeline).
-					<b>Data</b>: run a method on a known <b>Ring / Point / Disk</b> through this <i>exact</i> coverage to
-					check it's honest — self-cal recovers what's really there, it doesn't draw a ring. The reconstruction
-					is teaching-grade (clumpier than the published image), but the dark-centre shadow is <b>earned from
-					the data</b>, not painted in.</p>
+					scatters, because both trust phases that the air above each telescope has scrambled.
+					<b>Self-cal</b> solves for each telescope's phase error, but leaves loose pieces in a loop
+					twice too wide. <b>Closure</b> uses only
+					sums in which those errors cancel, fits each of the four nights on its own and averages them:
+					that is our best picture, computed here in a few seconds. <b>Data</b>: give any method a known
+					<b>Ring / Point / Disk / Crescent</b> through this <i>exact</i> coverage, with invented telescope errors,
+					and see what it makes of it.</p>
 				</figure>
+			</div>
+
+			<div class="honest" id="eht-honest" hidden>
+				<h3>What is ours, and what isn't</h3>
+				<p>The measurements are the EHT's. The picture is ours: it starts from a plain round blur, and the
+				published image is used nowhere in it, not as a start, a mask or a target. We picked the settings of the fit by how
+				well they recover invented rings, disks, crescents and double sources. The blur at the end, 15 microarcseconds, is our choice.</p>
+				<p><b>What agrees with the published picture:</b> a ring about 40 microarcseconds across, a dark middle,
+				and a brighter southern side.</p>
+				<p><b>What differs:</b> our ring is thinner (about 23 microarcseconds against 30), mostly
+				because we blur less at the end. Its brightest side points south-east; theirs points south. The faint patches outside our
+				ring are most likely not real: the invented skies grow such patches too. Theirs is the night of April 11
+				alone, ours an average of April 5, 6, 10 and 11. We fit each night on its own because M87* changed during that week: one picture
+				for all four nights fits its closure phases clearly worse (χ² 2.9, where 1 is as good as the noise allows) than
+				one picture per night (0.9).</p>
+				<p><b>Why it can't be identical:</b> the telescopes sampled so little that many pictures fit the same
+				numbers, and each method fills the gaps in its own way. The EHT's own picture is an average of three
+				methods, for that reason. Don't trust single bright knots, theirs or ours, or anything finer than about
+				20 microarcseconds.</p>
 			</div>
 		</section>
 

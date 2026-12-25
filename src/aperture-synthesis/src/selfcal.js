@@ -2,8 +2,11 @@
 // regularized positivity imaging, operating on STATION-RESOLVED visibilities (every datum keeps
 // its antenna pair, scan time, night, and noise). This is the honest path from the network-
 // calibrated M87 data (which images to scatter, because residual per-station phase errors put the
-// flux in the wrong places) to a dark-centre ring — by SOLVING those phase errors instead of
-// trusting them. It is the DIFMAP-style pipeline (CLEAN→self-cal loop) in miniature; here the
+// flux in the wrong places) — by SOLVING those phase errors instead of trusting them. LIMITS, measured
+// 2026-12-24: on the real data it ends in pieces of a loop about 87 µas wide, twice the size of the
+// ring. One cause is its data file, which averages the two frequency bands together although their
+// phases differ by up to 180°; keeping them apart helps the fit a lot but does not cure it. It also
+// corrects no amplitudes. closure.js is the method that finds the ring. This one is the DIFMAP-style pipeline (CLEAN→self-cal loop) in miniature; here the
 // imager is POCS (positivity + compact support + a smoothness regularizer) rather than CLEAN.
 //
 // Vis-row layout (data.vis[k]) matches tools/preprocess_eht_full.py:

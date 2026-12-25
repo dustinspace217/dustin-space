@@ -9,12 +9,14 @@ import { N, LAMBDA, UV_MAX, MAP_EXTENT_M, DEFAULTS } from './config.js';
 import { makeSky } from './sky.js';
 import { arrayPreset } from './arrays.js';
 import { sampleUv } from './physics.js';
-import { gridSampling, dirtyImageAndBeam, dirtyFromVisibilities, visibilityGridFromCells, synthGrid } from './imaging.js';
+import { gridSampling, dirtyImageAndBeam, dirtyFromVisibilities, visibilityGridFromCells, synthGrid, synthShape } from './imaging.js';
 import { hogbomClean } from './clean.js';
 import { makePositivitySolver } from './reconstruct.js';
 import { makeSelfCalSolver, restoringBeam } from './selfcal.js';
+import { imageNights, blurImage, centred, DEFAULTS as CLOSURE } from './closure.js';
+import { SKIES, observe } from './skies.js';
 import { fft2d, fftshift2d } from './fft.js';
-import { renderField, renderUv, renderArrayMap, INFERNO, GRAY } from './render.js';
+import { renderField, renderUv, renderArrayMap, renderScaleBar, INFERNO, GRAY, HOT } from './render.js';
 import { initUI } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -200,7 +202,7 @@ function wireEHTCapstone() {
 			// so the data-source toggle can ask "can this coverage image a known ring?".
 			const fromGrid = (gvr, gvi) => ({ vr: gvr, vi: gvi, mask, ...dirtyBeamFromGrid(gvr, gvi, mask, n) });
 			const synth = (kind) => { const g = synthGrid(mask, n, kind); return fromGrid(g.vr, g.vi); };
-			eht = { n, source: 'real', sources: { real: fromGrid(vr, vi), ring: synth('ring'), point: synth('point'), disk: synth('disk') } };
+			eht = { n, source: 'real', sources: { real: fromGrid(vr, vi), ring: synth('ring'), point: synth('point'), disk: synth('disk'), crescent: synth('crescent') } };
 			// coverage: convert the measured cells back to (u,v) in cell units, reuse renderUv.
 			// Auto-fit the display to the coverage extent (the cells cluster near grid-centre
 			// because the image is beam-oversampled). ext starts at 1 as a floor so an all-DC
@@ -221,6 +223,7 @@ function wireEHTCapstone() {
 			renderField(cv.dirty, cropCentre(eht.sources.real.dirty, eht.n, EHT_CROP), EHT_CROP, INFERNO, true);
 			$('eht-uv-hint').textContent = `${filled} cells · ${data.nVisibilities.toLocaleString()} vis`;
 			$('eht-stage').hidden = false;
+			$('eht-honest').hidden = false;
 			loadBtn.hidden = true;
 		} catch (e) {
 			console.error('EHT capstone load failed:', e);
@@ -243,14 +246,14 @@ function wireEHTCapstone() {
 	// interaction). announce=false for high-frequency updates (per-frame counters) that shouldn't
 	// flood the live region.
 	const liveStatus = $('live-status');
-	const SOURCE_NAME = { real: 'real M87*', ring: 'a synthetic ring', point: 'a synthetic point', disk: 'a synthetic disk' };
+	const SOURCE_NAME = { real: 'real M87*', ring: 'a synthetic ring', point: 'a synthetic point', disk: 'a synthetic disk', crescent: 'a synthetic crescent' };
 	const setEhtHint = (text, label, announce = true) => {
 		ehtHint.textContent = text;
 		if (announce && liveStatus) liveStatus.textContent = text;
 		if (label) cv.dirty.setAttribute('aria-label', label);
 	};
 
-	// --- Self-calibration path (the genuine EHT pipeline) -----------------------------------
+	// --- Self-calibration path (phases only; see closure.js for the better picture) ---------
 	// Needs STATION-RESOLVED data (per-antenna, per-scan), loaded lazily on first use — it's a
 	// separate, larger asset from the gridded cells the other methods use.
 	let ehtStations = null;
@@ -271,14 +274,8 @@ function wireEHTCapstone() {
 	// result is stable across re-clicks.
 	const buildSelfCalData = (kind, st) => {
 		if (kind === 'real') return st;
-		const n = st.n, n2 = n * n, x0 = new Float64Array(n2);
-		let cnt = 0;
-		for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-			const dr = Math.min(r, n - r), dc = Math.min(c, n - c), rad = Math.hypot(dr, dc);
-			const on = kind === 'ring' ? (rad >= 3 && rad <= 6) : kind === 'point' ? (r === 0 && c === 0) : (rad <= 5);
-			if (on) { x0[r * n + c] = 1; cnt++; }
-		}
-		for (let i = 0; i < n2; i++) x0[i] *= 0.5 / cnt;
+		const n = st.n, n2 = n * n, x0 = synthShape(n, kind), total = x0.reduce((s, v) => s + v, 0);
+		for (let i = 0; i < n2; i++) x0[i] *= 0.5 / total;
 		const Mr = Float64Array.from(x0), Mi = new Float64Array(n2); fft2d(Mr, Mi, n, false);
 		let s0 = 0x2545f491 | 0;
 		const u = () => { s0 = s0 + 0x6d2b79f5 | 0; let t = Math.imul(s0 ^ s0 >>> 15, 1 | s0); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -293,8 +290,8 @@ function wireEHTCapstone() {
 	};
 
 	// animateSelfCal — step the resumable solver one OUTER iteration per frame, repainting each
-	// step (restored to nominal resolution for display), so the user watches the scatter resolve
-	// into the ring as the per-station phases are recovered.
+	// step (restored to nominal resolution for display), so the user watches the per-station
+	// phases being solved. On the real data it ends in separate pieces, not in the ring.
 	// animateSelfCal — one outer iteration per frame. Frames run at LOW imgIters (set on the solver)
 	// so each step is a short main-thread block; the final frame calls solver.refine() for one crisp
 	// high-quality image. The per-frame counter is visual-only (not announced — it would flood the
@@ -332,9 +329,64 @@ function wireEHTCapstone() {
 		setEhtHint('Self-cal · solving phases…');
 		animateSelfCal(ehtAnim, solver, 12, () => {
 			const real = src === 'real';
-			setEhtHint(real ? 'Self-cal · the ring' : 'Self-cal · recovered',
-				`self-cal reconstruction of ${SOURCE_NAME[src]} data — ${real ? 'a dark-centre ring' : 'recovered ' + SOURCE_NAME[src]}`);
+			setEhtHint(real ? 'Self-cal · a broken loop, too wide' : 'Self-cal · recovered',
+				`self-cal reconstruction of ${SOURCE_NAME[src]} data — ${real ? 'separate pieces in a loop about twice as wide as the real ring' : 'recovered ' + SOURCE_NAME[src]}`);
 		});
+	};
+
+	// --- Closure imaging (closure.js) ---------------------------------------------------------
+	// Its own data file: scan averages with exact (u,v) and the two frequency bands kept apart.
+	let ehtScans = null;
+	const loadScans = async () => {
+		if (ehtScans) return ehtScans;
+		try {
+			const res = await fetch('data/eht-m87-scans.json');
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			ehtScans = await res.json();
+		} catch (e) { console.error('scan data load failed:', e); ehtScans = null; }
+		return ehtScans;
+	};
+	// Width of the final blur in µas. The EHT blurred its three published images with 17 to 20 µas;
+	// 15 keeps a little more, and hides pixel-size knots that nothing in the data supports.
+	const CLOSURE_BLUR = 15;
+	const CLOSURE_VIEW = 40;   // pixels shown of the 48 fitted: 100 µas
+	const showClosure = (frame) => {
+		const { n, pixel } = CLOSURE;
+		renderField(cv.dirty, centred(blurImage(frame.average(), n, pixel, CLOSURE_BLUR), n, CLOSURE_VIEW), CLOSURE_VIEW, HOT, true);
+		renderScaleBar(cv.dirty, 50 / (CLOSURE_VIEW * pixel), '50 µas');
+	};
+	// runClosureMethod — the fit costs a few seconds of arithmetic. It runs in slices of about 24 ms,
+	// one per animation frame, so the page still answers to touch, and repaints about eight times a
+	// second, so the ring can be watched forming. No worker needed. Same stale-call guard as runSelfCalMethod.
+	const runClosureMethod = async () => {
+		const myGen = ehtAnim.gen, src = eht.source;
+		setEhtHint('Closure · loading scan data…');
+		const scans = await loadScans();
+		if (ehtAnim.gen !== myGen) return;
+		if (!scans) {
+			setPressed('[data-eht-method]', 'ehtMethod', 'dirty');
+			showCrop(cur().dirty);
+			setEhtHint('Closure · data load failed — showing the dirty image', `dirty image of ${SOURCE_NAME[src]} data`);
+			return;
+		}
+		setEhtHint('Closure · fitting four nights…');
+		const frames = imageNights(src === 'real' ? scans : observe(scans, SKIES[src]));
+		let last = null, painted = 0;
+		const tick = () => {
+			const until = performance.now() + 24; let finished = false;
+			while (!finished && performance.now() < until) { const s = frames.next(); if (s.done) finished = true; else last = s.value; }
+			if (finished || performance.now() - painted > 120) { showClosure(last); painted = performance.now(); }
+			if (!finished) {
+				ehtHint.textContent = `Closure · ${Math.round(100 * last.progress)}% · misfit χ² ${last.phase.toFixed(1)}`;
+				ehtAnim.h = requestAnimationFrame(tick);
+				return;
+			}
+			ehtAnim.h = 0;
+			setEhtHint(`Closure · done · χ² ${last.phase.toFixed(2)} phases, ${last.amp.toFixed(2)} amplitudes`,
+				src === 'real' ? 'closure reconstruction of real M87* data: a ring about 40 microarcseconds across, dark in the middle, brighter in the south'
+					: `closure reconstruction of ${SOURCE_NAME[src]} data`);
+		};
+		ehtAnim.h = requestAnimationFrame(tick);
 	};
 
 	// runMethod — apply a reconstruction method to the CURRENT data source and paint R3.
@@ -343,6 +395,7 @@ function wireEHTCapstone() {
 		ehtAnim.gen++;                                       // invalidate any in-flight async self-cal
 		setPressed('[data-eht-method]', 'ehtMethod', m);
 		if (m === 'selfcal') { runSelfCalMethod(); return; }
+		if (m === 'closure') { runClosureMethod(); return; }
 		const s = cur(), name = SOURCE_NAME[eht.source];
 		if (m === 'dirty') {
 			showCrop(s.dirty); setEhtHint('the dirty image', `dirty image of ${name} data`);

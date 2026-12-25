@@ -28,6 +28,9 @@ function makeColormap(anchors) {
 export const INFERNO = makeColormap([
 	[0, 0, 4], [87, 16, 110], [188, 55, 84], [249, 142, 9], [252, 255, 164],
 ]);
+// The black–red–orange–white ramp of the published M87* picture (matplotlib's "afmhot"), so that
+// the closure result can be compared with it by eye.
+export const HOT = makeColormap([[0, 0, 0], [128, 0, 0], [255, 128, 0], [255, 255, 128], [255, 255, 255]]);
 export const GRAY = makeColormap([[0, 0, 0], [255, 255, 255]]);
 
 // renderField — draw an N×N scalar array as a colour-mapped image, normalized to
@@ -106,4 +109,14 @@ export function renderUv(canvas, points, uvMax) {
 		ctx.fillStyle = 'rgba(94,200,255,0.35)';
 		ctx.beginPath(); ctx.arc(cx - u, cy + v, 2.2, 0, 2 * Math.PI); ctx.fill(); // conjugate
 	}
+}
+
+// renderScaleBar — a white bar with its label at the lower left of a sky image.
+//   fraction : length of the bar as a fraction of the canvas width.  label : e.g. '50 µas'.
+export function renderScaleBar(canvas, fraction, label) {
+	const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+	ctx.fillStyle = 'rgba(255,255,255,0.85)';
+	ctx.fillRect(w * 0.05, h * 0.94, w * fraction, 2);
+	ctx.font = `${Math.round(w * 0.032)}px sans-serif`;
+	ctx.fillText(label, w * 0.05, h * 0.925);
 }

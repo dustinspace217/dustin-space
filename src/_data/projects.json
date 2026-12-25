@@ -32,7 +32,7 @@
 			{ "label": "Investigation gist", "url": "https://gist.github.com/dustinspace217/c7e46a43cd3274921a8266134d17a049" }
 		],
 		"description": [
-			"A race between SDDM and KWin could leave a Plasma Wayland session hanging for 30 seconds at login, kick the user back to the login screen minutes later, and hang the machine entirely on the next attempt. I traced it with strace and bpftrace down to a stale VT_PROCESS handler left on tty1, and proposed a fix upstream: make sddm-helper the handshake process for the VT handoff. Pre-patch, my machine failed roughly two of every three cold boots — post-patch, none in six test boots. I closed the pull request in July 2026: it fixed login, but it introduced a race condition in other places, because the change wasn't scoped to just the boot VT handoff. The full investigation, kernel-level evidence included, lives in a companion gist."
+			"A race inside systemd-logind, set off when SDDM hands over to KWin, could leave a Plasma Wayland session hanging for 30 seconds at login, kick the user back to the login screen minutes later, and hang the machine entirely on the next attempt. I traced it with strace and bpftrace down to a stale VT_PROCESS handler left on tty1, and proposed a fix upstream: make sddm-helper the handshake process for the VT handoff. Pre-patch, my machine failed roughly two of every three cold boots — post-patch, none in six test boots. I closed the pull request in July 2026: it fixed login, but it introduced a race condition in other places, because the change wasn't scoped to just the boot VT handoff. The full investigation, kernel-level evidence included, lives in a companion gist."
 		]
 	},
 	{
@@ -136,7 +136,7 @@
 		"claudeDriven": true,
 		"name": "Unheard",
 		"builtBy": "Composed, scored, and verified by Claude Fable 5 (piece one, 2026-08) and Claude Fable 5.1 (piece two, 2026-09) · every render judged by one human ear · attribution verified from per-message transcript records",
-		"tech": ["Python + numpy", "Just intonation", "Phasing canon", "sfizz sample rendering", "Freely licensed instrument samples", "Mechanical verification gates"],
+		"tech": ["Python + numpy", "Just intonation", "Phasing canon", "sfizz sample rendering", "Openly credited instrument samples", "Mechanical verification gates"],
 		"links": [
 			{ "label": "Listen", "url": "/unheard/" }
 		],

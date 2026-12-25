@@ -413,18 +413,7 @@
 					"software": "N.I.N.A., PixInsight"
 				},
 				"acquisition": {
-					"filters": [
-						{
-							"name": "Hα",
-							"frames": 54,
-							"minutes": 270
-						},
-						{
-							"name": "OIII",
-							"frames": 54,
-							"minutes": 270
-						}
-					]
+					"filters": []
 				},
 				"sky": {
 					"ra": "05h 40m 59s",
@@ -437,26 +426,7 @@
 					"fov_h": 2.14,
 					"bortle": 6
 				},
-				"revisions": [],
-				"processing_notes": "Captured over two clear nights in October/November 2025. Calibrated with 50 darks, 100 flats, and 50 dark flats per filter.\n\nPixInsight workflow: WeightedBatchPreProcessing for calibration and registration, then ImageIntegration per filter. Dynamic Background Extraction on each master. HOO palette mapped as Hα → Red, OIII → Green/Blue. SpectrophotometricColorCalibration for color balance.\n\nNoise reduction with NoiseXTerminator, sharpening with BlurXTerminator. Final stretch via HistogramTransformation and CurvesTransformation for contrast and color saturation.",
-				"file_metadata": {
-					"source_format": "TIFF",
-					"bit_depth": 16,
-					"color_space": "sRGB",
-					"dimensions": "6280 × 4210",
-					"file_size_mb": 50.4,
-					"fits_headers": {
-						"TELESCOP": "Orion Eon 70mm ED Quadruplet",
-						"INSTRUME": "QHY268M",
-						"EXPTIME": "300",
-						"FILTER": "Ha",
-						"GAIN": "26",
-						"OFFSET": "50",
-						"CCD-TEMP": "-10",
-						"XBINNING": "1",
-						"YBINNING": "1"
-					}
-				}
+				"revisions": []
 			}
 		],
 		"equipment_category": "personal",
@@ -671,21 +641,15 @@
 					"bortle": 6
 				},
 				"revisions": [],
-				"processing_notes": "Multi-session capture from September–November 2025. Hα data gathered first to map the emission structure, then broadband LRGB added for natural star colors.\n\nPixInsight: WBPP → DrizzleIntegration (2x on the Hα data for extra detail) → DBE → SPCC. Starless version created with StarXTerminator for separate nebula processing. Hα blended into Luminance at 60% weight. Recombined stars after NoiseXTerminator and BlurXTerminator.\n\nFinal curve adjustments in Photoshop for the Trapezium core HDR blend.",
 				"file_metadata": {
-					"source_format": "TIFF",
-					"bit_depth": 16,
-					"color_space": "sRGB",
-					"dimensions": "6280 × 4210",
-					"file_size_mb": 75.2,
+					"source_format": "FITS",
+					"dimensions": "6248 × 4176",
 					"fits_headers": {
-						"TELESCOP": "Orion Eon 70mm ED Quadruplet",
-						"INSTRUME": "QHY268M",
-						"EXPTIME": "300",
-						"FILTER": "L",
-						"GAIN": "26",
-						"OFFSET": "50",
-						"CCD-TEMP": "-10",
+						"TELESCOP": "iTelescope 68",
+						"FILTER": "Color",
+						"EXPTIME": "30, 60, 90, 120, 240",
+						"GAIN": "100",
+						"SET-TEMP": "-10",
 						"XBINNING": "1",
 						"YBINNING": "1"
 					}
@@ -1825,22 +1789,17 @@
 						"note": "First completed astrophotograph — processed in Astro Pixel Processor, Photoshop, and Lightroom"
 					}
 				],
-				"processing_notes": "Remote imaging via iTelescope T33 from Siding Spring Observatory, Australia. Single-session capture across Hα, OIII, and SII narrowband filters.\n\nv1 (January 2024): First completed astrophotograph. Processed in Astro Pixel Processor for calibration and stacking, then Photoshop and Lightroom for color mapping and final adjustments. SHO (Hubble) palette.\n\nv2 (April 2024): Full reprocess in PixInsight. SPCC for color calibration, NoiseXTerminator and BlurXTerminator for noise and detail. Much improved background uniformity and color balance compared to v1.",
+				"processing_notes": "v1 (January 2024): First completed astrophotograph. Processed in Astro Pixel Processor, Photoshop, and Lightroom.\n\nv2 (April 2024): Full reprocess in PixInsight, with SPCC for color calibration and BlurXTerminator and NoiseXTerminator for detail and noise.",
 				"file_metadata": {
-					"source_format": "TIFF",
-					"bit_depth": 16,
-					"color_space": "sRGB",
-					"dimensions": "4656 × 3520",
-					"file_size_mb": 31.2,
+					"source_format": "FITS",
+					"dimensions": "4500 × 3600",
 					"fits_headers": {
-						"TELESCOP": "Planewave CDK20",
-						"INSTRUME": "FLI PL9000",
-						"EXPTIME": "300",
-						"FILTER": "SII",
-						"GAIN": "1",
-						"CCD-TEMP": "-35",
-						"XBINNING": "2",
-						"YBINNING": "2"
+						"TELESCOP": "iTelescope 72",
+						"INSTRUME": "T72 FLI 16200",
+						"EXPTIME": "120, 180, 240",
+						"SET-TEMP": "-20",
+						"XBINNING": "1",
+						"YBINNING": "1"
 					}
 				},
 				"wcs": {

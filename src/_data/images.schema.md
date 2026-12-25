@@ -119,6 +119,7 @@ Computed from the source FITS/TIF file, displayed on the stats strip.
 ## File Metadata
 
 EXIF/FITS header data extracted at ingest time.
+Only values read from the image's own source files belong here; with no source file, leave the block out.
 
 | Field        | Type           | Notes |
 |--------------|----------------|-------|

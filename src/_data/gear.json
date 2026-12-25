@@ -1,65 +1,65 @@
 {
 	"personal": {
 		"heading": "My Personal Rig",
-		"intro": "A compact, high-performance setup optimized for portability without sacrificing image quality. Every component was chosen to work together seamlessly in the field.",
+		"intro": "A compact setup, built to be portable without giving up image quality. I chose the parts to work together in the field.",
 		"items": [
 			{
 				"category": "Telescope",
 				"name": "Orion Eon 70mm ED Quadruplet",
-				"description": "A premium 70mm f/6 apochromatic refractor with a true quadruplet optical design. The extra-low dispersion (ED) glass eliminates chromatic aberration — the purple fringing that plagues cheaper refractors — while the quadruplet layout flattens the field edge-to-edge. This is critical for astrophotography: stars need to be pinpoint not just in the center, but all the way to the corners of a large sensor. A proper astrograph."
+				"description": "A 70mm f/6 apochromatic refractor with a quadruplet (four-element) design. The extra-low dispersion (ED) glass removes chromatic aberration, the purple fringing you see in cheaper refractors. The quadruplet design also flattens the field, so stars stay sharp all the way to the corners of a large sensor."
 			},
 			{
 				"category": "Camera",
 				"name": "QHY 268M (Monochrome)",
-				"description": "A cooled, back-illuminated scientific CMOS camera built around Sony's IMX571 sensor — 26.1 megapixels on an APS-C format chip. The 'M' means monochrome: no color filter array, so every pixel captures pure luminance data. Color is built up by shooting through separate red, green, blue, and narrowband filters, resulting in far better signal-to-noise than a color camera. Cooling brings the sensor down to 35–40°C below ambient temperature, dramatically reducing thermal noise for long exposures."
+				"description": "A cooled, back-illuminated CMOS camera built around Sony's IMX571 sensor: 26.1 megapixels, APS-C size. The M means monochrome. There is no color filter array, so every pixel records only brightness. Color comes from shooting through separate red, green, blue, and narrowband filters, which gives a much better signal-to-noise ratio than a color camera. Cooling holds the sensor 35 to 40°C below the air temperature, which reduces thermal noise in long exposures."
 			},
 			{
 				"category": "Mount",
 				"name": "ZWO AM3",
-				"description": "A harmonic drive equatorial mount — a fundamentally different design from traditional worm gears. The AM3's body weighs just 4kg but carries up to 8kg of payload with exceptional tracking accuracy. Harmonic drives have virtually zero periodic error, which means stars trace clean, round paths across long exposures without drift. USB-controlled and compatible with all major capture software."
+				"description": "A harmonic drive equatorial mount, which is a different design from the usual worm gears. The mount body weighs 4kg and carries up to 8kg. Harmonic drives have virtually zero periodic error, so stars stay round in long exposures and don't drift. It's controlled over USB and works with all the major capture software."
 			},
 			{
 				"category": "Guiding",
 				"name": "QHY M-Pro OAG + ZWO ASI 220MM",
-				"description": "An off-axis guider (OAG) uses a small prism to divert a sliver of light from the edge of the main optical path to a separate guide camera, rather than using a second telescope. This eliminates 'differential flexure' — the subtle mechanical shifts between a guide scope and the main scope that cause star trails in long subs. The ZWO ASI 220MM is a monochrome guide camera with high sensitivity, able to lock onto faint guide stars in the OAG's small pick-off aperture."
+				"description": "An off-axis guider (OAG) uses a small prism to send a sliver of light from the edge of the main telescope's view to a separate guide camera, so I don't need a second telescope. A second telescope can shift slightly against the main one (differential flexure), and that leaves star trails in long exposures. The ZWO ASI 220MM is a monochrome guide camera, sensitive enough to lock onto faint guide stars in the small area the prism covers."
 			},
 			{
 				"category": "Filters",
 				"name": "Antlia Pro-V LRGB + 3nm SHO (36mm)",
-				"description": "Two sets of filters covering all imaging modes. The broadband LRGB set (Luminance, Red, Green, Blue) is used for natural-color galaxy and nebula imaging. The narrowband SHO set (Sulfur II, Hydrogen-alpha, Oxygen III) uses an ultra-tight 3nm bandpass that blocks virtually everything except the specific emission wavelength of each gas — allowing imaging through significant light pollution and producing the vivid, high-contrast 'Hubble palette' look. All 36mm round, unmounted, for use in a filter wheel."
+				"description": "Two sets of filters. The LRGB set (luminance, red, green, blue) is for natural-color images of galaxies and nebulae. The SHO set (sulfur II, hydrogen-alpha, oxygen III) has a 3nm bandpass that blocks nearly everything except the wavelength each gas emits. That lets me image through a lot of light pollution, and it's how I get the \"Hubble palette\" look. All of them are 36mm round unmounted filters in a filter wheel."
 			},
 			{
 				"category": "Field Computer",
 				"name": "MeLe Quieter 4C",
-				"description": "A fanless Intel N100 mini PC running Windows 11 and connected to all equipment via USB. 'Fanless' matters at the telescope: even a quiet fan introduces vibration that degrades star images at high focal length, and the noise disturbs a dark and quiet observing session. The Quieter 4C runs N.I.N.A. (capture), PHD2 (guiding), and all device drivers from a single compact box mounted on the rig."
+				"description": "A fanless Intel N100 mini PC running Windows 11, mounted on the rig and connected to all the equipment by USB. Fanless matters because even a quiet fan adds vibration that blurs stars at long focal lengths, and the noise is a distraction on a quiet night. It runs N.I.N.A. for capture, PHD2 for guiding, and all the device drivers."
 			},
 			{
 				"category": "Power Management",
 				"name": "Pegasus Astro Powerbox Pro",
-				"description": "The nerve center of the electrical side of the rig. The Powerbox Pro manages USB device connectivity (8 ports), provides variable-voltage outputs for dew heaters (adjustable to match conditions), monitors current draw per port, and runs an automatic dew algorithm that adjusts heater power based on temperature and humidity. Without dew control, optics and camera windows fog up within minutes on humid nights."
+				"description": "This handles power and USB for the rig. It has 8 USB ports and variable-voltage outputs for the dew heaters, and it reports how much current each port draws. It also adjusts the heater power on its own, based on temperature and humidity. Without dew control, the optics and camera window fog up within minutes on humid nights."
 			},
 			{
 				"category": "Calibration",
 				"name": "Flip-Flat Panel",
-				"description": "A motorized lens cap that doubles as an electroluminescent flat panel. At the end of each imaging session, the flip-flat closes and illuminates to produce 'flat frames' — images of a uniform light source that capture the vignetting of the optical train and any dust on the sensor or filters. These calibration frames are subtracted during processing in PixInsight to produce a clean, evenly-illuminated result."
+				"description": "A motorized lens cap with an electroluminescent panel inside. At the end of each session it closes and lights up so the camera can take flat frames: pictures of an even light source that record the vignetting and any dust on the sensor or filters. PixInsight uses them during processing to even out the image."
 			}
 		]
 	},
 	"solar": {
 		"heading": "Solar Setup",
-		"intro": "A completely separate workflow from deep sky — bright, fast, and fascinating. The Sun is the one object where daylight is an asset.",
+		"intro": "This is a separate workflow from deep sky. The Sun is bright and changes quickly, and it's the one object where daylight helps.",
 		"items": [
 			{
 				"category": "Solar Telescope",
 				"name": "Coronado Solarmax III 70mm BF15 DS",
-				"description": "A dedicated hydrogen-alpha solar telescope with a 70mm aperture and a built-in etalon filter that isolates the H-alpha emission line at 656.28nm. The 'DS' (Double Stack) designation means two etalons are stacked, narrowing the bandpass to approximately 0.5 angstroms — half a billionth of a meter wide. This extreme selectivity reveals the Sun's chromosphere in astonishing detail: prominences erupting from the limb, dark filaments arcing across the disk, surface granulation, and the turbulent boundaries of active regions. The BF15 is a 15mm blocking filter that allows full-disk imaging and visual observation."
+				"description": "A hydrogen-alpha solar telescope with a 70mm aperture. A built-in etalon filter isolates the H-alpha line at 656.28nm. DS means double stack: a second etalon narrows the bandpass to about 0.5 angstroms. That shows the Sun's chromosphere, including prominences on the limb, dark filaments across the disk, surface granulation, and the edges of active regions. The BF15 is a 15mm blocking filter that allows full-disk imaging and visual observation."
 			}
 		]
 	},
 	"remote": {
 		"heading": "iTelescope Remote Network",
-		"intro": "Not every target is visible from my location, and not every night is clear. iTelescope.net provides access to a global network of research-grade telescopes at premium dark-sky sites — from New Mexico to Australia — bookable by the hour.",
-		"description": "Remote imaging through iTelescope lets me capture targets from the southern hemisphere, push to larger apertures than my personal rig, and take advantage of dark-sky sites with exceptional seeing. Each image captured remotely includes the specific telescope used in its metadata."
+		"intro": "Not every target is visible from my location, and not every night is clear. iTelescope.net rents time by the hour on telescopes at dark sites from New Mexico to Australia.",
+		"description": "I use it for southern hemisphere targets and for larger apertures than my own rig has. Some of the sites also have very steady air. Each image I take this way lists the telescope it was taken with."
 	},
 	"software": {
 		"heading": "Software",

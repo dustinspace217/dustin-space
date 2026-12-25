@@ -507,7 +507,7 @@ function localStorageKey(title) {
 function storageErrorMessage(err) {
 	let reason = `the browser reported "${err.message}".`;
 	if (err.name === 'QuotaExceededError') {
-		reason = `the browser's storage for this page is full. To make room, clear the site data for ${location.host} in the browser's settings (this also removes the settings saved for earlier images).`;
+		reason = `the browser's storage for this page is full. To make room, clear the site data for ${location.host} in the browser's settings, then click in the Title field and out again to save (clearing also removes the settings saved for earlier images).`;
 	} else if (err.name === 'SecurityError') {
 		reason = `the browser is blocking storage for this page. Allow site data for ${location.host} in the browser's settings, but finish this image first: the change needs a reload, and that can clear the form.`;
 	}
@@ -524,7 +524,11 @@ function storageErrorMessage(err) {
 // the publish handler repeats it in the progress log, where the user is looking
 // by then.
 function saveFormToLocalStorage(title) {
-	if (!title) return '';
+	if (!title) {
+		// Nothing to save, so a notice about an earlier title no longer applies.
+		document.getElementById('storage-error').textContent = '';
+		return '';
+	}
 
 	// Gather filter rows — each row has three inputs: filterName, filterFrames, filterMinutes.
 	const filterRows = [];
@@ -614,7 +618,12 @@ function applyLocalStorageRestore() {
 		state = null;
 	}
 
-	if (!state) return;
+	if (!state) {
+		// The copy can go between the offer and this click: clearing the site data,
+		// as the full-storage notice advises, removes it.
+		document.getElementById('storage-error').textContent = 'No saved settings could be read for this title.';
+		return;
+	}
 
 	// Helper: set a text input value if the key exists in state.
 	const set = (id, val) => {
@@ -681,6 +690,5 @@ function dismissRestore() {
 // Also save on every title blur (not just successful publishes) so partial
 // work is preserved even if the user never finishes a run.
 document.getElementById('f-title').addEventListener('blur', () => {
-	const title = document.getElementById('f-title').value.trim();
-	if (title) saveFormToLocalStorage(title);
+	saveFormToLocalStorage(document.getElementById('f-title').value.trim());
 });

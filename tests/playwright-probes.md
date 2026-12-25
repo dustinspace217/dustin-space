@@ -82,8 +82,8 @@ watching the live probe fail with the real `23rd sub tonight`, then restored.
 
 ## Ingest page storage failures (`ingest-storage.spec.js`)
 
-Four `@ci` probes load `ingest/public` from disk with a faked API and make
-`localStorage` full or blocked (issue #131). They need no ingest server. Run them
+Seven `@ci` probes load `ingest/public` from disk with a faked API, most of them
+with `localStorage` full, blocked or failing (issue #131). They need no ingest server. Run them
 with `--grep "ingest:"`.
 
 ## Running them locally

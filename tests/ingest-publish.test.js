@@ -378,14 +378,17 @@ test('ingest: typed coordinates and filter rows reach the entry unchanged', asyn
 	const f = fixture(t);
 	const result = await f.run({ mode: 'new-target', slug: 'nebula', dzi: 'false',
 		// 0 is a real position (the equinox, the equator), not a missing one.
-		ra_deg: '0', dec_deg: '0', fov_w: '2.5', fov_h: '1.7',
+		ra_deg: '0', dec_deg: '0',
 		// The middle row was added but left without a name. Dropping it must not
 		// shift the last row's numbers onto another filter.
 		filterName: ['Ha', '', 'OIII'], filterFrames: ['40', '99', '25'], filterMinutes: ['200', '999', '125'],
 	});
 	assert.equal(result.error, undefined, result.error);
 	const [variant] = f.gallery.loadGallery()[0].variants;
-	assert.deepEqual([variant.sky.ra_deg, variant.sky.dec_deg, variant.sky.fov_w, variant.sky.fov_h], [0, 0, 2.5, 1.7]);
+	assert.deepEqual([variant.sky.ra_deg, variant.sky.dec_deg], [0, 0]);
+	// The form has no field-of-view inputs, only a hint for the plate solver, so
+	// without a plate solution the entry carries no field of view.
+	assert.deepEqual([variant.sky.fov_w, variant.sky.fov_h], [null, null]);
 	assert.deepEqual(variant.acquisition.filters, [
 		{ name: 'Ha', frames: 40, minutes: 200 },
 		{ name: 'OIII', frames: 25, minutes: 125 },

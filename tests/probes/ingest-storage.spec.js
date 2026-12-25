@@ -65,6 +65,10 @@ test('@ci ingest: full storage is reported beside the title and keeps the form',
 	await expect(notice).toBeVisible();
 	await expect(notice).toContainText('not saved');
 	await expect(notice).toContainText('storage for this page is full');
+	// Making room saves nothing by itself, so the notice must say how to retry.
+	await expect(notice).toContainText('then click in the Title field and out again to save');
+	// Someone returning to the title by keyboard must hear the notice too.
+	await expect(page.locator('#f-title')).toHaveAccessibleDescription(/not saved/);
 	await expect(page.locator('#f-telescope')).toHaveValue('Eon 70');
 	await expect(page.locator('#f-title')).toHaveValue('Test Nebula');
 
@@ -96,11 +100,23 @@ test('@ci ingest: a failed save after publishing does not hide that it published
 	await page.locator('#f-telescope').fill('Eon 70');
 	await page.locator('[name="jpg"]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpg') });
 	await fillStorage(page);
+	// Records text in the order it reaches the notice and the log. Both are live
+	// regions, so a failed save written first could be read out before "Done!".
+	await page.evaluate(() => {
+		window.announced = [];
+		const observer = new MutationObserver(records => records.forEach(record =>
+			record.addedNodes.forEach(node => window.announced.push(node.textContent))));
+		for (const id of ['storage-error', 'progress-log']) observer.observe(document.getElementById(id), { childList: true });
+	});
 	await page.locator('#btn-publish').click();
 
 	await expect(page.locator('#publish-status')).toHaveText('✓ Published');
 	await expect(page.locator('#progress-log .log-done')).toContainText('published as /test-nebula/');
 	await expect(page.locator('#progress-log .log-warn')).toContainText('not saved');
+	const announced = await page.evaluate(() => window.announced);
+	const done = announced.findIndex(text => text.includes('Done!'));
+	const notSaved = announced.findIndex(text => text.includes('not saved'));
+	expect(done, 'the publish must be announced before the failed save').toBeLessThan(notSaved);
 	await expect(page.locator('#btn-publish')).toBeEnabled();
 	await expect(page.locator('#f-telescope')).toHaveValue('Eon 70');
 	expect(pageErrors).toEqual([]);
@@ -112,4 +128,41 @@ test('@ci ingest: a working save shows no storage notice', async ({ page }) => {
 	await page.locator('#f-title').blur();
 	expect(await page.evaluate(() => localStorage.getItem('ingest-form-test nebula'))).toBeTruthy();
 	await expect(page.locator('#storage-error')).toHaveText('');
+});
+
+test('@ci ingest: emptying the title clears the storage notice', async ({ page }) => {
+	await openIngest(page);
+	await fillStorage(page);
+	await page.locator('#f-title').fill('Test Nebula');
+	await page.locator('#f-title').blur();
+	await expect(page.locator('#storage-error')).toContainText('not saved');
+	// With no title there is nothing to save, so nothing can have failed.
+	await page.locator('#f-title').fill('');
+	await page.locator('#f-title').blur();
+	await expect(page.locator('#storage-error')).toHaveText('');
+});
+
+test('@ci ingest: any other storage failure shows the reason the browser gave', async ({ page }) => {
+	await page.addInitScript(() => {
+		Storage.prototype.setItem = () => { throw new DOMException('The disk failed.', 'UnknownError'); };
+	});
+	await openIngest(page);
+	await page.locator('#f-title').fill('Test Nebula');
+	await page.locator('#f-title').blur();
+	await expect(page.locator('#storage-error')).toContainText('the browser reported "The disk failed."');
+});
+
+test('@ci ingest: Restore says so when the saved settings are gone', async ({ page }) => {
+	await openIngest(page);
+	// Smaller than a real save, so replacing it needs room that full storage lacks.
+	await page.evaluate(() => localStorage.setItem('ingest-form-test nebula', '{"telescope":"Eon 70"}'));
+	await fillStorage(page);
+	await page.locator('#f-title').fill('Test Nebula');
+	await page.locator('#f-title').blur();
+	await expect(page.locator('#restore-banner')).toBeVisible();
+	// The full-storage notice tells the user to clear the site data, which removes
+	// the copy this banner is offering.
+	await page.evaluate(() => localStorage.clear());
+	await page.getByRole('button', { name: 'Restore', exact: true }).click();
+	await expect(page.locator('#storage-error')).toHaveText('No saved settings could be read for this title.');
 });

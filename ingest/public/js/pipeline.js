@@ -268,11 +268,13 @@ function connectToJob(jobId, rejoining) {
 
 		} else if (event.type === 'done') {
 			if (event.slug) {
+				appendLog('done', `Done! Image "${event.title}" published as /${event.slug}/`);
 				// Save form state to localStorage on successful publish.
 				// Uses the title as the key so the same setup can be restored next time.
+				// Runs after the "Done" line because a failed save fills the notice under
+				// the title and adds a warning here; announced first, either could read as
+				// the publish having failed.
 				const saveError = saveFormToLocalStorage(document.getElementById('f-title').value.trim());
-				appendLog('done', `Done! Image "${event.title}" published as /${event.slug}/`);
-				// After the "Done" line, so it cannot read as the publish having failed.
 				if (saveError) appendLog('warn', saveError);
 				statusEl.textContent = '✓ Published';
 

@@ -71,6 +71,7 @@ test('final revision with null preview_1200_url replaces the variant\'s stale UR
 	assert.equal(v.preview_1200_url, null,
 		'the null must REPLACE the stale wide-source 1200 URL on the variant');
 	assert.equal(v.preview_width, 803, 'the narrow width must be promoted');
+	assert.equal(v.preview_height, 1072, 'the height must be promoted with it');
 	assert.equal(v.revisions[0].id, 'v2-narrow', 'the revision itself must be recorded');
 });
 

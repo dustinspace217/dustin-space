@@ -20,7 +20,8 @@ See `VARIANT-REVISION-PLAN.md` for the full design rationale and migration histo
 | published          | boolean        | no       | Defaults to true if omitted. Set to `false` to hide the entry from every public surface (gallery index, home page, RSS feed, detail page) while preserving the entry in `images.json` as a placeholder/draft. Filtered out by `src/_data/publishedImages.js`, which is what all public templates iterate. |
 | astrobin_id        | string or null | no       | AstroBin image ID (e.g. "d9vpf4") — renders a "View on AstroBin" link |
 | description        | string or null | no       | Long-form prose description of the object |
-| equipment_category | string         | no       | "personal", "itelescope", or "solar" — drives equipment filter on gallery page |
+| data_credit        | string         | no       | Who took the exposures, when it was not Dustin. Adds that person to the page's structured data as contributor; the visible credit is the text in `description` and `equipment.location` |
+| equipment_category | string         | no       | "personal", "itelescope", or "solar" — drives equipment filter on gallery page. Leave it out when the data came from someone else's telescope, and name that person in `equipment.location` and the description |
 | object_info        | object or null | no       | Simbad-sourced data (see Object Info below) |
 | variants           | variant[]      | yes      | At least one variant required |
 

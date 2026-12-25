@@ -485,3 +485,13 @@ test('ingest: the cancel route promises only what the pipeline can still do', as
 	assert.equal(jobs.get('job-1').cancelled, true);
 	assert.match(jobs.get('job-1').events.join(''), /"type":"cancelled".*Cancel requested/);
 });
+
+test('ingest: a failure while moving the WebPs into place removes the ones already moved', async t => {
+	const f = fixture(t);
+	// No 1200px temporary file, so the second of the three renames fails.
+	const failed = await f.run({ mode: 'new-target', slug: 'nebula' }, 'image', { generatePreview1200Webp: async () => {} });
+	assert.match(failed.error, /ENOENT/);
+	assert.deepEqual(fs.readdirSync(f.galleryDir), []);
+	const retried = await f.run({ mode: 'new-target', slug: 'nebula' });
+	assert.equal(retried.error, undefined, retried.error);
+});

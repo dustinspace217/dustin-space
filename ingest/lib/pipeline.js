@@ -693,9 +693,17 @@ async function runPipeline(jobId, files, body, deps) {
 		// winner's files (the finally block clears its temp files). Issue #67.
 		const commitWebp = async () => {
 			assertUnusedAssets();
-			fs.renameSync(previewTmpPath, previewPath);
-			fs.renameSync(preview1200TmpPath, preview1200Path);
-			fs.renameSync(thumbTmpPath, thumbPath);
+			try {
+				fs.renameSync(previewTmpPath, previewPath);
+				fs.renameSync(preview1200TmpPath, preview1200Path);
+				fs.renameSync(thumbTmpPath, thumbPath);
+			} catch (renameErr) {
+				// gallery.js rolls back only when the images.json write fails. This must
+				// not cover assertUnusedAssets() above: when that refuses, the files at
+				// these paths belong to another image.
+				await rollbackWebp();
+				throw renameErr;
+			}
 		};
 
 		// rollbackWebp — undo commitWebp. Passed as the onRollback hook to

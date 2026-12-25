@@ -50,8 +50,8 @@ on the site — "it's real, it's out there, and it's happening now."
 
 | Fact | How verified |
 |---|---|
-| MeLe (desktop-hduhc1k, 100.106.198.18) is online on the tailnet; Windows 11 build 26200; PowerShell 5.1; **no Node, no Python, no .NET SDK** | `tailscale status`, `ssh mele` (alias in Dustin's SSH config) |
-| NINA Advanced API answers on port 1888, version **2.2.15.2**, reachable over the tailnet (bound to all interfaces) | `GET /v2/api/version` |
+| MeLe (`<telescope-pc>`) is online on the tailnet; Windows 11 build 26200; PowerShell 5.1; **no Node, no Python, no .NET SDK** | `tailscale status`, `ssh mele` (alias in Dustin's SSH config) |
+| NINA Advanced API answers on port `<port>`, version **2.2.15.2**, reachable over the tailnet (bound to all interfaces) | `GET /v2/api/version` |
 | `GET /v2/api/image-history?all=true` returns an array (69 entries at probe time, NINA-process lifetime) with fields: `CameraName, Date (ISO w/ offset), ExposureTime, Filename, Filter, FocalLength, Gain, HFR, HFRStDev, ImageType, IsBayered, Max, Mean, Median, Min, Offset, RmsText, StDev, Stars, TargetName, TelescopeName, Temperature`. **No coordinates.** `ImageType` values seen: `SNAPSHOT`; light frames are `LIGHT` (per Advanced API docs + TnS filter param `imageType`) — **the LIGHT value is unverified live** until a real night | saved to scratch, summarized |
 | `GET /v2/api/image/{index}?resize=true&scale=0.5&quality=80` returns **JSON** `{Response: "<base64 JPEG>", ...}` for history index `index` | probe, 1.9 MB response for a bias frame |
 | `GET /v2/api/prepared-image?resize=true&scale=S&quality=Q` returns a raw JPEG of the *last prepared* image; **`scale` is a 0–1 fraction of the prepared image** (0.25 → 785 px from a 3140 px prepared image; unresized prepared image was 3140×2105 for a 6280×4210 sensor) | `file` on the saved JPEGs |
@@ -197,7 +197,7 @@ Order is load-bearing: a reader must never see a status pointing at a missing im
 4. Write state: `{lastFilename, lastKey, pendingDelete[]}`.
 
 Dry-run mode (`dryRunDir` set, or `--dry-run`): steps 1–3 write/delete files under that
-directory instead. Used from Fedora against `ninaBaseUrl=http://100.106.198.18:1888`
+directory instead. Used from Fedora against `ninaBaseUrl=http://<telescope-pc>:<port>`
 before anything is installed on the MeLe.
 
 ### 5.6 Install on the MeLe (Dustin's go required; runs over SSH)

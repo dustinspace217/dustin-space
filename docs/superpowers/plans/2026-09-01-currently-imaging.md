@@ -1064,7 +1064,7 @@ module.exports = { createNina, decodeImageResponse, jpegDimensions };
 
 - [ ] **Step 5: Live probe from Fedora (read-only):** `node -e` is blocked by the shell-shape rule, so add `now-imaging/tools/nina-probe.js`:
 ```js
-// Usage: node tools/nina-probe.js http://100.106.198.18:1888 — prints history count, newest LIGHT, camera state.
+// Usage: node tools/nina-probe.js http://<telescope-pc>:<port> — prints history count, newest LIGHT, camera state.
 'use strict';
 const { createNina, jpegDimensions } = require('../lib/nina');
 const { selectLatestLight } = require('../lib/select');
@@ -1080,7 +1080,7 @@ const { selectLatestLight } = require('../lib/select');
 	console.log('image bytes:', buf.length, 'dims:', JSON.stringify(jpegDimensions(buf)));
 })().catch(err => { console.error('probe failed:', err.message); process.exit(1); });
 ```
-Run: `node now-imaging/tools/nina-probe.js http://100.106.198.18:1888` → prints counts; expect `newest LIGHT: none` until a real night, image bytes from the bias frame, dims ≈ 1256×842.
+Run: `node now-imaging/tools/nina-probe.js http://<telescope-pc>:<port>` → prints counts; expect `newest LIGHT: none` until a real night, image bytes from the bias frame, dims ≈ 1256×842.
 
 - [ ] **Step 6: Commit**
 ```bash
@@ -1655,12 +1655,12 @@ git commit -m "now-imaging: agent loop (socket + heartbeat + debounce + backoff)
 
 **Files:** none new (creates `now-imaging/dry-run/` locally, gitignored).
 
-- [ ] **Step 1: Create a dev config** at `now-imaging/config.json` with `"ninaBaseUrl": "http://100.106.198.18:1888"`, `"dryRunDir": "dry-run"`, R2 keys left as `REPLACE` (dry-run doesn't need them).
+- [ ] **Step 1: Create a dev config** at `now-imaging/config.json` with `"ninaBaseUrl": "http://<telescope-pc>:<port>"`, `"dryRunDir": "dry-run"`, R2 keys left as `REPLACE` (dry-run doesn't need them).
 
 - [ ] **Step 2: One-shot run:** `node now-imaging/agent.js --once --dry-run`
 Expected today (history holds only SNAPSHOT frames): log line `agent`… no `published` line, no error. That is the correct no-op. **Updated 2026-09-02 (fix wave):** the no-op is no longer silent. It also writes `INFO check: no new light frame (history=69, trigger=once)`. A run that prints only the banner now means the check never completed.
 
-- [ ] **Step 3: Force a decode path exercise** without a LIGHT frame: temporarily run `node now-imaging/tools/nina-probe.js http://100.106.198.18:1888` (Task 4) and confirm bytes + dims print. Record the prepared-image dimensions at scale 0.4 in the plan's Status block.
+- [ ] **Step 3: Force a decode path exercise** without a LIGHT frame: temporarily run `node now-imaging/tools/nina-probe.js http://<telescope-pc>:<port>` (Task 4) and confirm bytes + dims print. Record the prepared-image dimensions at scale 0.4 in the plan's Status block.
 
 - [ ] **Step 4: Socket soak (5 minutes):** `node now-imaging/agent.js --dry-run` in the background (`run_in_background`), wait ≥ 5 min, then read `now-imaging/now-imaging.log`. Expected: `socket open, subscribed to IMAGE-SAVE`, one heartbeat check per 5 min with no warnings. Since the 2026-09-02 fix wave each of those checks writes its own `check: no new light frame (…, trigger=heartbeat)` line, so the heartbeat is now visible in the log itself rather than needing an external instrument. Stop the process.
 

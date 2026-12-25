@@ -308,3 +308,86 @@ test('ingest: a timed-out local git command releases the mutex for the next writ
 	assert.equal(next.error, undefined, 'a rejected mutex operation must not stall later writes');
 	assert.deepEqual(f.gallery.loadGallery().map(target => target.slug), ['image-b', 'image-a']);
 });
+
+test('ingest: cancelling during the tile upload publishes nothing and names the leftover tiles', async t => {
+	const f = fixture(t);
+	// The fixture loads its own copy of the job store. This flag is what the
+	// Cancel button's route sets and what the pipeline checks between steps.
+	const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+	const result = await f.run({ mode: 'new-target', slug: 'nebula' }, 'image', {
+		uploadDziToR2: async () => {
+			for (const job of jobs.values()) job.cancelled = true;
+			return { uploadedKeys: ['nebula.dzi', 'nebula_files/0/0_0.webp'], failed: [] };
+		},
+	});
+	assert.equal(result.cancelled, true);
+	assert.equal(result.slug, null);
+	assert.deepEqual(JSON.parse(fs.readFileSync(f.imagesPath, 'utf8')), [], 'a cancelled image must not reach images.json');
+	assert.deepEqual(fs.readdirSync(f.galleryDir), [], 'no finished or temporary WebP may be left behind');
+	// The pipeline does not delete tiles it already uploaded, so this warning is
+	// how the owner learns what to remove.
+	const warning = result.events.find(event => event.type === 'warn' && /orphaned/.test(event.message));
+	assert.match(warning.message, /2 tile object.*nebula\.dzi.*nebula_files\//s);
+});
+
+test('ingest: a failed images.json write removes its WebPs, so the same slug can be retried', async t => {
+	const f = fixture(t);
+	// A folder where the writer puts its temporary file makes the real write fail
+	// after the WebPs were moved into place, as a full disk would.
+	const blocker = `${f.imagesPath}.tmp`;
+	fs.mkdirSync(blocker);
+	const failed = await f.run({ mode: 'new-target', slug: 'nebula' });
+	assert.match(failed.error, /EISDIR/);
+	assert.deepEqual(fs.readdirSync(f.galleryDir), []);
+	assert.deepEqual(JSON.parse(fs.readFileSync(f.imagesPath, 'utf8')), []);
+
+	fs.rmdirSync(blocker);
+	const retried = await f.run({ mode: 'new-target', slug: 'nebula' });
+	assert.equal(retried.error, undefined, retried.error);
+	assert.equal(f.gallery.loadGallery()[0].slug, 'nebula');
+});
+
+test('ingest: only a revision marked final replaces the image visitors see', async t => {
+	const f = fixture(t);
+	const revise = (revisionId, isFinal) => f.run({ mode: 'add-revision', parentSlug: 'nebula',
+		parentVariantId: 'default', revisionId, isFinal }, revisionId);
+	const shown = () => {
+		const { thumbnail, preview_url, preview_1200_url, dzi_url } = f.gallery.loadGallery()[0].variants[0];
+		return { thumbnail, preview_url, preview_1200_url, dzi_url };
+	};
+	const urls = prefix => ({
+		thumbnail: `/assets/img/gallery/${prefix}-thumb.webp`,
+		preview_url: `/assets/img/gallery/${prefix}-preview.webp`,
+		preview_1200_url: `/assets/img/gallery/${prefix}-preview-1200.webp`,
+		dzi_url: `https://tiles.dustin.space/${prefix}.dzi`,
+	});
+	assert.equal((await f.run({ mode: 'new-target', slug: 'nebula' })).error, undefined);
+
+	assert.equal((await revise('draft', 'false')).error, undefined);
+	assert.deepEqual(shown(), urls('nebula'), 'a draft must not change the published image');
+
+	for (const id of ['v2', 'v3']) {
+		assert.equal((await revise(id, 'true')).error, undefined);
+		assert.deepEqual(shown(), urls(`nebula-default-${id}`));
+	}
+	const finals = f.gallery.loadGallery()[0].variants[0].revisions.map(r => [r.id, r.is_final]);
+	assert.deepEqual(finals, [['v3', true], ['v2', false], ['draft', false]]);
+});
+
+test('ingest: typed coordinates and filter rows reach the entry unchanged', async t => {
+	const f = fixture(t);
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', dzi: 'false',
+		// 0 is a real position (the equinox, the equator), not a missing one.
+		ra_deg: '0', dec_deg: '0', fov_w: '2.5', fov_h: '1.7',
+		// The middle row was added but left without a name. Dropping it must not
+		// shift the last row's numbers onto another filter.
+		filterName: ['Ha', '', 'OIII'], filterFrames: ['40', '99', '25'], filterMinutes: ['200', '999', '125'],
+	});
+	assert.equal(result.error, undefined, result.error);
+	const [variant] = f.gallery.loadGallery()[0].variants;
+	assert.deepEqual([variant.sky.ra_deg, variant.sky.dec_deg, variant.sky.fov_w, variant.sky.fov_h], [0, 0, 2.5, 1.7]);
+	assert.deepEqual(variant.acquisition.filters, [
+		{ name: 'Ha', frames: 40, minutes: 200 },
+		{ name: 'OIII', frames: 25, minutes: 125 },
+	]);
+});

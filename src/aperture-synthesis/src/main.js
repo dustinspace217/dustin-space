@@ -355,7 +355,7 @@ function wireEHTCapstone() {
 		renderField(cv.dirty, centred(blurImage(frame.average(), n, pixel, CLOSURE_BLUR), n, CLOSURE_VIEW), CLOSURE_VIEW, HOT, true);
 		renderScaleBar(cv.dirty, 50 / (CLOSURE_VIEW * pixel), '50 µas');
 	};
-	// runClosureMethod — the fit costs a few seconds of arithmetic. It runs in slices of about 24 ms,
+	// runClosureMethod — the fit costs a few seconds of arithmetic, much more on a phone. It runs in slices of about 24 ms,
 	// one per animation frame, so the page still answers to touch, and repaints about eight times a
 	// second, so the ring can be watched forming. No worker needed. Same stale-call guard as runSelfCalMethod.
 	const runClosureMethod = async () => {
@@ -382,7 +382,7 @@ function wireEHTCapstone() {
 				return;
 			}
 			ehtAnim.h = 0;
-			setEhtHint(`Closure · done · χ² ${last.phase.toFixed(2)} phases, ${last.amp.toFixed(2)} amplitudes`,
+			setEhtHint(`Closure · done · χ² per night ${last.phase.toFixed(2)} phases, ${last.amp.toFixed(2)} amplitudes`,
 				src === 'real' ? 'closure reconstruction of real M87* data: a ring about 40 microarcseconds across, dark in the middle, brighter in the south'
 					: `closure reconstruction of ${SOURCE_NAME[src]} data`);
 		};

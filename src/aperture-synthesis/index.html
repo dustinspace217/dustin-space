@@ -247,7 +247,7 @@
 					<b>Self-cal</b> solves for each telescope's phase error, but leaves loose pieces in a loop
 					twice too wide. <b>Closure</b> uses only
 					sums in which those errors cancel, fits each of the four nights on its own and averages them:
-					that is our best picture, computed in your browser in a few seconds (a phone takes longer). <b>Data</b>: give any method a known
+					that is our best picture, computed in your browser: a few seconds on a computer, up to half a minute or more on a phone. <b>Data</b>: give any method a known
 					<b>Ring / Point / Disk / Crescent</b> through this <i>exact</i> coverage, with invented telescope errors,
 					and see what it makes of it.</p>
 				</figure>
@@ -256,20 +256,23 @@
 			<div class="honest" id="eht-honest" hidden>
 				<h3>What is ours, and what isn't</h3>
 				<p>The measurements are the EHT's. The picture is ours: it starts from a plain round blur, and the
-				published image is used nowhere in it, not as a start, a mask or a target. We picked the settings of the fit by how
-				well they recover invented rings, disks, crescents and double sources. The blur at the end, 15 microarcseconds, is our choice.</p>
+				published image is used nowhere in it, not as a start, a mask or a target. We chose the settings of the fit on invented
+				skies seen through the same telescopes. The size of those skies, the assumed brightness (0.6 jansky) and the assumed
+				telescope errors follow what the EHT had already published, so this is not an independent discovery. The blur at the end,
+				15 microarcseconds, is our choice.</p>
+				<p><b>How it does on invented skies:</b> rings 30 and 42 microarcseconds across, disks, a crescent and a double
+				source come back as what they are. A ring 60 microarcseconds across does not: it comes back broken.</p>
 				<p><b>What agrees with the published picture:</b> a ring about 40 microarcseconds across, a dark middle,
-				and a brighter southern side.</p>
-				<p><b>What differs:</b> our ring is thinner (about 23 microarcseconds against 30), mostly
-				because we blur less at the end. Its bright side points more to the south-east; theirs points south. The faint patches outside our
-				ring are most likely not real: the invented skies grow such patches too. Theirs is the night of April 11
-				alone, ours an average of April 5, 6, 10 and 11. We fit each night on its own because M87* changed during that week: one picture
-				for all four nights fits its closure phases clearly worse (χ² 2.8, where 1 is as good as the noise allows) than
-				one picture per night (0.9).</p>
+				and a brighter southern half.</p>
+				<p><b>What differs:</b> the bright side of ours points more to the south-east, and ours has faint patches outside the ring that
+				are most likely not real: the invented skies grow such patches too. Theirs is the night of April 11 alone, ours an average
+				of April 5, 6, 10 and 11. We fit each night on its own, because one picture fitted to all four misses the closure phases
+				more: χ² 2.8 against 0.9, where noise alone gives about 1. That is what you would expect if M87* changed during the week. The average
+				you see also fits the single nights at about 2.9; the χ² shown above it belongs to the four pictures behind it.</p>
 				<p><b>Why it can't be identical:</b> the telescopes sampled so little that many pictures fit the same
 				numbers, and each method fills the gaps in its own way. The EHT's own picture is an average of three
-				methods, for that reason. Don't trust single bright knots, theirs or ours, or anything finer than about
-				20 microarcseconds.</p>
+				methods, for that reason. The width of our ring, its corners, its knots and the exact
+				direction of its bright side come from the method, not from the sky.</p>
 			</div>
 		</section>
 

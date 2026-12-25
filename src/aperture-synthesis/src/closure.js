@@ -13,7 +13,9 @@
 // So the fit never needs a corrected phase. It asks: which image, seen through these telescopes,
 // gives these closure phases and these amplitudes? Many images do, because the coverage is so thin;
 // a regularizer picks a smooth, compact one among them. The settings in DEFAULTS were chosen on
-// invented test objects (tools/eht-test-objects.mjs), not by comparing with the published picture.
+// invented test objects (tools/eht-test-objects.mjs). The published picture is never used, but the size
+// of those objects, the flux and the error sizes follow the EHT's papers. Known limit: an invented ring
+// 60 µas across comes back broken; rings of 30 and 42 µas come back right.
 //
 // Row layout of data.vis (written by tools/eht-scan-average.py):
 //   [scan, night, band, station1, station2, u, v, re, im, sigma]   u,v in Gλ; re, im, sigma in Jy
@@ -271,7 +273,8 @@ export function alignTo(ref, img, n) {
 
 // imageNights — one independent reconstruction per night, all advanced in step, and their average.
 // Fitting the four nights as one image works badly: the reduced chi-square of its closure phases is
-// about 2.8, against about 0.9 for a night alone. M87* changed during that week, as the EHT also reported.
+// about 2.8, against about 0.9 for a night alone. That is what a
+// source that changed during the week would do.
 // Yields { progress, phase, amp, average }: mean reduced chi-squares of the nights, and a function that
 // lines the nights up and averages them. It is a function because only drawn frames need the work.
 export function* imageNights(data, options = {}) {

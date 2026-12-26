@@ -63,6 +63,7 @@ function autoSlug() {
 // The error element uses aria-live="polite" so screen readers announce the result.
 let checkSlugTimer = null;
 let tifReads = 0; // how many TIFs were sent for reading; see the metadata request
+const READING = 'Reading metadata…';
 
 function clearSlugError() {
 	const err = document.getElementById('slug-error');
@@ -132,7 +133,13 @@ const PICTURE_FIELDS = ['f-distance', 'f-date', 'f-acquired', 'f-ra', 'f-dec'];
 let sentFields = {};
 for (const id of PICTURE_FIELDS) {
 	// Typed again after sending: it is the next picture's, even if it reads the same.
-	document.getElementById(id).addEventListener('input', () => { delete sentFields[id]; });
+	document.getElementById(id).addEventListener('input', () => keepForNext(id));
+}
+// Leaves a field alone when the running job ends, also after a reload. Without a
+// running job there is nothing to change in the stored record.
+function keepForNext(id) {
+	delete sentFields[id];
+	if (activeJobId) storePictureFields();
 }
 function rememberPictureFields() {
 	sentFields = {};
@@ -140,6 +147,9 @@ function rememberPictureFields() {
 		const box = document.getElementById(id);
 		if (!box.disabled) sentFields[id] = box.value;
 	}
+	// A TIF still being read is this picture's: too late for it, and wrong for the next.
+	tifReads++;
+	if (document.getElementById('tif-note')?.textContent === READING) showTifNote('Not read in time: the picture was already sent.', false);
 }
 // After a reload the page may already hold the next picture: only what was
 // written down with the job says what belongs to it. Both are called where the
@@ -243,7 +253,9 @@ function setDropFile(type, file, zone) {
 		// Read metadata from the TIF via the server.
 		const fd = new FormData();
 		fd.append('tif', file);
-		showTifNote('Reading metadata…', false);
+		showTifNote(READING, false);
+		// The last TIF's position is not this one's.
+		for (const id of TIF_FIELDS) if (writtenBy[id] === 'filled') document.getElementById(id).value = '';
 		// A big file's answer can arrive after a second file was chosen: only the
 		// newest one may fill the form.
 		const read = ++tifReads;
@@ -296,16 +308,24 @@ function showTifNote(message, isError) {
 	note.classList.add('visible');
 }
 
-// autofill — fills in a number that goes with the chosen TIF or preset. A second
-// TIF or preset may replace what the first one filled in, but never what was typed.
+// Who last wrote in each number that goes with a TIF or a preset: 'typed', 'filled',
+// or nothing after a reload. A TIF or a preset may replace anything but typed text.
+const writtenBy = {};
+const TIF_FIELDS = ['f-ra', 'f-dec'];
+for (const id of [...TIF_FIELDS, 'f-fov-manual']) {
+	document.getElementById(id).addEventListener('input', () => { writtenBy[id] = 'typed'; });
+}
+// Called once the server has taken a job: what was typed belongs to that picture.
+function forgetTyped() {
+	for (const id in writtenBy) writtenBy[id] = 'filled';
+}
 // id — the input's id; value — the text to fill in. Returns whether it did.
-const autofilled = {};
 function autofill(id, value) {
 	const box = document.getElementById(id);
-	const typed = box.validity.badInput || (box.value !== '' && box.value !== autofilled[id]);
-	if (typed) return false;
-	box.value = autofilled[id] = value;
-	delete sentFields[id]; // it is the next picture's, even if it reads the same
+	if (writtenBy[id] === 'typed' && (box.value !== '' || box.validity.badInput)) return false;
+	box.value = value;
+	writtenBy[id] = 'filled';
+	keepForNext(id);
 	return true;
 }
 

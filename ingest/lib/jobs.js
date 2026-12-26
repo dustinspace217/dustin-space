@@ -108,13 +108,16 @@ function jobEmit(jobId, event) {
 	// Power-of-Ten rule 3 (bound memory growth).
 	const MAX_EVENTS = 500;
 	if (job.events.length > MAX_EVENTS) {
-		job.events.splice(0, job.events.length - MAX_EVENTS);
+		const dropped = job.events.splice(0, job.events.length - MAX_EVENTS);
+		// Warnings and errors stay, for the same reason as in the tombstone.
+		job.events.unshift(...dropped.filter(old => job.noticeLines && job.noticeLines.includes(old)));
 		// Re-pin the init event at the front. init is emitted very early — after
 		// the leading `step` events, so not literally the first line — which puts
 		// it among the OLDEST lines, so it's among the first the splice above drops
 		// once a job exceeds MAX_EVENTS. Without re-pinning, a reconnecting client
 		// on a large job replays 500 progress lines but never the totalSteps init
-		// that makes them mean anything. Keeps events[] at most MAX_EVENTS+1. Issue W3.
+		// that makes them mean anything. Keeps events[] at most
+		// MAX_EVENTS + MAX_NOTICES + 1. Issue W3.
 		if (job.initLine && job.events[0] !== job.initLine) {
 			job.events.unshift(job.initLine);
 		}

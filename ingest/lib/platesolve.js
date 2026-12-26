@@ -323,11 +323,13 @@ async function solveWithAstrometry(jpgPath, apiKey, imgW, imgH, fovHint, onProgr
 	const log = onProgress || (() => {});
 	const cancelled = shouldCancel || (() => false);
 
+	if (cancelled()) return null;
 	// Step 1: Authenticate with the API key.
 	log('Logging in to astrometry.net...');
 	const loginResp = await astrometryPost('/login', { apikey: apiKey });
 	const session   = loginResp.session;
 
+	if (cancelled()) return null;
 	// Step 2: Upload the image.
 	log('Uploading image to astrometry.net...');
 	const subId = await astrometryUpload(session, jpgPath, imgW, fovHint);
@@ -342,7 +344,7 @@ async function solveWithAstrometry(jpgPath, apiKey, imgW, imgH, fovHint, onProgr
 		await new Promise(r => setTimeout(r, 5000)); // 5-second intervals
 
 		if (cancelled()) {
-			log('Plate-solve cancelled by user');
+			log('Plate-solve stopped.');
 			return null;
 		}
 
@@ -384,7 +386,7 @@ async function solveWithAstrometry(jpgPath, apiKey, imgW, imgH, fovHint, onProgr
 		await new Promise(r => setTimeout(r, 5000));
 
 		if (cancelled()) {
-			log('Plate-solve cancelled by user');
+			log('Plate-solve stopped.');
 			return null;
 		}
 

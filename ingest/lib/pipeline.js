@@ -31,7 +31,8 @@ const { getConfig }    = require('./config');
 const execLib = require('./exec');
 const { jobEmit, isCancelled, CancelledError, withImagesMutex } = require('./jobs');
 const { raToStr, decToStr } = require('./coordinates');
-const { parseXisfWcs, isWcsDegenerate, solveWithAstrometry, skyToPixelFrac, buildAnnotations } = require('./platesolve');
+const platesolveLib = require('./platesolve');
+const { parseXisfWcs, isWcsDegenerate, skyToPixelFrac, buildAnnotations } = platesolveLib;
 const { simbadSearch }      = require('./simbad');
 const { loadCatalog, lookupSize } = require('./catalog');
 const { SUN, parse: parseDistance, display: displayDistance } = require('../public/js/distance');
@@ -101,12 +102,13 @@ function isDay(text) {
  * leave a file behind it, and log lines after the job's last one.
  *
  * @param {Promise[]} branches
+ * @param {function} [onFailure] — called at once when a branch fails
  * @returns {Promise<Array>} their results in order; throws the first failure
  */
-async function allSettledOrThrow(branches) {
+async function allSettledOrThrow(branches, onFailure = () => {}) {
 	let failure = null;
 	const results = await Promise.all(branches.map(branch =>
-		branch.catch(err => { failure = failure || { err }; })));
+		branch.catch(err => { failure = failure || { err }; onFailure(); })));
 	if (failure) throw failure.err;
 	return results;
 }
@@ -146,6 +148,7 @@ async function runPipeline(jobId, files, body, deps) {
 	// read 3 and keep the tests skipped); it's normalized to {} on the next line.
 	deps = deps || {};
 	const getImageDimensions   = deps.getImageDimensions   || imagesLib.getImageDimensions;
+	const solveWithAstrometry  = deps.solveWithAstrometry  || platesolveLib.solveWithAstrometry;
 	const generatePreviewWebp  = deps.generatePreviewWebp  || imagesLib.generatePreviewWebp;
 	const generateThumbWebp    = deps.generateThumbWebp    || imagesLib.generateThumbWebp;
 	const generateDzi          = deps.generateDzi          || imagesLib.generateDzi;
@@ -420,6 +423,8 @@ async function runPipeline(jobId, files, body, deps) {
 
 		// --- sky branch (plate-solve + Simbad) ---
 		const skyBranch = (async () => {
+			// The solving stops when the user cancels, or when the job has failed anyway.
+			const stopped = () => isCancelled(jobId) || webpFailed;
 			let wcs = null;
 			let imgW = null, imgH = null;
 			let annotations = [];
@@ -483,11 +488,11 @@ async function runPipeline(jobId, files, body, deps) {
 									imgW, imgH,
 									fovHint,
 									msg => prog(msg),
-									() => isCancelled(jobId) || webpFailed
+									stopped
 								);
 								if (wcs) {
 									ok(`astrometry.net solve: RA=${wcs.ra_deg.toFixed(4)}° Dec=${wcs.dec_deg.toFixed(4)}° scale=${wcs.pixScaleArcsec.toFixed(2)}"/px`);
-								} else {
+								} else if (!stopped()) {
 									warn('astrometry.net could not solve the field.');
 								}
 							} catch (err) {
@@ -628,7 +633,7 @@ async function runPipeline(jobId, files, body, deps) {
 				// thumbnail stays. But we generate one anyway in case the user
 				// wants to update it (it's cheap and avoids a missing file).
 				generateThumbWebp(jpgFile.path, thumbTmpPath),
-			]);
+			], () => { webpFailed = true; }); // no need to go on solving
 			ok('WebP preview (2400 + 1200) + thumbnail generated');
 
 			// W6: read the REAL pixel dimensions of the generated 2400px preview so
@@ -645,7 +650,6 @@ async function runPipeline(jobId, files, body, deps) {
 		})();
 
 		// Join both branches.
-		webpBranch.catch(() => { webpFailed = true; }); // no need to go on solving
 		const [skyResult, webpResult] = await allSettledOrThrow([skyBranch, webpBranch]);
 		const { wcs, imgW, imgH, annotations, annotationsStatus } = skyResult;
 		const { previewPath, preview1200Path, thumbPath, previewWidth, previewHeight } = webpResult;

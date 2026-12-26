@@ -987,6 +987,7 @@ test('ingest: a job looked up after half an hour still has its warnings', t => {
 	jobEmit('old', { type: 'error', message: 'It broke' });
 	jobEmit('old', { type: 'done', slug: 'nebula' });
 	recordTombstone('old', jobs.get('old'));
+	assert.ok(jobs.get('old').events.some(line => line.includes('It broke')) && jobs.get('old').events.length <= 551, 'the live buffer stays bounded');
 	const read = id => getTombstone(id).trim().split('\n\n').map(line => JSON.parse(line.slice(6)));
 	const lines = read('old');
 	assert.equal(lines.length, 51, 'the newest 50, and the ending');
@@ -996,6 +997,7 @@ test('ingest: a job looked up after half an hour still has its warnings', t => {
 	jobEmit('few', { type: 'warn', message: 'Git push failed' });
 	for (let i = 0; i < 600; i++) jobEmit('few', { type: 'progress', message: `tile ${i}` });
 	jobEmit('few', { type: 'done', slug: 'nebula' });
+	assert.equal(jobs.get('few').events.filter(line => line.includes('Git push failed')).length, 1, 'nor out of a reload before that');
 	recordTombstone('few', jobs.get('few'));
 	assert.deepEqual(read('few').map(event => event.type), ['warn', 'done'], 'progress does not push a warning out');
 });
@@ -1009,4 +1011,36 @@ test('ingest: a failed preview waits for the plate solving before the job ends',
 	});
 	assert.match(result.error, /made-up: preview failed/);
 	assert.ok(result.events.some(event => /Could not read image dimensions/.test(event.message)), 'its messages come before the ending');
+});
+
+test('ingest: a failed picture tells the plate solving to stop, and says nothing untrue about it', async t => {
+	const f = fixture(t);
+	for (const method of ['warn', 'error']) t.mock.method(console, method, () => {});
+	fs.writeFileSync(path.join(f.root, 'ingest/config.json'), JSON.stringify({ astrometry_api_key: 'made-up' }));
+	require(path.join(f.root, 'ingest/lib/config')).loadConfig();
+	let told = null;
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', dzi: 'false', platesolve: 'true' }, 'image', {
+		generatePreviewWebp: async () => { await new Promise(resolve => setTimeout(resolve, 20)); throw new Error('made-up: preview failed'); },
+		// Still at work: the solving must not have to wait for it.
+		generateThumbWebp: async (input, output) => { await new Promise(resolve => setTimeout(resolve, 200)); fs.copyFileSync(input, output); },
+		solveWithAstrometry: async (jpg, key, w, h, fov, log, stopped) => {
+			assert.equal(stopped(), false);
+			await new Promise(resolve => setTimeout(resolve, 80));
+			told = stopped();
+			return null;
+		},
+	});
+	assert.match(result.error, /made-up: preview failed/);
+	assert.equal(told, true);
+	assert.ok(!result.events.some(event => /could not solve the field/.test(event.message)));
+});
+
+test('ingest: a stopped plate solving sends nothing', async t => {
+	const { solveWithAstrometry } = require('../ingest/lib/platesolve');
+	const asked = t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ status: 'success', session: 's' })));
+	assert.equal(await solveWithAstrometry('none.jpg', 'made-up', 1, 1, 1, () => {}, () => true), null);
+	assert.equal(asked.mock.callCount(), 0);
+	let checks = 0;
+	assert.equal(await solveWithAstrometry('none.jpg', 'made-up', 1, 1, 1, () => {}, () => ++checks > 1), null);
+	assert.equal(asked.mock.callCount(), 1, 'the login, and no upload');
 });

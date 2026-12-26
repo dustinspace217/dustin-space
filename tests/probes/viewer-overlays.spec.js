@@ -25,6 +25,16 @@ const opacity = (page, sel) => page.evaluate((s) => {
 	return el ? Number(getComputedStyle(el).opacity) : 0;
 }, sel);
 
+/** painted: how many of the viewer's pixels (one in 100) hold any picture. */
+const painted = (page) => page.evaluate(() => {
+	const c = document.querySelector('#osd-viewer .openseadragon-canvas canvas');
+	if (!c) return 0;
+	const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+	let n = 0;
+	for (let i = 3; i < d.length; i += 400) if (d[i] > 0) n++;
+	return n;
+});
+
 /** press: click a button and record its overlay's opacity on every frame for a second. */
 const press = (page, { button, shown }) => page.evaluate(([b, s]) => new Promise((done) => {
 	const el = document.querySelector(b), frames = [];
@@ -131,6 +141,15 @@ test('a slow Moon picture: nothing shows until it is there, then it fades', asyn
 	await expect(page.locator('.osd-moon')).toHaveCSS('opacity', '1', { timeout: 5000 });
 });
 
+/** pick: click a version and wait until its own tiles have arrived and are drawn. */
+async function pick(page, strip, version) {
+	const answered = page.waitForResponse((r) => r.url().endsWith(`-${version}.dzi`) && r.ok(), { timeout: 15000 });
+	const tile = page.waitForResponse((r) => r.url().includes(`-${version}_files/`) && r.ok(), { timeout: 15000 });
+	await strip.filter({ hasText: version }).first().click();
+	await Promise.all([answered, tile]);
+	await expect.poll(() => painted(page), { timeout: 15000 }).toBeGreaterThan(1000);
+}
+
 /** The one picture with versions: hold back the tiles of the first one. */
 async function switchVersion(page, answer) {
 	await open(page, 'tarantula-nebula');
@@ -162,10 +181,49 @@ test('a version that fails after the visitor left it does not close the one on s
 		if (/v2/.test(route.request().url())) return route.continue();
 		await wait; return route.abort();
 	});
-	await strip.filter({ hasText: /v2/ }).first().click();
-	await expect(page.locator('.osd-moon-btn')).toBeVisible({ timeout: 15000 });
+	await pick(page, strip, 'v2');
 	fail();
 	await page.waitForTimeout(1000);
-	await expect(page.locator('.osd-error')).toHaveCount(0);
-	await expect(page.locator('#osd-viewer canvas').first()).toBeVisible();
+	await expect(page.locator('.osd-error, .openseadragon-message')).toHaveCount(0);
+	expect(await painted(page)).toBeGreaterThan(1000);
+});
+
+test('v1, v2, v1 again: the first request failing late changes nothing', async ({ page }) => {
+	let fail, asked = 0;
+	const wait = new Promise((r) => { fail = r; });
+	const strip = await switchVersion(page, async (route) => {
+		if (!/v1/.test(route.request().url()) || ++asked > 1) return route.continue();
+		await wait; return route.abort();
+	});
+	await pick(page, strip, 'v2');
+	await pick(page, strip, 'v1');
+	expect(asked, 'v1 was asked for twice').toBe(2);
+	fail();
+	await page.waitForTimeout(1000);
+	await expect(page.locator('.osd-error, .openseadragon-message')).toHaveCount(0);
+	expect(await painted(page)).toBeGreaterThan(1000);
+});
+
+test('a quick version switch takes the grid away at once', async ({ page }) => {
+	await open(page, 'tarantula-nebula');
+	await press(page, OVERLAYS.grid);
+	await page.locator('.revision-btn', { hasText: 'v1' }).click();
+	expect(await opacity(page, '.osd-grid-canvas')).toBe(0);
+});
+
+test('phone turned before the Moon picture is there: it still waits for it', async ({ page }) => {
+	let release;
+	const wait = new Promise((r) => { release = r; });
+	await page.route('**/moon.webp', async (route) => { await wait; await route.continue(); });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/gallery/whirlpool-galaxy/');
+	await page.locator('.zoom-trigger').first().click();
+	await expect(page.locator('.osd-moon-btn')).toBeVisible({ timeout: 15000 });
+	await page.locator('.osd-moon-btn').press('Enter');
+	await page.setViewportSize({ width: 844, height: 390 });
+	await page.waitForTimeout(1200);
+	await expect(page.locator('.osd-moon')).toHaveCount(1);
+	expect(await opacity(page, '.osd-moon')).toBe(0);
+	release();
+	await expect(page.locator('.osd-moon')).toHaveCSS('opacity', '1', { timeout: 5000 });
 });

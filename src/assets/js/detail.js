@@ -686,7 +686,11 @@
 					// A version the visitor has already left: the one on screen is fine.
 					// OSD's source is a TileSource holding the address, or the address itself.
 					var failed = event && event.source && (event.source.url || event.source);
-					if (typeof failed === 'string' && failed !== lastDzi) return;
+					// open() empties the world, so a picture in it is the wanted one.
+					if (viewer.world.getItemCount() > 0 || (typeof failed === 'string' && failed !== lastDzi)) {
+						viewer._hideMessage();   // OSD has already written its own error over the picture
+						return;
+					}
 					// Developer-facing detail (which DZI failed and why) goes to the
 					// console — OSD's open-failed event carries .message/.source. The
 					// on-screen text below stays visitor-facing (no R2/upload jargon).
@@ -1408,7 +1412,13 @@
 				var dpr = window.devicePixelRatio || 1;
 				gridCtx.clearRect(0, 0, gridCanvas.width / dpr, gridCanvas.height / dpr);
 			}
-			if (gridCanvas) gridCanvas.classList.add('osd-overlay--hidden');
+			if (!gridCanvas) return;
+			// At once, without a fade: the next picture redraws the grid as soon as
+			// it moves, and a canvas still fading out would show it again.
+			gridCanvas.style.transition = 'none';
+			gridCanvas.classList.add('osd-overlay--hidden');
+			void gridCanvas.offsetWidth;
+			gridCanvas.style.transition = '';
 		}
 
 		// ── OSD toolbar "Objects" button ────────────────────────────────────
@@ -1710,8 +1720,10 @@
 				var zoomedIn = viewer.viewport.getZoom() > 1.05 * moonFitZoom;
 				requestAnimationFrame(function () {
 					if (moonOldMinZoom === null) return;     // closed in the meantime
+					// Still waiting for its picture: then the new one waits too.
+					var shown = !moonEl.classList.contains('osd-overlay--hidden');
 					clearMoon();
-					showMoon(true, zoomedIn);
+					showMoon(shown, zoomedIn);
 				});
 			});
 		}

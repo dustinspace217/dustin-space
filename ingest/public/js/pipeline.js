@@ -93,8 +93,12 @@ async function cancelJob() {
 	const btn = document.getElementById('btn-cancel');
 	// Disable during the in-flight request so a double-click can't fire two DELETEs.
 	btn.disabled = true;
+	// The answer can arrive after this job ended and the next one started. It then
+	// says nothing about the job on screen, whose Cancel button must stay.
+	const jobId = activeJobId;
 	try {
-		const resp = await fetch(`/api/jobs/${activeJobId}`, { method: 'DELETE' });
+		const resp = await fetch(`/api/jobs/${jobId}`, { method: 'DELETE' });
+		if (activeJobId !== jobId) { btn.disabled = false; return; }
 		if (!resp.ok) {
 			// Server still holds the job but refused the cancel (e.g. 404 if it just
 			// finished). Keep the control so the user can retry rather than assuming
@@ -109,6 +113,7 @@ async function cancelJob() {
 		// Network failure — the DELETE didn't reach the server, so the job is still
 		// running. Keep the button visible/enabled so the user can retry; do NOT
 		// hide it (that would falsely imply the cancel succeeded).
+		if (activeJobId !== jobId) { btn.disabled = false; return; }
 		appendLog('error', 'Cancel request failed to reach the server: ' + err.message + ' — try again.');
 		btn.disabled = false;
 		return;

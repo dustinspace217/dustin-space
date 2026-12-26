@@ -228,3 +228,30 @@ test('@ci ingest: Cancel appears only once there is a job to cancel', async ({ p
 	await expect(page.locator('#btn-cancel')).toBeVisible();
 	await expect(page.locator('#btn-cancel')).toBeEnabled();
 });
+
+test('@ci ingest: a late answer to a cancel leaves the next job its Cancel button', async ({ page }) => {
+	for (const answer of [{ status: 200, json: {} }, { status: 404, json: { error: 'gone' } }]) {
+		await openIngest(page);
+		let asked, reply;
+		const requested = new Promise(resolve => { asked = resolve; });
+		const held = new Promise(resolve => { reply = resolve; });
+		await page.route('**/api/jobs/job-a', async route => { asked(); await held; await route.fulfill(answer); });
+		const state = page.evaluate(async () => {
+			const button = document.getElementById('btn-cancel');
+			activeJobId = 'job-a';
+			button.classList.add('visible');
+			const cancelling = cancelJob();
+			// job-a ends by itself and job-b starts before the answer arrives.
+			activeJobId = 'job-b';
+			await cancelling;
+			return { visible: button.classList.contains('visible'), disabled: button.disabled, log: document.getElementById('progress-log').textContent };
+		});
+		await requested;
+		reply();
+		const after = await state;
+		expect(after.visible).toBe(true);
+		expect(after.disabled).toBe(false);
+		expect(after.log).not.toContain('Cancel failed');
+		await page.unrouteAll();
+	}
+});

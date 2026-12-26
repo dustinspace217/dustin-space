@@ -1075,9 +1075,9 @@
 
 		/**
 		 * drawLabelAtEdge — AstroBin-style axis label: short tick mark at the
-		 * grid-line/edge intersection, plus a semi-transparent dark box with
-		 * the RA or Dec value. The dark box is essential — at 12px the cyan
-		 * text vanishes against bright nebulosity without a solid backing.
+		 * grid-line/edge intersection, plus a faint dark box with the
+		 * RA or Dec value. The letters have a dark outline: at 12px the cyan
+		 * text would vanish against bright nebulosity without one.
 		 *
 		 * anchorX / anchorY is the point ON the grid line inside the image,
 		 * NOT on the clip edge — the tick is drawn from there toward the edge
@@ -1132,12 +1132,15 @@
 			gridCtx.lineTo(tx2, ty2);
 			gridCtx.stroke();
 
-			// Dark backing box for guaranteed legibility over bright nebulosity.
-			// Issue #86: bumped from 0.55 to 0.8 alpha so contrast stays
-			// above WCAG 1.4.3 AA (4.5:1) when composited over bright
-			// regions like Veil O3 wisps or galaxy cores.
-			gridCtx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+			// A light backing, so that the picture shows through (Dustin,
+			// 2026-12-26). The letters' own dark outline keeps them readable over
+			// bright nebulosity (issue #86). Same look as --label-* in main.css.
+			gridCtx.fillStyle = 'rgba(0, 0, 0, 0.3)';
 			gridCtx.fillRect(bx, by, tw + padX * 2, th + padY * 2);
+			gridCtx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+			gridCtx.lineWidth = 3;
+			gridCtx.lineJoin = 'round';
+			gridCtx.strokeText(text, bx + padX, by + padY);
 
 			// Cyan label
 			gridCtx.fillStyle = 'rgba(180, 230, 235, 0.95)';

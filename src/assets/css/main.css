@@ -61,6 +61,10 @@
 	/* Transitions */
 	--transition-fast: 150ms ease;
 	--transition-med:  250ms ease;
+	/* Labels in the viewer: a faint box, so that the picture shows through, and
+	   a dark outline on the letters to keep them readable. */
+	--label-backing:   rgba(0, 0, 0, 0.3);
+	--label-outline:   0 0 2px #000, 0 0 2px #000, 0 0 3px #000, 0 0 5px rgba(0, 0, 0, 0.8);
 	--overlay-fade:    700ms;   /* viewer overlays; OVERLAY_FADE in detail.js is the same */
 
 	/* Max page width */
@@ -1821,10 +1825,9 @@ p + p {
 	font-size: 0.8125rem;
 	line-height: 1.35;
 	color: rgba(255, 255, 255, 0.9);
-	/* It sits on the picture, which can be bright. */
-	background: rgba(0, 0, 0, 0.6);
+	background: var(--label-backing);
 	border-radius: var(--radius-sm);
-	text-shadow: 0 1px 3px #000;
+	text-shadow: var(--label-outline);
 }
 
 .osd-moon-label small {
@@ -1872,16 +1875,15 @@ p + p {
 	white-space: nowrap;
 	font-family: var(--font-heading);
 	/* Issue #86: bumped from 0.625rem (10px) to 0.75rem (12px) so labels
-	   meet WCAG 1.4.4 reflow / small-text thresholds; backing opacity
-	   raised from 0.45 to 0.8 so contrast stays above 4.5:1 even when
-	   composited over bright nebulosity (~L=0.9 backgrounds). */
+	   meet WCAG 1.4.4 reflow / small-text thresholds. Contrast over
+	   bright nebulosity comes from --label-outline. */
 	font-size: 0.75rem;
 	font-weight: 600;
 	letter-spacing: 0.07em;
 	text-transform: uppercase;
 	color: rgba(200, 240, 242, 0.95);
-	text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
-	background: rgba(0, 0, 0, 0.8);
+	text-shadow: var(--label-outline);
+	background: var(--label-backing);
 	padding: 2px 5px;
 	border-radius: 2px;
 }
@@ -1920,7 +1922,6 @@ p + p {
 	left: 50%;
 	transform: translateX(-50%);
 	top: -20px;
-	text-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
 }
 
 /* Override the standalone .image-viewer height when inside the lightbox.

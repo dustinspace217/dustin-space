@@ -18,15 +18,15 @@ lightLeftPage: true
 
 <div class="ll-back container">
 	<div class="ll-clock" id="ll-clock" aria-hidden="true" hidden><b>{{ year }}</b><span>today</span></div>
-	<div>
+	<div class="ll-stops">
 		{%- for stop in publishedImages | byDistance %}
 		{%- set image = stop.image %}
 		{%- set pv = image.variants | primaryVariant %}
 		{%- set words = lightLeft[image.slug] %}
 		<section class="ll-stop" data-left="{{ stop.left }}" style="--ll-gap: {{ stop.gap }}px">
-			{#- The heading links to the same page, so this link is skipped by keyboard and screen readers. #}
-			<a class="ll-picture" href="/gallery/{{ image.slug }}/" tabindex="-1" aria-hidden="true">
-				<img src="{{ pv.preview_1200_url or pv.preview_url }}" alt="" width="{{ pv.preview_width }}" height="{{ pv.preview_height }}" style="--ll-ratio: {{ pv.preview_width / pv.preview_height }}"{% if loop.index > 1 %} loading="lazy"{% endif %}>
+			{#- The heading links to the same page, so the Tab key skips this one. #}
+			<a class="ll-picture" href="/gallery/{{ image.slug }}/" tabindex="-1">
+				<img src="{{ pv.preview_1200_url or pv.preview_url }}" alt="{{ image.short_description or image.title }}" width="{{ pv.preview_width }}" height="{{ pv.preview_height }}" style="--ll-ratio: {{ pv.preview_width / pv.preview_height }}"{% if loop.index > 1 %} loading="lazy"{% endif %}>
 			</a>
 			<h2><a href="/gallery/{{ image.slug }}/">{{ image.title }}</a></h2>
 			<p class="ll-when">{{ image.distance_display | replace(" ly", " light-years") }} away. The light left {{ stop.when }} and arrived in {{ stop.arrived }}.</p>

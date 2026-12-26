@@ -61,3 +61,15 @@ test('@ci light left: without scripts every date is still in the text', async ({
 	await expect(page.locator('#ll-clock')).toBeHidden();
 	await expect(page.locator('.ll-when').first()).toContainText('around 1580');
 });
+
+test('@ci light left: the phone counter stays one line high, and leaves a sideways phone alone', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 640 });
+	await page.goto('/when-this-light-left/');
+	const clock = page.locator('#ll-clock');
+	const high = (await clock.boundingBox()).height;
+	await toHeading(page, 5);                      // "3,480 BCE, about 5,500 years ago", the longest
+	await expect(clock).toContainText('BCE');
+	expect((await clock.boundingBox()).height).toBe(high);
+	await page.setViewportSize({ width: 844, height: 390 });
+	await expect(clock).toBeHidden();
+});

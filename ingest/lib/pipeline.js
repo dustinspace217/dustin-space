@@ -977,10 +977,6 @@ async function runPipeline(jobId, files, body, deps) {
 			// whichever branch is checked out here.
 			const branch = (await runOrThrow('git', ['-C', PROJECT_ROOT, 'rev-parse', '--abbrev-ref', 'HEAD'], { timeout: 60000 })).trim();
 			const live = branch === 'main';
-			// git refuses this kind of commit in the middle of a merge, and cleaning up
-			// after the refusal would undo a merge the user has already sorted out.
-			const merging = await runOrThrow('git', ['-C', PROJECT_ROOT, 'rev-parse', '-q', '--verify', 'MERGE_HEAD'], { timeout: 60000 }).then(() => true, () => false);
-			if (merging) throw new Error(`A git merge is in progress in ${PROJECT_ROOT}. Finish it first, then publish.`);
 			// The build can see other local-only captures. Check the actual commit's
 			// asset coverage, not disk existence, before selecting the shared JSON.
 			// Hold the same-process gallery mutex through commit so no ingest writer
@@ -1024,6 +1020,13 @@ async function runPipeline(jobId, files, body, deps) {
 						throw new Error(`"${slug}"${parent ? `, variant "${variantId}",` : ''} itself was never published from this computer. Publish or remove it first: publishing this would put it online too.`);
 					}
 				}
+				// git refuses this kind of commit in the middle of a merge or cherry-pick (a
+				// stopped rebase counts as one), and cleaning up after the refusal would
+				// undo what the user has already sorted out.
+				for (const ref of ['MERGE_HEAD', 'CHERRY_PICK_HEAD']) {
+					const busy = await runOrThrow('git', ['-C', PROJECT_ROOT, 'rev-parse', '-q', '--verify', ref], { timeout: 60000 }).then(() => true, () => false);
+					if (busy) throw new Error(`A git merge, cherry-pick or rebase is in progress in ${PROJECT_ROOT}. Finish it, remove the saved image as described above, and publish it again.`);
+				}
 				const readHead = async () => (await runOrThrow('git', ['-C', PROJECT_ROOT, 'rev-parse', 'HEAD'], { timeout: 60000 })).trim();
 				const headBefore = await readHead();
 				// The last point where a cancel works: nothing below waits until git add
@@ -1036,8 +1039,11 @@ async function runPipeline(jobId, files, body, deps) {
 					await runOrThrow('git', ['-C', PROJECT_ROOT, 'commit', '-F', msgFile, '--', ...gitFiles], { timeout: 60000 });
 				} catch (commitErr) {
 					// git can report an error after the commit is made, for example when the
-					// disk is full or its own clean-up runs into the time limit.
-					if (await readHead().catch(() => headBefore) !== headBefore) {
+					// disk is full or its own clean-up runs into the time limit. A new HEAD
+					// alone could be someone else's commit, so look for this image in it.
+					const committed = await readHead().catch(() => headBefore) !== headBefore
+						&& await runOrThrow('git', ['-C', PROJECT_ROOT, 'ls-tree', '--name-only', 'HEAD', '--', path.relative(PROJECT_ROOT, previewPath)], { timeout: 60000 }).catch(() => '') !== '';
+					if (committed) {
 						savedEntryMsg = `The image is committed on this computer but was not pushed, because git reported a problem afterwards. The next image you publish takes it along, or run "git -C ${PROJECT_ROOT} push".`;
 						throw commitErr;
 					}

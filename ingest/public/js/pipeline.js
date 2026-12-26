@@ -98,7 +98,7 @@ async function cancelJob() {
 	const jobId = activeJobId;
 	try {
 		const resp = await fetch(`/api/jobs/${jobId}`, { method: 'DELETE' });
-		if (activeJobId !== jobId) { btn.disabled = false; return; }
+		if (activeJobId !== jobId) return;
 		if (!resp.ok) {
 			// Server still holds the job but refused the cancel (e.g. 404 if it just
 			// finished). Keep the control so the user can retry rather than assuming
@@ -113,7 +113,7 @@ async function cancelJob() {
 		// Network failure — the DELETE didn't reach the server, so the job is still
 		// running. Keep the button visible/enabled so the user can retry; do NOT
 		// hide it (that would falsely imply the cancel succeeded).
-		if (activeJobId !== jobId) { btn.disabled = false; return; }
+		if (activeJobId !== jobId) return;
 		appendLog('error', 'Cancel request failed to reach the server: ' + err.message + ' — try again.');
 		btn.disabled = false;
 		return;
@@ -339,7 +339,7 @@ function connectToJob(jobId, rejoining) {
 			sseReconnects++;
 			if (sseReconnects >= MAX_SSE_RECONNECTS) {
 				es.close();
-				finishJob();
+				finishJob(true);            // as above: the reload must still find the job
 				statusEl.textContent = `Lost connection to the pipeline after ${MAX_SSE_RECONNECTS} retries. Reload to verify the job status before retrying.`;
 			}
 		}

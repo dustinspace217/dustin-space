@@ -62,6 +62,7 @@ function autoSlug() {
 // checkSlugTimer — holds the setTimeout ID so we can cancel on rapid keystrokes.
 // The error element uses aria-live="polite" so screen readers announce the result.
 let checkSlugTimer = null;
+let tifReads = 0; // how many TIFs were sent for reading; see the metadata request
 
 function clearSlugError() {
 	const err = document.getElementById('slug-error');
@@ -225,12 +226,16 @@ function setDropFile(type, file, zone) {
 		const fd = new FormData();
 		fd.append('tif', file);
 		showTifNote('Reading metadata…', false);
+		// A big file's answer can arrive after a second file was chosen: only the
+		// newest one may fill the form.
+		const read = ++tifReads;
 		fetch('/api/metadata', { method: 'POST', body: fd })
 			.then(async r => {
 				// Parse the body defensively — the server returns JSON on both success
 				// and failure, but a proxy/error page could return non-JSON.
 				let data;
 				try { data = await r.json(); } catch { data = {}; }
+				if (read !== tifReads) return;
 
 				// Three outcomes must be distinguishable to the user:
 				//  1. Extraction FAILED — the server returns { error } (or a non-2xx
@@ -254,6 +259,7 @@ function setDropFile(type, file, zone) {
 			})
 			.catch(err => {
 				console.warn('[form] Metadata fetch failed:', err.message);
+				if (read !== tifReads) return;
 				showTifNote('Metadata request failed (' + err.message + '). Fill the fields manually.', true);
 			});
 	}

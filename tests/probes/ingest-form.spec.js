@@ -44,6 +44,27 @@ test('@ci ingest form: today in local time, and a TIF does not change the dates'
 	await expect(page.locator('#f-acquired')).toHaveValue('');
 });
 
+test('@ci ingest form: a slow answer about the first TIF does not fill in the second', async ({ page }) => {
+	await open(page);
+	let first;
+	const held = new Promise((r) => { first = r; });
+	let asked = 0;
+	await page.route('**/api/metadata', async (route) => {
+		const mine = ++asked;
+		if (mine === 1) await held;
+		return route.fulfill({ json: { ra: mine === 1 ? '10' : '20', dec: '5' } });
+	});
+	await page.locator('[name="tif"]').setInputFiles(file('a.tif'));
+	await expect.poll(() => asked).toBe(1);
+	await page.locator('[name="tif"]').setInputFiles(file('b.tif'));
+	await expect(page.locator('#f-ra')).toHaveValue('20.0000');
+	const late = page.waitForResponse('**/api/metadata');
+	first();
+	await late;
+	await page.waitForTimeout(200);
+	await expect(page.locator('#f-ra')).toHaveValue('20.0000');
+});
+
 test('@ci ingest form: sends what was typed, then forgets it for the next picture', async ({ page }) => {
 	const posted = await open(page);
 	const alerts = [];

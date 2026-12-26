@@ -230,18 +230,19 @@ test('@ci ingest: Cancel appears only once there is a job to cancel', async ({ p
 });
 
 test('@ci ingest: a late answer to a cancel leaves the next job its Cancel button', async ({ page }) => {
-	for (const answer of [{ status: 200, json: {} }, { status: 404, json: { error: 'gone' } }]) {
+	for (const answer of [{ status: 200, json: {} }, { status: 404, json: { error: 'gone' } }, null]) {
 		await openIngest(page);
 		let asked, reply;
 		const requested = new Promise(resolve => { asked = resolve; });
 		const held = new Promise(resolve => { reply = resolve; });
-		await page.route('**/api/jobs/job-a', async route => { asked(); await held; await route.fulfill(answer); });
+		await page.route('**/api/jobs/job-a', async route => { asked(); await held; await (answer ? route.fulfill(answer) : route.abort()); });
 		const state = page.evaluate(async () => {
 			const button = document.getElementById('btn-cancel');
 			activeJobId = 'job-a';
 			button.classList.add('visible');
 			const cancelling = cancelJob();
-			// job-a ends by itself and job-b starts before the answer arrives.
+			// job-a ends by itself, job-b starts, and its own cancel is on its way
+			// (which is why the button is off) before the answer arrives.
 			activeJobId = 'job-b';
 			await cancelling;
 			return { visible: button.classList.contains('visible'), disabled: button.disabled, log: document.getElementById('progress-log').textContent };
@@ -250,8 +251,36 @@ test('@ci ingest: a late answer to a cancel leaves the next job its Cancel butto
 		reply();
 		const after = await state;
 		expect(after.visible).toBe(true);
-		expect(after.disabled).toBe(false);
-		expect(after.log).not.toContain('Cancel failed');
+		expect(after.disabled).toBe(true);
+		expect(after.log).not.toContain('Cancel');
 		await page.unrouteAll();
 	}
+});
+
+test('@ci ingest: after a lost connection a reload can still find the job', async ({ page }) => {
+	const marker = () => page.evaluate(() => sessionStorage.getItem('ingest-active-job'));
+	const status = page.locator('#publish-status');
+
+	// The connection drops and stays down. The first answer only shortens the
+	// browser's own wait between its retries.
+	await openIngest(page);
+	let streams = 0;
+	await page.route('**/api/progress/**', route => streams++ ? route.abort()
+		: route.fulfill({ contentType: 'text/event-stream', body: 'retry: 20\ndata: {"type":"step","message":"working"}\n\n' }));
+	await publish(page);
+	await expect(status).toContainText('Lost connection');
+	expect(await marker()).toBe('job-1');
+
+	// The server answers, but not with the job: a new job keeps its marker, and a
+	// job that a reload could not find is forgotten.
+	await page.unrouteAll();
+	await openIngest(page);
+	await page.evaluate(() => sessionStorage.clear());
+	await page.route('**/api/progress/**', route => route.fulfill({ status: 404, json: {} }));
+	await publish(page);
+	await expect(status).toContainText('Connection lost');
+	expect(await marker()).toBe('job-1');
+	await page.reload();
+	await expect(status).toContainText('no longer available');
+	expect(await marker()).toBe(null);
 });

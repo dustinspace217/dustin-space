@@ -222,7 +222,7 @@ test('ingest: refuses to publish another capture’s JSON without its uncommitte
 				assert.ok(fs.existsSync(path.join(f.galleryDir, `image-b-${suffix}`)), 'B stays available locally');
 			}
 			assert.equal(git(f.root, ['rev-parse', 'HEAD']), originalHead, 'refusal makes no commit');
-			assert.deepEqual(calls, ['rev-parse', 'rev-parse', 'ls-tree'], 'refusal precedes git add, commit, and push');
+			assert.deepEqual(calls, ['rev-parse', 'ls-tree'], 'refusal precedes git add, commit, and push');
 			assert.equal(git(f.root, ['diff', '--cached', '--name-only']).trim(), 'unrelated.txt');
 			assert.equal(git(f.root, ['show', ':unrelated.txt']), 'staged change');
 			assert.deepEqual(f.gallery.loadGallery().map(target => target.slug).sort(), ['image-a', 'image-b']);
@@ -305,7 +305,7 @@ test('ingest: a timed-out local git command releases the mutex for the next writ
 		},
 	});
 	assert.match(failed.error, /git commit ETIMEDOUT/);
-	assert.deepEqual(calls, ['rev-parse', 'rev-parse', 'ls-tree', 'rev-parse', 'add', 'commit', 'rev-parse', 'reset'], 'a timed-out commit must never push, and leaves nothing staged');
+	assert.deepEqual(calls, ['rev-parse', 'ls-tree', 'rev-parse', 'rev-parse', 'rev-parse', 'add', 'commit', 'rev-parse', 'reset'], 'a timed-out commit must never push, and leaves nothing staged');
 	assert.equal(git(f.root, ['rev-parse', 'HEAD']), originalHead);
 	const next = await f.run({ mode: 'new-target', slug: 'image-b', dzi: 'false' });
 	assert.equal(next.error, undefined, 'a rejected mutex operation must not stall later writes');
@@ -482,7 +482,7 @@ function gitFixture(f, onStep = () => {}, branch = 'main') {
 }
 
 test('ingest: a cancel before the commit publishes nothing and says what is left', async t => {
-	const cases = [['build', true, []], ['build', false, []], ['ls-tree', true, ['rev-parse', 'rev-parse', 'ls-tree', 'rev-parse']]];
+	const cases = [['build', true, []], ['build', false, []], ['ls-tree', true, ['rev-parse', 'ls-tree', 'rev-parse', 'rev-parse', 'rev-parse']]];
 	for (const [timing, buildOk, expectedCalls] of cases) {
 		await t.test(`cancel during ${timing}${buildOk ? '' : ', which then fails'}`, async sub => {
 			const f = fixture(sub);
@@ -541,7 +541,7 @@ test('ingest: a cancel after the commit has started is reported as too late', as
 			const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true', dzi: 'false' }, 'image', {
 				validateBuild: async () => ({ ok: true }), runOrThrow: repo.runOrThrow,
 			});
-			assert.deepEqual(repo.calls, ['rev-parse', 'rev-parse', 'ls-tree', 'rev-parse', 'add', 'commit', 'push']);
+			assert.deepEqual(repo.calls, ['rev-parse', 'ls-tree', 'rev-parse', 'rev-parse', 'rev-parse', 'add', 'commit', 'push']);
 			assert.equal(result.pushed, true, 'without this the page would say "Saved, not pushed"');
 			assert.equal(result.otherBranch, undefined, 'main is the live site');
 			assert.equal(result.slug, 'nebula');
@@ -812,6 +812,9 @@ test('ingest: an image removed by hand while its job runs is not called publishe
 		validateBuild: async () => { fs.writeFileSync(f.imagesPath, '[]'); return { ok: true }; }, runOrThrow: repo.runOrThrow,
 	});
 	assert.match(result.error || '', /no longer in/);
+	const said = result.events.map(event => event.message || '').join('\n');
+	assert.match(said, /files are still on this computer/);
+	assert.doesNotMatch(said, /To remove it|publishing any other image is refused/);
 	assert.equal(git(f.root, ['rev-parse', 'HEAD']), head);
 });
 
@@ -879,7 +882,7 @@ test('ingest: nothing is published or staged in the middle of a merge', async t 
 	const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true' }, 'image', {
 		validateBuild: async () => ({ ok: true }), runOrThrow: repo.runOrThrow,
 	});
-	assert.match(result.error || '', /merge is in progress/);
+	assert.match(result.error || '', /merge, cherry-pick or rebase is in progress/);
 	assert.equal(repo.calls.some(call => ['add', 'commit', 'reset', 'push'].includes(call)), false);
 });
 
@@ -901,4 +904,57 @@ test('ingest: a new variant of a published picture is published', async t => {
 	const result = await f.run({ mode: 'add-variant', parentSlug: 'nebula', variantId: 'wide', gitpush: 'true' }, 'b', publish);
 	assert.equal(result.error, undefined, result.error);
 	assert.equal(result.pushed, true);
+});
+
+test('ingest: a merge started while the job waits, or a stopped cherry-pick, is left alone', async t => {
+	for (const kind of ['merge', 'cherry-pick']) {
+		await t.test(kind, async sub => {
+			const f = fixture(sub);
+			for (const method of ['warn', 'error']) sub.mock.method(console, method, () => {});
+			fs.writeFileSync(path.join(f.root, 'note.txt'), 'start\n');
+			git(f.root, ['init', '--quiet', '-b', 'main']);
+			git(f.root, ['add', 'note.txt', 'src/_data/images.json']);
+			git(f.root, ['commit', '--quiet', '-m', 'Fixture']);
+			git(f.root, ['switch', '--quiet', '-c', 'side']);
+			fs.writeFileSync(path.join(f.root, 'note.txt'), 'side\n');
+			git(f.root, ['commit', '--quiet', '-am', 'Side']);
+			git(f.root, ['switch', '--quiet', 'main']);
+			fs.writeFileSync(path.join(f.root, 'note.txt'), 'main\n');
+			git(f.root, ['commit', '--quiet', '-am', 'Main']);
+			const calls = [];
+			const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true' }, 'image', {
+				validateBuild: async () => ({ ok: true }),
+				runOrThrow: async (command, args) => {
+					calls.push(args[2]);
+					const out = git(f.root, args.slice(2));
+					// Both stop at the conflict in note.txt, after the job looked at the branch.
+					if (args[2] === 'ls-tree') assert.throws(() => git(f.root, kind === 'merge' ? ['merge', 'side'] : ['cherry-pick', 'side']));
+					return out;
+				},
+			});
+			assert.match(result.error || '', /is in progress/);
+			assert.equal(calls.some(call => ['add', 'commit', 'reset', 'push'].includes(call)), false);
+		});
+	}
+});
+
+test('ingest: a commit made by someone else is not taken for this image', async t => {
+	const f = fixture(t);
+	for (const method of ['warn', 'error']) t.mock.method(console, method, () => {});
+	const repo = gitFixture(f);
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true' }, 'image', {
+		validateBuild: async () => ({ ok: true }),
+		runOrThrow: async (command, args) => {
+			if (args[2] === 'commit') {
+				git(f.root, ['commit', '--quiet', '--allow-empty', '--only', '-m', 'Someone else']);
+				throw new Error('made-up: cannot lock ref HEAD');
+			}
+			return repo.runOrThrow(command, args);
+		},
+	});
+	assert.match(result.error || '', /cannot lock ref/);
+	const said = result.events.map(event => event.message || '').join('\n');
+	assert.doesNotMatch(said, /is committed on this computer/);
+	assert.match(said, /To remove it/);
+	assert.equal(git(f.root, ['diff', '--cached', '--name-only']).trim(), '');
 });

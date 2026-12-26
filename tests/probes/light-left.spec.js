@@ -2,14 +2,12 @@
 'use strict';
 const { test, expect } = require('@playwright/test');
 
-/** at: scroll picture n's heading to the middle of the screen; read the counter. */
-async function at(page, n) {
+/** toHeading: scroll picture n's heading to the middle of the screen. */
+async function toHeading(page, n) {
 	await page.locator('.ll-stop h2').nth(n).evaluate((el) => {
 		const r = el.getBoundingClientRect();
 		window.scrollBy({ top: r.top + r.height / 2 - innerHeight / 2, behavior: 'instant' });
 	});
-	await page.waitForTimeout(150);
-	return (await page.locator('#ll-clock').innerText()).replace(/\s+/g, ' ');
 }
 
 for (const [name, size] of [['desktop', { width: 1400, height: 850 }], ['phone', { width: 390, height: 844 }]]) {
@@ -20,11 +18,14 @@ for (const [name, size] of [['desktop', { width: 1400, height: 850 }], ['phone',
 		const count = await page.locator('.ll-stop').count();
 		for (let n = 0; n < count; n++) {
 			const said = await page.locator('.ll-when').nth(n).innerText();
-			const shown = await at(page, n);
 			// "around 380 BCE" against "380 BCE, about ..."; "about 11 million years ago".
 			const want = said.match(/left (?:around|about) (.+?) and arrived/)[1].replace(' BCE', '');
-			expect(shown.replace(',', '').startsWith(want.replace(',', '')), `${said} | counter: ${shown}`).toBe(true);
-			await expect(page.locator('#ll-clock')).toBeInViewport({ ratio: 1 });
+			await toHeading(page, n);
+			await expect(async () => {
+				const shown = (await page.locator('#ll-clock').innerText()).replace(/\s+/g, ' ');
+				expect(shown.replace(',', '').startsWith(want.replace(',', '')), `${said} | counter: ${shown}`).toBe(true);
+			}).toPass({ timeout: 4000 });
+			await expect(page.locator('#ll-clock b')).toBeInViewport({ ratio: 1 });
 		}
 		// Nothing wider than the screen.
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -41,6 +42,7 @@ test('@ci light left: the counter only ever runs backward on the way down', asyn
 		if (/^years/.test(unit)) return v;
 		return 2026 - (/BCE/.test(unit) ? -v : v);
 	};
+	expect(await age()).toBe(0);
 	let last = -1;
 	const end = await page.evaluate(() => document.documentElement.scrollHeight);
 	for (let y = 0; y < end; y += 100) {

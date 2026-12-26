@@ -62,6 +62,7 @@ function autoSlug() {
 // checkSlugTimer — holds the setTimeout ID so we can cancel on rapid keystrokes.
 // The error element uses aria-live="polite" so screen readers announce the result.
 let checkSlugTimer = null;
+let tifReads = 0; // how many TIFs were sent for reading; see the metadata request
 
 function clearSlugError() {
 	const err = document.getElementById('slug-error');
@@ -129,6 +130,12 @@ document.getElementById('f-date').value = today();
 let sentFields = {};
 function rememberPictureFields() {
 	for (const id of ['f-distance', 'f-date', 'f-acquired']) sentFields[id] = document.getElementById(id).value;
+	try { sessionStorage.setItem('ingest-sent-fields', JSON.stringify(sentFields)); } catch { /* then a reload empties nothing */ }
+}
+// After a reload the page may already hold the next picture: only what was
+// written down when the job was sent says what belongs to it.
+function recallPictureFields() {
+	try { sentFields = JSON.parse(sessionStorage.getItem('ingest-sent-fields')) || {}; } catch { sentFields = {}; }
 }
 function clearPictureFields() {
 	for (const [id, sent] of Object.entries(sentFields)) {
@@ -219,12 +226,16 @@ function setDropFile(type, file, zone) {
 		const fd = new FormData();
 		fd.append('tif', file);
 		showTifNote('Reading metadata…', false);
+		// A big file's answer can arrive after a second file was chosen: only the
+		// newest one may fill the form.
+		const read = ++tifReads;
 		fetch('/api/metadata', { method: 'POST', body: fd })
 			.then(async r => {
 				// Parse the body defensively — the server returns JSON on both success
 				// and failure, but a proxy/error page could return non-JSON.
 				let data;
 				try { data = await r.json(); } catch { data = {}; }
+				if (read !== tifReads) return;
 
 				// Three outcomes must be distinguishable to the user:
 				//  1. Extraction FAILED — the server returns { error } (or a non-2xx
@@ -248,6 +259,7 @@ function setDropFile(type, file, zone) {
 			})
 			.catch(err => {
 				console.warn('[form] Metadata fetch failed:', err.message);
+				if (read !== tifReads) return;
 				showTifNote('Metadata request failed (' + err.message + '). Fill the fields manually.', true);
 			});
 	}
@@ -527,13 +539,36 @@ function localStorageKey(title) {
 	return 'ingest-form-' + title.toLowerCase().trim();
 }
 
+// storageErrorMessage — turns a failed localStorage write into text the user can
+// act on. err — whatever setItem (or reading window.localStorage) threw.
+// Returns one string, used both beside the title and in the progress log.
+// The two named cases have different remedies. Neither remedy says to reload
+// now: a reload can clear the form, which is the only copy of these settings.
+function storageErrorMessage(err) {
+	let reason = `the browser reported "${err.message}".`;
+	if (err.name === 'QuotaExceededError') {
+		reason = `the browser's storage for this page is full. To make room, clear the site data for ${location.host} in the browser's settings, then click in the Title field and out again to save (clearing also removes the settings saved for earlier images).`;
+	} else if (err.name === 'SecurityError') {
+		reason = `the browser is blocking storage for this page. Allow site data for ${location.host} in the browser's settings, but finish this image first: the change needs a reload, and that can clear the form.`;
+	}
+	return `Equipment and filter settings were not saved for next time: ${reason} They stay in the form, and publishing still works.`;
+}
+
 // saveFormToLocalStorage — serialises the saveable form fields and writes them
 // to localStorage under the key derived from the title.
 // title — the current title field value (used to build the key).
 // Called on 'done' (successful publish) and also on title blur so partial work
 // is saved even if the user never finishes.
+// Returns '' when the save worked (or there was no title to save under), or the
+// message describing why it failed. The message is also shown under the title;
+// the publish handler repeats it in the progress log, where the user is looking
+// by then.
 function saveFormToLocalStorage(title) {
-	if (!title) return;
+	if (!title) {
+		// Nothing to save, so a notice about an earlier title no longer applies.
+		document.getElementById('storage-error').textContent = '';
+		return '';
+	}
 
 	// Gather filter rows — each row has three inputs: filterName, filterFrames, filterMinutes.
 	const filterRows = [];
@@ -569,9 +604,16 @@ function saveFormToLocalStorage(title) {
 		filterRows,
 	};
 
+	let message = '';
 	try {
 		localStorage.setItem(localStorageKey(title), JSON.stringify(state));
-	} catch (err) { console.warn('[form] localStorage save failed:', err.message); }
+	} catch (err) {
+		console.warn('[form] localStorage save failed:', err.message);
+		message = storageErrorMessage(err);
+	}
+	// Written on success too, so an old failure notice goes away once a save works.
+	document.getElementById('storage-error').textContent = message;
+	return message;
 }
 
 // checkLocalStorageRestore — called on title input blur (onblur="checkLocalStorageRestore()").
@@ -583,7 +625,15 @@ function checkLocalStorageRestore() {
 	if (!title) { banner.classList.remove('visible'); return; }
 
 	const key   = localStorageKey(title);
-	const saved = localStorage.getItem(key);
+	let saved = null;
+	try {
+		saved = localStorage.getItem(key);
+	} catch (err) {
+		// Blocked storage throws on reads too. Nothing can be offered, so carry on
+		// as if nothing was saved; the save that runs on this same blur (bottom of
+		// this file) hits the same block and tells the user.
+		console.warn('[form] localStorage read failed:', err.message);
+	}
 	if (!saved) { banner.classList.remove('visible'); return; }
 
 	// Show the banner with the title name for clarity.
@@ -608,7 +658,12 @@ function applyLocalStorageRestore() {
 		state = null;
 	}
 
-	if (!state) return;
+	if (!state) {
+		// The copy can go between the offer and this click: clearing the site data,
+		// as the full-storage notice advises, removes it.
+		document.getElementById('storage-error').textContent = 'No saved settings could be read for this title.';
+		return;
+	}
 
 	// Helper: set a text input value if the key exists in state.
 	const set = (id, val) => {
@@ -675,6 +730,5 @@ function dismissRestore() {
 // Also save on every title blur (not just successful publishes) so partial
 // work is preserved even if the user never finishes a run.
 document.getElementById('f-title').addEventListener('blur', () => {
-	const title = document.getElementById('f-title').value.trim();
-	if (title) saveFormToLocalStorage(title);
+	saveFormToLocalStorage(document.getElementById('f-title').value.trim());
 });

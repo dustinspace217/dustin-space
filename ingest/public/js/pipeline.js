@@ -93,8 +93,12 @@ async function cancelJob() {
 	const btn = document.getElementById('btn-cancel');
 	// Disable during the in-flight request so a double-click can't fire two DELETEs.
 	btn.disabled = true;
+	// The answer can arrive after this job ended and the next one started. It then
+	// says nothing about the job on screen, whose Cancel button must stay.
+	const jobId = activeJobId;
 	try {
-		const resp = await fetch(`/api/jobs/${activeJobId}`, { method: 'DELETE' });
+		const resp = await fetch(`/api/jobs/${jobId}`, { method: 'DELETE' });
+		if (activeJobId !== jobId) return;
 		if (!resp.ok) {
 			// Server still holds the job but refused the cancel (e.g. 404 if it just
 			// finished). Keep the control so the user can retry rather than assuming
@@ -109,6 +113,7 @@ async function cancelJob() {
 		// Network failure — the DELETE didn't reach the server, so the job is still
 		// running. Keep the button visible/enabled so the user can retry; do NOT
 		// hide it (that would falsely imply the cancel succeeded).
+		if (activeJobId !== jobId) return;
 		appendLog('error', 'Cancel request failed to reach the server: ' + err.message + ' — try again.');
 		btn.disabled = false;
 		return;
@@ -163,16 +168,18 @@ function connectToJob(jobId, rejoining) {
 	try { sessionStorage.setItem(ACTIVE_JOB_KEY, jobId); } catch (err) {
 		console.warn('[pipeline] sessionStorage unavailable:', err.message);
 	}
+	// Shown only now: cancelJob() needs the job ID, so during the upload a click
+	// would do nothing. Enabled again too, as an earlier cancel may have disabled it.
+	btnCancel.disabled = false;
+	btnCancel.classList.add('visible');
 
 	if (rejoining) {
-		rememberPictureFields();
+		recallPictureFields();
 		// Fresh page: the submit handler's UI setup never ran this session. Recreate
 		// it so the replayed init/step events rebuild the progress bar correctly.
 		// We deliberately do NOT startElapsedTimer() — the true start time was lost
 		// with the previous page, so a timer from now would be misleading.
 		btnPublish.disabled = true;
-		btnCancel.disabled = false;
-		btnCancel.classList.add('visible');
 		panel.classList.add('visible');
 		logEl.innerHTML = '';
 		resetProgress();
@@ -193,13 +200,15 @@ function connectToJob(jobId, rejoining) {
 	// connection close: re-enable the form, hide cancel, stop the timer, clear the
 	// active-job state including the sessionStorage marker (so a later reload won't
 	// try to rejoin a job that already ended).
-	function finishJob() {
+	// keepMarker — leave it: the connection is lost, but the job may still run.
+	function finishJob(keepMarker) {
 		es.close();
 		btnPublish.disabled = false;
 		btnCancel.classList.remove('visible');
 		stopElapsedTimer();
 		finishProgressBar();
 		activeJobId = null;
+		if (keepMarker) return;
 		try { sessionStorage.removeItem(ACTIVE_JOB_KEY); } catch (err) {
 			console.warn('[pipeline] sessionStorage unavailable:', err.message);
 		}
@@ -269,12 +278,33 @@ function connectToJob(jobId, rejoining) {
 
 		} else if (event.type === 'done') {
 			if (event.slug) {
-				// Save form state to localStorage on successful publish.
+				// Only a confirmed push is called published. pushFailed: it was tried and
+				// may still have arrived. Neither flag: a server started before an update.
+				const online = event.pushed === true;
+				const unsure = !online && event.pushed !== false || event.pushFailed;
+				const page   = `/gallery/${event.slug}/`;
+				// otherBranch is set when the push went to a branch other than main, the
+				// only one the live site is built from.
+				appendLog('done', unsure && event.otherBranch
+					? `Done! Image "${event.title}" is saved on this computer. The push to the branch "${event.otherBranch}" is not confirmed, and the live site shows only what is on main.`
+					: unsure
+					? `Done! Image "${event.title}" is saved on this computer. Whether it is online is not confirmed: see the messages above, and check ${page} on the site in a few minutes.`
+					: !online
+					? `Done! Image "${event.title}" is saved on this computer as ${page}, but not pushed.`
+					: event.otherBranch
+						? `Done! Image "${event.title}" was pushed to the branch "${event.otherBranch}". The live site does not show it until that branch is merged into main.`
+						: `Done! Image "${event.title}" published as ${page}`);
+				// Save form state to localStorage once the image is saved.
 				// Uses the title as the key so the same setup can be restored next time.
-				saveFormToLocalStorage(document.getElementById('f-title').value.trim());
+				// Runs after the "Done" line because a failed save fills the notice under
+				// the title and adds a warning here; announced first, either could read as
+				// the publish having failed.
+				const saveError = saveFormToLocalStorage(document.getElementById('f-title').value.trim());
+				if (saveError) appendLog('warn', saveError);
 				clearPictureFields();
-				appendLog('done', `Done! Image "${event.title}" published as /${event.slug}/`);
-				statusEl.textContent = '✓ Published';
+				statusEl.textContent = unsure ? 'Saved, push not confirmed'
+					: !online ? 'Saved, not pushed'
+					: event.otherBranch ? `Pushed to ${event.otherBranch}, not the live site` : '✓ Published';
 
 				// Refresh the browse panel so the new entry appears immediately.
 				// loadGallery() is defined in browse.js (loaded after this file).
@@ -294,17 +324,22 @@ function connectToJob(jobId, rejoining) {
 			// Fatal: the server rejected or closed the stream (e.g. 404 for a job the
 			// server no longer knows about). EventSource does NOT retry a CLOSED
 			// stream, so end here with a verify-before-retry message.
-			finishJob();
-			statusEl.textContent = rejoining
-				? 'The previous job is no longer available — reload the gallery to confirm whether it published.'
-				: 'Connection lost. Reload the page to verify whether the job finished before retrying.';
+			// A reload closes the stream too, and must not end the job here: that
+			// would forget it, and the new page could not rejoin. A page that is
+			// going away rarely gets to the end of this wait.
+			setTimeout(() => {
+				finishJob(!rejoining);      // the message says to reload: that must still find the job
+				statusEl.textContent = rejoining
+					? 'The previous job is no longer available — reload the gallery to confirm whether it published.'
+					: 'Connection lost. Reload the page to verify whether the job finished before retrying.';
+			}, 500);
 		} else if (es.readyState === EventSource.CONNECTING) {
 			// Transient drop; the browser is auto-reconnecting. Bound the attempts so
 			// an unreachable server doesn't spin the reconnect loop forever.
 			sseReconnects++;
 			if (sseReconnects >= MAX_SSE_RECONNECTS) {
 				es.close();
-				finishJob();
+				finishJob(true);            // as above: the reload must still find the job
 				statusEl.textContent = `Lost connection to the pipeline after ${MAX_SSE_RECONNECTS} retries. Reload to verify the job status before retrying.`;
 			}
 		}
@@ -356,11 +391,8 @@ form.addEventListener('submit', async e => {
 	fd.delete('tags');
 	fd.set('tags', tagValues.join(','));
 
-	// Disable publish, show cancel, reset progress bar. Reset the cancel button's
-	// disabled state too — a prior cancelled run may have left it disabled.
+	// Disable publish, reset progress bar. connectToJob() shows Cancel later.
 	btnPublish.disabled = true;
-	btnCancel.disabled = false;
-	btnCancel.classList.add('visible');
 	statusEl.textContent = 'Uploading files...';
 	panel.classList.add('visible');
 	logEl.innerHTML = '';
@@ -375,7 +407,6 @@ form.addEventListener('submit', async e => {
 		appendLog('error', message);
 		statusEl.textContent = 'Publish failed';
 		btnPublish.disabled = false;
-		btnCancel.classList.remove('visible');
 		stopElapsedTimer();
 	}
 

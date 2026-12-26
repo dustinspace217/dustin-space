@@ -11,7 +11,7 @@
 const { Router } = require('express');
 const fs   = require('fs');
 const path = require('path');
-const { slugExists } = require('../lib/gallery');
+const { slugExists, loadGallery } = require('../lib/gallery');
 
 /**
  * createMiscRouter — factory function that returns an Express Router.
@@ -25,11 +25,13 @@ function createMiscRouter() {
 	// Checks whether a slug already exists in images.json.
 	// Query param: ?slug=horsehead-nebula
 	// Response: { exists: true|false }
-	// Uses the in-memory gallery cache for fast lookups (no disk I/O per request).
+	// Reads the file again: it may have been edited by hand, for example to remove
+	// a cancelled image, and its slug is free then.
 	router.get('/check-slug', (req, res) => {
 		const slug = (req.query.slug || '').trim().toLowerCase();
 		if (!slug) return res.json({ exists: false });
 		try {
+			loadGallery();
 			res.json({ exists: slugExists(slug) });
 		} catch (err) {
 			// If images.json can't be read, fail open so the pipeline can give the

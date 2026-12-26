@@ -149,8 +149,10 @@ function createProcessRouter({ upload, runPipeline }) {
 
 		job.cancelled = true;
 		// Emit the cancellation event so the SSE client can update the UI immediately
-		// (the pipeline may still be mid-step and not see the flag yet).
-		jobEmit(req.params.jobId, { type: 'cancelled', message: 'Job cancelled by user.' });
+		// (the pipeline may still be mid-step and not see the flag yet). It says
+		// "requested" because a cancel that arrives once the commit has started
+		// cannot stop the job; the pipeline then says so in the log.
+		jobEmit(req.params.jobId, { type: 'cancelled', message: 'Cancel requested. The job stops at its next checkpoint, unless the commit has already started.' });
 		res.json({ ok: true });
 	});
 

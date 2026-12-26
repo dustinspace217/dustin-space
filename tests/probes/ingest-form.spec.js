@@ -44,6 +44,27 @@ test('@ci ingest form: today in local time, and a TIF does not change the dates'
 	await expect(page.locator('#f-acquired')).toHaveValue('');
 });
 
+test('@ci ingest form: a slow answer about the first TIF does not fill in the second', async ({ page }) => {
+	await open(page);
+	let first;
+	const held = new Promise((r) => { first = r; });
+	let asked = 0;
+	await page.route('**/api/metadata', async (route) => {
+		const mine = ++asked;
+		if (mine === 1) await held;
+		return route.fulfill({ json: { ra: mine === 1 ? '10' : '20', dec: '5' } });
+	});
+	await page.locator('[name="tif"]').setInputFiles(file('a.tif'));
+	await expect.poll(() => asked).toBe(1);
+	await page.locator('[name="tif"]').setInputFiles(file('b.tif'));
+	await expect(page.locator('#f-ra')).toHaveValue('20.0000');
+	const late = page.waitForResponse('**/api/metadata');
+	first();
+	await late;
+	await page.waitForTimeout(200);
+	await expect(page.locator('#f-ra')).toHaveValue('20.0000');
+});
+
 test('@ci ingest form: sends what was typed, then forgets it for the next picture', async ({ page }) => {
 	const posted = await open(page);
 	const alerts = [];
@@ -85,6 +106,27 @@ test('@ci ingest form: the next picture, typed while a job runs, is left alone',
 	await expect(page.locator('#f-acquired')).toHaveValue('');           // still the old one: emptied
 	await expect(page.locator('#f-distance')).toHaveValue('6,000');
 	await expect(page.locator('#f-date')).toHaveValue('2026-12-10');
+});
+
+test('@ci ingest form: after a reload during a job, only what was sent is emptied', async ({ page }) => {
+	let finish;
+	const posted = await open(page, new Promise((r) => { finish = r; }));
+	await page.locator('#f-title').fill('Test');
+	await page.locator('[name="jpg"]').setInputFiles(file('a.jpg'));
+	await page.locator('#f-distance').fill('11 million');
+	await page.locator('#f-acquired').fill('2026-12-20');
+	await page.locator('button[type="submit"]').first().click();
+	await expect.poll(() => posted.length).toBe(1);
+	await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).length)).toBeGreaterThan(1);
+	await page.reload();
+	await expect(page.locator('#publish-status')).toContainText('Reconnecting');
+	// A browser may bring back what was in the form: the old picture's last night,
+	// and a distance already typed for the next one.
+	await page.locator('#f-acquired').fill('2026-12-20');
+	await page.locator('#f-distance').fill('6,000');
+	finish();
+	await expect(page.locator('#f-acquired')).toHaveValue('');
+	await expect(page.locator('#f-distance')).toHaveValue('6,000');
 });
 
 test('@ci ingest form: a half-typed date is not sent', async ({ page }) => {

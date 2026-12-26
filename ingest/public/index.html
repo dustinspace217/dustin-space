@@ -139,7 +139,7 @@
 				<label for="f-title">Title</label>
 				<!-- onblur triggers the localStorage restore check (checkLocalStorageRestore) -->
 				<input type="text" name="title" id="f-title" placeholder="The Horsehead Nebula"
-					oninput="autoSlug()" onblur="checkLocalStorageRestore()">
+					oninput="autoSlug()" onblur="checkLocalStorageRestore()" aria-describedby="storage-error">
 				<!-- Restore banner — shown when saved settings exist for the typed title.
 				     Populated and made visible by checkLocalStorageRestore(). -->
 				<div id="restore-banner">
@@ -147,6 +147,10 @@
 					<button type="button" class="btn-restore" onclick="applyLocalStorageRestore()">Restore</button>
 					<button type="button" class="btn-dismiss-restore" onclick="dismissRestore()">Dismiss</button>
 				</div>
+				<!-- Filled by saveFormToLocalStorage() when the browser refuses to store
+				     the settings, and by applyLocalStorageRestore() when there is nothing
+				     to restore; empty (and so invisible) otherwise. -->
+				<div id="storage-error" class="field-error" role="status"></div>
 			</div>
 			<div class="field">
 				<label for="f-slug">Slug <span class="hint">URL key</span></label>
@@ -401,7 +405,7 @@
 		<div class="toggle-row">
 			<div>
 				<div class="toggle-label">Commit and push to GitHub</div>
-				<div class="toggle-desc">git add → commit → push on the current branch (preview/osd-viewer).</div>
+				<div class="toggle-desc">git add → commit → push on the current branch. Only main reaches the live site.</div>
 			</div>
 			<label class="toggle">
 				<input type="checkbox" name="gitpush" value="true" id="opt-gitpush" checked>

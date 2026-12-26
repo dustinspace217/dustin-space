@@ -27,6 +27,7 @@ const fs          = require('node:fs');
 const os          = require('node:os');
 const path        = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { readableDate } = require('../lib/filters');
 
 const REPO_ROOT     = path.join(__dirname, '..');
 const PROJECTS_JSON = path.join(REPO_ROOT, 'src', '_data', 'projects.json');
@@ -236,6 +237,16 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 			assert.equal(ld.contributor && ld.contributor.name, img.data_credit,
 				`gallery/${img.slug}/: contributor in the structured data`);
 
+			// The page shows the last night of exposures when it is known, and the
+			// finish date otherwise. The structured data carries both.
+			assert.equal(ld.datePublished, hpv.date, `gallery/${img.slug}/: datePublished`);
+			assert.equal(ld.dateCreated, hpv.acquired, `gallery/${img.slug}/: dateCreated`);
+			if (img.variants.length === 1) {
+				const shown = html.match(/class="image-date">\s*([^<\n]*?)\s*[<\n]/)[1];
+				const want = hpv.acquired ? `Acquired ${readableDate(hpv.acquired)}` : readableDate(hpv.date);
+				assert.ok(shown.startsWith(want), `gallery/${img.slug}/: shows "${shown}", expected "${want}"`);
+			}
+
 			// A picture with a plate solution shows its field of view, with or without
 			// exposure rows. (Every published picture has rows since 2026-12-26, so
 			// "without" is no longer exercised here.) Multi-variant pages show it
@@ -264,6 +275,14 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 			assert.ok(!/<img(?![^>]*alt="[^"]+")/.test(section),
 				`gallery/${img.slug}/: a see-also thumb is missing a non-empty alt`);
 		}
+
+		// The gallery is ordered by finish date, newest first, whatever the pages
+		// show. Dates are compared, not slugs: two pictures share a finish date.
+		const listing = fs.readFileSync(path.join(siteDir, 'gallery', 'index.html'), 'utf8');
+		const listed = [...listing.matchAll(/href="\/gallery\/([^"/]+)\/" class="gallery-card"/g)]
+			.map((m) => published.find((t) => t.slug === m[1]).variants[0].date);
+		assert.equal(listed.length, published.length, 'gallery/: one card per published picture');
+		assert.deepEqual(listed, [...listed].sort().reverse(), 'gallery/: cards are not in finish-date order');
 
 		// 5. Currently-imaging section ships on the homepage, HIDDEN, with its
 		//    dialog — and does NOT appear on the projects page (spec §6.1). The

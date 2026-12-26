@@ -162,6 +162,13 @@ test('validator accepts the consistent pairs the cross-field rule must not over-
 	validator.assertValidImages(ok2);
 });
 
+test('no picture was finished before its last exposure', () => {
+	const images = JSON.parse(fs.readFileSync(IMAGES_JSON, 'utf8'));
+	const dated = images.flatMap((t) => t.variants.map((v) => ({ slug: t.slug, ...v }))).filter((v) => v.acquired);
+	assert.ok(dated.length > 0, 'at least one picture has an acquired date');
+	for (const v of dated) assert.ok(v.acquired <= v.date, `${v.slug}: acquired ${v.acquired}, finished ${v.date}`);
+});
+
 test('validator rejects an acquired date that is not YYYY-MM-DD', () => {
 	const bad = minimalValid();
 	bad[0].variants[0].acquired = 'August 5, 2024';

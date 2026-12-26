@@ -179,13 +179,14 @@ async function runPipeline(jobId, files, body, deps) {
 	// in images.json that uses them, or undefined. Another job with the same name
 	// can publish while this one uploads.
 	const tileOwner = prefix => getGallery().find(target => target.variants.some(variant =>
-		[variant, ...(variant.revisions || [])].some(record => record.dzi_url === `${R2_BASE_URL}/${prefix}.dzi`)))?.slug;
+		[variant, ...(variant.revisions || [])].some(record =>
+			[record.dzi_url, record.annotated_dzi_url].includes(`${R2_BASE_URL}/${prefix}.dzi`))))?.slug;
 	// The advice for that case, in place of the one to delete the tiles.
 	const keepTiles = owner => `Do not delete them: the image "${owner}" in images.json uses them. `
 		+ `This job wrote to the same names, so check that image's deep zoom.`;
 	// The advice when no image in images.json uses them. That file cannot show a job
 	// that has not saved yet, or an image that is only on main, so the user checks.
-	const deleteTiles = prefix => `Delete them only if no other job with this name is running and no image on the live site uses this name: `
+	const deleteTiles = prefix => `Delete them only if no other job with this name is running, and no image on the live site or in ${IMAGES_JSON} uses this name: `
 		+ `"wrangler r2 object delete ${R2_BUCKET}/${prefix}.dzi --remote" for the descriptor, `
 		+ `and the tile tree under the "${prefix}_files/" prefix via the Cloudflare dashboard or an S3-compatible bulk delete.`;
 
@@ -656,6 +657,8 @@ async function runPipeline(jobId, files, body, deps) {
 
 			await generateDzi(tifFile.path, dziTarget);
 			ok('DZI tiles generated');
+			// Generating takes minutes, and the upload would leave tiles behind.
+			if (isCancelled(jobId)) throw new CancelledError();
 
 			// SOL-CONF item 4 — advisory slug/target re-check immediately before the
 			// R2 upload. R2 keys derive from filePrefix (slug-based), so a concurrent
@@ -764,6 +767,9 @@ async function runPipeline(jobId, files, body, deps) {
 		// loses the dup-check throws before this runs and never overwrites the
 		// winner's files (the finally block clears its temp files). Issue #67.
 		const commitWebp = async () => {
+			// The job may have waited for another one: a cancel in that time still
+			// stops it here, before anything is saved.
+			if (isCancelled(jobId)) throw new CancelledError();
 			assertUnusedAssets();
 			try {
 				fs.renameSync(previewTmpPath, previewPath);
@@ -920,7 +926,7 @@ async function runPipeline(jobId, files, body, deps) {
 			: mode === 'add-variant' ? `variant "${variantId}" of "${slug}"`
 			: `revision "${revisionId}" of variant "${variantId}" of "${slug}"`;
 		const alsoRestore = mode === 'add-revision' && body.isFinal === 'true'
-			? ` and put back that variant's earlier picture and deep-zoom fields, which this final revision replaced, and set is_final back to true on the revision that had it, if any` : '';
+			? ` and put back that variant's earlier fields, which this final revision replaced (thumbnail, preview_url, preview_1200_url, preview_width, preview_height and, if it has a deep zoom, dzi_url), and set is_final back to true on the revision that had it, if any` : '';
 		savedEntryMsg = `The job stopped before the image was committed, so nothing was published. The image is still saved on this computer, and publishing any other image is refused until it is committed or removed. To remove it: `
 			+ `(1) delete ${savedEntry} from ${IMAGES_JSON}${alsoRestore}; if that file has no other uncommitted changes, "git -C ${PROJECT_ROOT} restore --staged --worktree src/_data/images.json" does this step. `
 			+ `(2) Delete these files: ${[previewPath, preview1200Path, thumbPath].join(', ')}.`
@@ -929,6 +935,7 @@ async function runPipeline(jobId, files, body, deps) {
 		// How far publishing got: the text is for a cancel that arrives too late to
 		// stop it, the other two tell the page whether it may say "Published".
 		let pushed = false;
+		let pushFailed = false; // Tried, and not confirmed: it may still have arrived.
 		let otherBranch; // Set when the push went to a branch that is not the live site.
 		let outcome = 'the image is saved on this computer and nothing was pushed';
 
@@ -1000,9 +1007,38 @@ async function runPipeline(jobId, files, body, deps) {
 				if (missing.size > 0) {
 					throw new Error(`Cannot publish: other unpublished captures have assets missing from this commit:\n${[...missing].join('\n')}\nCommit those assets before retrying publish or, if you cancelled that image, remove its entry from images.json and its files instead. All captures remain local.`);
 				}
-				await runOrThrow('git', ['-C', PROJECT_ROOT, 'add', ...gitFiles], { timeout: 60000 });
-				// Explicit paths keep unrelated staged work out of this publish commit.
-				await runOrThrow('git', ['-C', PROJECT_ROOT, 'commit', '-F', msgFile, '--', ...gitFiles], { timeout: 60000 });
+				// The file can have been edited by hand since this job saved its image.
+				const records = persisted.flatMap(target => target.variants.flatMap(variant => [variant, ...(variant.revisions || [])]));
+				if (!records.some(record => record.preview_url === `/assets/img/gallery/${filePrefix}-preview.webp`)) {
+					throw new Error(`This image is no longer in ${IMAGES_JSON}. The file was changed while the job ran, so nothing is committed.`);
+				}
+				// A variant or revision would take its parent along. If the parent was
+				// never committed (cancelled, or saved without publishing), it must not
+				// go online unannounced.
+				if (mode !== 'new-target') {
+					const committed = JSON.parse(await runOrThrow('git', ['-C', PROJECT_ROOT, 'show', 'HEAD:src/_data/images.json'], { timeout: 60000 }));
+					const parent = committed.find(target => target.slug === slug);
+					if (!parent || (mode === 'add-revision' && !parent.variants.some(variant => variant.id === variantId))) {
+						throw new Error(`"${slug}"${parent ? `, variant "${variantId}",` : ''} itself was never published from this computer. Publish or remove it first: publishing this would put it online too.`);
+					}
+				}
+				try {
+					await runOrThrow('git', ['-C', PROJECT_ROOT, 'add', ...gitFiles], { timeout: 60000 });
+					// Explicit paths keep unrelated staged work out of this publish commit.
+					await runOrThrow('git', ['-C', PROJECT_ROOT, 'commit', '-F', msgFile, '--', ...gitFiles], { timeout: 60000 });
+				} catch (commitErr) {
+					// What stays staged would go out with the next ordinary commit. This
+					// changes no file, only what git has set aside.
+					const unstage = ['-C', PROJECT_ROOT, 'reset', '-q', '--', ...gitFiles];
+					try {
+						await runOrThrow('git', unstage, { timeout: 60000 });
+					} catch (resetErr) {
+						const left = `Git still has this image set aside for the next commit (${resetErr.message}). Before you commit anything else, run: git ${unstage.join(' ')}`;
+						warn(left);
+						console.warn(`[pipeline] ${left}`);
+					}
+					throw commitErr;
+				}
 			});
 			// "The push failed" and not "was not pushed": a push that ran into its time
 			// limit may still have reached GitHub.
@@ -1023,7 +1059,8 @@ async function runPipeline(jobId, files, body, deps) {
 			} catch (pushErr) {
 				// The commit succeeded but the push failed — images.json is already
 				// updated locally. Tell the user how to recover instead of crashing.
-				const pushMsg = `Git push failed: ${pushErr.message}. The commit is local — run "git -C ${PROJECT_ROOT} push" manually to retry.`;
+				pushFailed = true;
+				const pushMsg = `Git push failed: ${pushErr.message}. Check on GitHub whether it arrived; if not, run "git -C ${PROJECT_ROOT} push" to retry. The image is committed on this computer, so the next one you publish takes it along.`;
 				warn(pushMsg);
 				console.warn(`[pipeline] ${pushMsg}`); // The page may be closed by now.
 			}
@@ -1031,7 +1068,7 @@ async function runPipeline(jobId, files, body, deps) {
 
 		// ── done ─────────────────────────────────────────────────────────────
 		if (isCancelled(jobId)) warn(`The cancel came too late to stop this job: ${outcome}.`);
-		doneEvent = { type: 'done', slug, title, pushed, otherBranch };
+		doneEvent = { type: 'done', slug, title, pushed, pushFailed, otherBranch };
 
 	} catch (err) {
 		// If DZI tiles reached R2 before the job stopped, they're orphaned unless

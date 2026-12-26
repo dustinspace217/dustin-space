@@ -12,17 +12,15 @@
 'use strict';
 
 const { Router } = require('express');
-const { getGallery } = require('../lib/gallery');
+const { loadGallery } = require('../lib/gallery');
 
 const router = Router();
 
 // ─── GET /gallery ────────────────────────────────────────────────────────────
-// Returns the cached images.json array. The cache is populated on first access
-// and invalidated after any write (addTarget/addVariant/addRevision), so this
-// always reflects the latest state without a disk read per request.
+// Returns images.json as it is on disk: it may have been edited by hand.
 router.get('/gallery', (req, res) => {
 	try {
-		res.json(getGallery());
+		res.json(loadGallery());
 	} catch (err) {
 		console.error('[gallery] Could not load gallery data:', err.message);
 		res.status(500).json({ error: `Could not load gallery data: ${err.message}` });

@@ -16,7 +16,7 @@ When you submit an image, the server runs these steps in order:
 6. **DZI tile generation** — if a TIF is provided, `vips` slices it into a deep-zoom tile tree. These tiles power the OpenSeadragon zoomable viewer.
 7. **R2 upload** — uploads the DZI tiles to the Cloudflare R2 bucket (`dustinspace`) using the S3-compatible API. Skipped if no TIF was provided.
 8. **images.json** — prepends a new entry to `src/_data/images.json`. The site rebuilds from this file.
-9. **Git commit + push** — stages the new images and updated JSON, commits, and pushes to GitHub. Cloudflare Pages picks up the push and deploys automatically.
+9. **Git commit + push** — stages the new images and updated JSON, commits, and pushes to GitHub. Cloudflare Pages deploys the live site from `main` only; a push from another branch is reported as such.
 
 Progress for every step streams live to the browser while the job runs.
 
@@ -113,7 +113,7 @@ The server does not need to be restarted between jobs. It handles one job at a t
 | **Plate-solve** | Check to plate-solve. Tries companion XISF first (instant); falls back to astrometry.net blind-solve (requires `astrometry_api_key` in `config.json`). Produces RA/Dec, pixel scale, and the Aladin FOV rectangle. |
 | **Simbad lookup** | Check to query Simbad for in-frame objects. Requires plate-solve to succeed first. Results populate the annotation overlay. |
 | **Generate DZI + upload** | Check to generate and upload deep-zoom tiles. Requires a TIF file and R2 credentials filled in. |
-| **Git push** | Check to commit and push to GitHub after the job completes. Cloudflare Pages deploys automatically on push. |
+| **Git push** | Check to commit and push to GitHub after the job completes. The live site is built from `main` only, so the project folder should be on `main`. |
 
 ### After publishing: words for "When This Light Left"
 
@@ -139,4 +139,4 @@ If any required step fails, the pipeline stops and the error is shown in red. Im
 
 **Server won't start / "vips not found"** — install `vips-tools` with `sudo dnf install vips-tools` and restart.
 
-**Git push fails** — the server uses your local git credentials. Make sure you're authenticated (`gh auth status`) and that the `preview/osd-viewer` branch has an upstream set.
+**Git push fails** — the server uses your local git credentials. Make sure you're authenticated (`gh auth status`) and that the branch the project folder is on (normally `main`) has an upstream set.

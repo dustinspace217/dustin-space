@@ -120,11 +120,12 @@ test('@ci ingest: a failed save after publishing does not hide that it published
 	await page.locator('#btn-publish').click();
 
 	await expect(page.locator('#publish-status')).toHaveText('✓ Published');
-	await expect(page.locator('#progress-log .log-done')).toContainText('published as /test-nebula/');
+	await expect(page.locator('#progress-log .log-done')).toContainText('published as /gallery/test-nebula/');
 	await expect(page.locator('#progress-log .log-warn')).toContainText('not saved');
 	const announced = await page.evaluate(() => window.announced);
 	const done = announced.findIndex(text => text.includes('Done!'));
 	const notSaved = announced.findIndex(text => text.includes('not saved'));
+	expect(done, 'the publish is announced').toBeGreaterThanOrEqual(0);
 	expect(done, 'the publish must be announced before the failed save').toBeLessThan(notSaved);
 	await expect(page.locator('#btn-publish')).toBeEnabled();
 	await expect(page.locator('#f-telescope')).toHaveValue('Eon 70');
@@ -184,11 +185,21 @@ async function publish(page) {
 	await page.locator('#btn-publish').click();
 }
 
+test('@ci ingest: a push that was not confirmed is called neither published nor not pushed', async ({ page }) => {
+	for (const ending of [{ pushed: false, pushFailed: true }, { pushed: undefined }]) {
+		await openIngest(page, { ...PUBLISHED, ...ending });
+		await publish(page);
+		await expect(page.locator('#publish-status')).toHaveText('Saved, push not confirmed');
+		await expect(page.locator('#progress-log .log-done')).toContainText('not confirmed');
+		await page.unrouteAll();
+	}
+});
+
 test('@ci ingest: an image that was not pushed is not called published', async ({ page }) => {
 	await openIngest(page, { ...PUBLISHED, pushed: false });
 	await publish(page);
 	await expect(page.locator('#publish-status')).toHaveText('Saved, not pushed');
-	await expect(page.locator('#progress-log .log-done')).toContainText('saved on this computer as /test-nebula/, but not pushed');
+	await expect(page.locator('#progress-log .log-done')).toContainText('saved on this computer as /gallery/test-nebula/, but not pushed');
 	await expect(page.locator('#progress-log')).not.toContainText('published as');
 });
 

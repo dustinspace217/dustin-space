@@ -129,6 +129,12 @@ document.getElementById('f-date').value = today();
 let sentFields = {};
 function rememberPictureFields() {
 	for (const id of ['f-distance', 'f-date', 'f-acquired']) sentFields[id] = document.getElementById(id).value;
+	try { sessionStorage.setItem('ingest-sent-fields', JSON.stringify(sentFields)); } catch { /* then a reload empties nothing */ }
+}
+// After a reload the page may already hold the next picture: only what was
+// written down when the job was sent says what belongs to it.
+function recallPictureFields() {
+	try { sentFields = JSON.parse(sessionStorage.getItem('ingest-sent-fields')) || {}; } catch { sentFields = {}; }
 }
 function clearPictureFields() {
 	for (const [id, sent] of Object.entries(sentFields)) {
@@ -539,7 +545,7 @@ function storageErrorMessage(err) {
 	} else if (err.name === 'SecurityError') {
 		reason = `the browser is blocking storage for this page. Allow site data for ${location.host} in the browser's settings, but finish this image first: the change needs a reload, and that can clear the form.`;
 	}
-	return `Equipment and filter settings were not saved for next time: ${reason} The form is unchanged and publishing still works.`;
+	return `Equipment and filter settings were not saved for next time: ${reason} They stay in the form, and publishing still works.`;
 }
 
 // saveFormToLocalStorage — serialises the saveable form fields and writes them

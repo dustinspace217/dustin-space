@@ -169,7 +169,7 @@ function connectToJob(jobId, rejoining) {
 	btnCancel.classList.add('visible');
 
 	if (rejoining) {
-		rememberPictureFields();
+		recallPictureFields();
 		// Fresh page: the submit handler's UI setup never ran this session. Recreate
 		// it so the replayed init/step events rebuild the progress bar correctly.
 		// We deliberately do NOT startElapsedTimer() — the true start time was lost
@@ -271,16 +271,20 @@ function connectToJob(jobId, rejoining) {
 
 		} else if (event.type === 'done') {
 			if (event.slug) {
-				// pushed is false when "Commit and push" was off or the push failed: the
-				// image is saved on this computer, and nothing confirms it is online.
-				const online = event.pushed !== false;
+				// Only a confirmed push is called published. pushFailed: it was tried and
+				// may still have arrived. Neither flag: a server started before an update.
+				const online = event.pushed === true;
+				const unsure = !online && event.pushed !== false || event.pushFailed;
+				const page   = `/gallery/${event.slug}/`;
 				// otherBranch is set when the push went to a branch other than main, the
 				// only one the live site is built from.
-				appendLog('done', !online
-					? `Done! Image "${event.title}" is saved on this computer as /${event.slug}/, but not pushed.`
+				appendLog('done', unsure
+					? `Done! Image "${event.title}" is saved on this computer. Whether it is online is not confirmed: see the messages above, and check ${page} on the site in a few minutes.`
+					: !online
+					? `Done! Image "${event.title}" is saved on this computer as ${page}, but not pushed.`
 					: event.otherBranch
 						? `Done! Image "${event.title}" was pushed to the branch "${event.otherBranch}". The live site does not show it until that branch is merged into main.`
-						: `Done! Image "${event.title}" published as /${event.slug}/`);
+						: `Done! Image "${event.title}" published as ${page}`);
 				// Save form state to localStorage once the image is saved.
 				// Uses the title as the key so the same setup can be restored next time.
 				// Runs after the "Done" line because a failed save fills the notice under
@@ -289,7 +293,8 @@ function connectToJob(jobId, rejoining) {
 				const saveError = saveFormToLocalStorage(document.getElementById('f-title').value.trim());
 				if (saveError) appendLog('warn', saveError);
 				clearPictureFields();
-				statusEl.textContent = !online ? 'Saved, not pushed'
+				statusEl.textContent = unsure ? 'Saved, push not confirmed'
+					: !online ? 'Saved, not pushed'
 					: event.otherBranch ? `Pushed to ${event.otherBranch}, not the live site` : '✓ Published';
 
 				// Refresh the browse panel so the new entry appears immediately.
@@ -310,10 +315,15 @@ function connectToJob(jobId, rejoining) {
 			// Fatal: the server rejected or closed the stream (e.g. 404 for a job the
 			// server no longer knows about). EventSource does NOT retry a CLOSED
 			// stream, so end here with a verify-before-retry message.
-			finishJob();
-			statusEl.textContent = rejoining
-				? 'The previous job is no longer available — reload the gallery to confirm whether it published.'
-				: 'Connection lost. Reload the page to verify whether the job finished before retrying.';
+			// A reload closes the stream too, and must not end the job here: that
+			// would forget it, and the new page could not rejoin. A page that is
+			// going away never gets to the end of this wait.
+			setTimeout(() => {
+				finishJob();
+				statusEl.textContent = rejoining
+					? 'The previous job is no longer available — reload the gallery to confirm whether it published.'
+					: 'Connection lost. Reload the page to verify whether the job finished before retrying.';
+			}, 500);
 		} else if (es.readyState === EventSource.CONNECTING) {
 			// Transient drop; the browser is auto-reconnecting. Bound the attempts so
 			// an unreachable server doesn't spin the reconnect loop forever.

@@ -87,6 +87,23 @@ test('@ci ingest form: the next picture, typed while a job runs, is left alone',
 	await expect(page.locator('#f-date')).toHaveValue('2026-12-10');
 });
 
+test('@ci ingest form: a reload during a job does not take the next picture for the old one', async ({ page }) => {
+	let finish;
+	const posted = await open(page, new Promise((r) => { finish = r; }));
+	await page.locator('#f-title').fill('Test');
+	await page.locator('[name="jpg"]').setInputFiles(file('a.jpg'));
+	await page.locator('#f-distance').fill('11 million');
+	await page.locator('button[type="submit"]').first().click();
+	await expect.poll(() => posted.length).toBe(1);
+	await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).length)).toBeGreaterThan(1);
+	await page.reload();
+	await expect(page.locator('#publish-status')).toContainText('Reconnecting');
+	await page.locator('#f-distance').fill('6,000');
+	finish();
+	await expect(page.locator('#publish-status')).toContainText('Published');
+	await expect(page.locator('#f-distance')).toHaveValue('6,000');
+});
+
 test('@ci ingest form: a half-typed date is not sent', async ({ page }) => {
 	const posted = await open(page);
 	const alerts = [];

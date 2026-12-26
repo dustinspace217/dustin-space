@@ -55,28 +55,28 @@
 					"filters": [
 						{
 							"name": "L",
-							"frames": 192,
-							"minutes": 504
+							"frames": 148,
+							"minutes": 375
 						},
 						{
 							"name": "R",
-							"frames": 68,
-							"minutes": 204
+							"frames": 56,
+							"minutes": 168
 						},
 						{
 							"name": "G",
-							"frames": 65,
-							"minutes": 195
+							"frames": 53,
+							"minutes": 159
 						},
 						{
 							"name": "B",
-							"frames": 89,
-							"minutes": 267
+							"frames": 63,
+							"minutes": 189
 						},
 						{
 							"name": "Hα",
-							"frames": 43,
-							"minutes": 310
+							"frames": 38,
+							"minutes": 270
 						}
 					]
 				},
@@ -269,28 +269,28 @@
 					"filters": [
 						{
 							"name": "L",
-							"frames": 126,
-							"minutes": 519
+							"frames": 137,
+							"minutes": 566
 						},
 						{
 							"name": "R",
-							"frames": 52,
-							"minutes": 198
+							"frames": 60,
+							"minutes": 226
 						},
 						{
 							"name": "G",
-							"frames": 52,
-							"minutes": 190
+							"frames": 56,
+							"minutes": 206
 						},
 						{
 							"name": "B",
-							"frames": 57,
-							"minutes": 211
+							"frames": 60,
+							"minutes": 220
 						},
 						{
 							"name": "Hα",
-							"frames": 59,
-							"minutes": 490
+							"frames": 66,
+							"minutes": 525
 						}
 					]
 				},

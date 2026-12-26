@@ -398,6 +398,7 @@ form.addEventListener('submit', async e => {
 	// own: what is in that field then belongs to another picture.
 	const saveError = mode === 'new-target' ? saveFormToLocalStorage(title) : '';
 	if (saveError) appendLog('warn', saveError);
+	checkLocalStorageRestore(); // an offer may have nothing left to fill
 
 	// abortPublish — restore the pre-submit UI and surface a reason when the POST
 	// fails before the job starts. Without this, a rejected upload left the publish

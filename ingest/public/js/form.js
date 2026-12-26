@@ -126,9 +126,13 @@ document.getElementById('f-date').value = today();
 // What belongs to one picture alone must not go out with the next one: an old
 // distance would pass every check. So these fields are emptied once a picture is
 // published. A job takes a while, and the next picture may already be typed in
-// by then: only what still reads as it was sent is emptied.
+// by then: what was typed since, or reads otherwise than it was sent, stays.
 // Fields that are switched off for a variant or revision are not sent.
 let sentFields = {};
+for (const id of ['f-distance', 'f-date', 'f-acquired']) {
+	// Typed again after sending: it is the next picture's, even if it reads the same.
+	document.getElementById(id).addEventListener('input', () => { delete sentFields[id]; });
+}
 function rememberPictureFields() {
 	sentFields = {};
 	for (const id of ['f-distance', 'f-date', 'f-acquired']) {
@@ -570,7 +574,7 @@ const SAVED_FIELDS = {
 function storageErrorMessage(err) {
 	let reason = `the browser reported "${err.message}".`;
 	if (err.name === 'QuotaExceededError') {
-		reason = `the browser's storage for this page is full. To make room, clear the site data for ${location.host} in the browser's settings, and they are saved with the next publish (clearing also removes the settings saved for earlier images).`;
+		reason = `the browser's storage for this page is full. To make room for the next pictures, clear the site data for ${location.host} in the browser's settings once this one is finished (that also removes the settings saved for earlier images).`;
 	} else if (err.name === 'SecurityError') {
 		reason = `the browser is blocking storage for this page. Allow site data for ${location.host} in the browser's settings, but finish this image first: the change needs a reload, and that can clear the form.`;
 	}
@@ -595,14 +599,15 @@ function readSettings() {
 
 // saveFormToLocalStorage — writes the form's settings to localStorage.
 // title — the key is derived from it. Called when Publish is pressed, so they are
-// there for another try even if the job fails.
+// there for another try even if the job fails. A place that is blank keeps what
+// was saved for it before, as Restore would have offered.
 // Returns '' when the save worked, or the message describing why it failed. The
 // message is also shown under the title; the publish handler repeats it in the
 // progress log, where the user is looking by then.
 function saveFormToLocalStorage(title) {
 	const settings = readSettings();
-	// A blank form is no reason to lose the settings of last time.
-	if (!hasSettings(settings) && hasSettings(readSaved(title))) return '';
+	const saved = readSaved(title) || {};
+	for (const name in settings) if (!settings[name].length && saved[name]) settings[name] = saved[name];
 
 	let message = '';
 	try {
@@ -629,13 +634,6 @@ function readSaved(title) {
 	}
 }
 
-// hasSettings — whether anything at all is filled in, in what readSettings returns
-// or in a saved copy (null when there is none).
-function hasSettings(state) {
-	return !!state && (Object.keys(SAVED_FIELDS).some(name => state[name])
-		|| ['tags', 'catalogs', 'filterRows'].some(name => state[name]?.length > 0));
-}
-
 // emptyPlaces — returns one function per place in the form that is still empty and
 // that the saved settings can fill; calling it fills that place. Each text field
 // counts on its own, and the tags, the catalogs and the filter rows each as one.
@@ -657,8 +655,9 @@ function emptyPlaces(state) {
 		}));
 	}
 
-	// A row that was added but left blank does not count as filled in.
-	const rowsBlank = [...document.querySelectorAll('#filter-rows input')].every(box => !box.value.trim());
+	// A row that was added but left blank does not count as filled in. Half a
+	// number, like "1e", reads as blank too, but is there on the screen.
+	const rowsBlank = [...document.querySelectorAll('#filter-rows input')].every(box => !box.value.trim() && !box.validity.badInput);
 	if (state.filterRows?.length && rowsBlank) places.push(() => {
 		document.getElementById('filter-rows').innerHTML = '';
 		filterCount = 0;
@@ -667,18 +666,18 @@ function emptyPlaces(state) {
 	return places;
 }
 
-// The title whose offer was dismissed: it is not made again for the same title.
-let dismissedTitle = '';
+// The key of the offer that was dismissed: it is not made again for that title.
+let dismissedKey = '';
 
-// checkLocalStorageRestore — called when the title field is left, and when a TIF
-// filled in the title. Shows the restore banner when settings are saved for this
+// checkLocalStorageRestore — called when the title field is left, when a TIF filled
+// in the title, and when Publish is pressed. Shows the restore banner when settings are saved for this
 // title and would fill something in.
 function checkLocalStorageRestore() {
 	const title = document.getElementById('f-title').value.trim();
-	const offer = title && title !== dismissedTitle && emptyPlaces(readSaved(title)).length > 0;
+	const offer = title && localStorageKey(title) !== dismissedKey && emptyPlaces(readSaved(title)).length > 0;
 	document.getElementById('restore-banner').classList.toggle('visible', !!offer);
 	if (offer) document.getElementById('restore-banner-text').textContent =
-		`Fill the empty fields with the settings saved for "${title}"? What is already filled in stays. Publishing replaces the saved settings.`;
+		`Fill the empty fields with the settings saved for "${title}"? What is already filled in stays.`;
 }
 
 // applyLocalStorageRestore — called by the "Restore" button in the restore banner.
@@ -690,13 +689,18 @@ function applyLocalStorageRestore() {
 	document.getElementById('restore-banner').classList.remove('visible');
 	// The copy can go between the offer and this click: clearing the site data, as
 	// the full-storage notice advises, removes it.
-	document.getElementById('storage-error').textContent = state ? '' : 'No saved settings could be read for this title.';
+	if (!state) document.getElementById('storage-error').textContent = 'No saved settings could be read for this title.';
 	emptyPlaces(state).forEach(fill => fill());
 }
 
 // dismissRestore — hides the restore banner without applying changes.
 // Called by the "Dismiss" button in the restore banner.
 function dismissRestore() {
-	dismissedTitle = document.getElementById('f-title').value.trim();
+	dismissedKey = localStorageKey(document.getElementById('f-title').value);
 	document.getElementById('restore-banner').classList.remove('visible');
 }
+
+// A notice under the title is about the title it was shown for.
+document.getElementById('f-title').addEventListener('input', () => {
+	document.getElementById('storage-error').textContent = '';
+});

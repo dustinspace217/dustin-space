@@ -108,6 +108,22 @@ test('@ci ingest form: the next picture, typed while a job runs, is left alone',
 	await expect(page.locator('#f-date')).toHaveValue('2026-12-10');
 });
 
+test('@ci ingest form: a value typed again for the next picture stays, even if it is the same', async ({ page }) => {
+	let finish;
+	const posted = await open(page, new Promise((r) => { finish = r; }));
+	await page.locator('#f-title').fill('Test');
+	await page.locator('[name="jpg"]').setInputFiles(file('a.jpg'));
+	await page.locator('#f-distance').fill('11 million');
+	await page.locator('#f-acquired').fill('2026-12-20');
+	await page.locator('button[type="submit"]').first().click();
+	await expect.poll(() => posted.length).toBe(1);
+	await page.locator('#f-acquired').fill('2026-12-19');
+	await page.locator('#f-acquired').fill('2026-12-20');
+	finish();
+	await expect(page.locator('#f-distance')).toHaveValue('');
+	await expect(page.locator('#f-acquired')).toHaveValue('2026-12-20');
+});
+
 test('@ci ingest form: a rejected upload does not pass for the job that still runs', async ({ page }) => {
 	let finish;
 	const posted = await open(page, new Promise((r) => { finish = r; }));
@@ -145,7 +161,7 @@ test('@ci ingest form: after a reload during a job, only what was sent is emptie
 	await expect(page.locator('#publish-status')).toContainText('Reconnecting');
 	// A browser may bring back what was in the form: the old picture's last night,
 	// and a distance already typed for the next one.
-	await page.locator('#f-acquired').fill('2026-12-20');
+	await page.evaluate(() => { document.getElementById('f-acquired').value = '2026-12-20'; });
 	await page.locator('#f-distance').fill('6,000');
 	finish();
 	await expect(page.locator('#f-acquired')).toHaveValue('');

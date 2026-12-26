@@ -31,7 +31,8 @@ const { getConfig }    = require('./config');
 const execLib = require('./exec');
 const { jobEmit, isCancelled, CancelledError, withImagesMutex } = require('./jobs');
 const { raToStr, decToStr } = require('./coordinates');
-const { parseXisfWcs, isWcsDegenerate, solveWithAstrometry, skyToPixelFrac, buildAnnotations } = require('./platesolve');
+const platesolveLib = require('./platesolve');
+const { parseXisfWcs, isWcsDegenerate, skyToPixelFrac, buildAnnotations } = platesolveLib;
 const { simbadSearch }      = require('./simbad');
 const { loadCatalog, lookupSize } = require('./catalog');
 const { SUN, parse: parseDistance, display: displayDistance } = require('../public/js/distance');
@@ -96,6 +97,23 @@ function isDay(text) {
 }
 
 /**
+ * allSettledOrThrow — like Promise.all, but a failure waits until the others have
+ * finished too. The job's clean-up runs right after: a branch still at work would
+ * leave a file behind it, and log lines after the job's last one.
+ *
+ * @param {Promise[]} branches
+ * @param {function} [onFailure] — called at once when a branch fails
+ * @returns {Promise<Array>} their results in order; throws the first failure
+ */
+async function allSettledOrThrow(branches, onFailure = () => {}) {
+	let failure = null;
+	const results = await Promise.all(branches.map(branch =>
+		branch.catch(err => { failure = failure || { err }; onFailure(); })));
+	if (failure) throw failure.err;
+	return results;
+}
+
+/**
  * runPipeline — process one ingest job end-to-end.
  *
  * @param {string} jobId — UUID string from POST /api/process
@@ -130,6 +148,7 @@ async function runPipeline(jobId, files, body, deps) {
 	// read 3 and keep the tests skipped); it's normalized to {} on the next line.
 	deps = deps || {};
 	const getImageDimensions   = deps.getImageDimensions   || imagesLib.getImageDimensions;
+	const solveWithAstrometry  = deps.solveWithAstrometry  || platesolveLib.solveWithAstrometry;
 	const generatePreviewWebp  = deps.generatePreviewWebp  || imagesLib.generatePreviewWebp;
 	const generateThumbWebp    = deps.generateThumbWebp    || imagesLib.generateThumbWebp;
 	const generateDzi          = deps.generateDzi          || imagesLib.generateDzi;
@@ -400,8 +419,12 @@ async function runPipeline(jobId, files, body, deps) {
 		//   webpBranch: preview WebP + thumbnail WebP in parallel
 		// The branches are joined before DZI generation.
 
+		let anyFailed = false;
+
 		// --- sky branch (plate-solve + Simbad) ---
 		const skyBranch = (async () => {
+			// The solving stops when the user cancels, or when the job has failed anyway.
+			const stopped = () => isCancelled(jobId) || anyFailed;
 			let wcs = null;
 			let imgW = null, imgH = null;
 			let annotations = [];
@@ -465,11 +488,11 @@ async function runPipeline(jobId, files, body, deps) {
 									imgW, imgH,
 									fovHint,
 									msg => prog(msg),
-									() => isCancelled(jobId)
+									stopped
 								);
 								if (wcs) {
 									ok(`astrometry.net solve: RA=${wcs.ra_deg.toFixed(4)}° Dec=${wcs.dec_deg.toFixed(4)}° scale=${wcs.pixScaleArcsec.toFixed(2)}"/px`);
-								} else {
+								} else if (!stopped()) {
 									warn('astrometry.net could not solve the field.');
 								}
 							} catch (err) {
@@ -494,7 +517,7 @@ async function runPipeline(jobId, files, body, deps) {
 				annotationsStatus = 'wcs_degenerate';
 			}
 
-			if (wcs && doSimbad && !wcsDegenerate) {
+			if (wcs && doSimbad && !wcsDegenerate && !stopped()) {
 				step('Querying Simbad for objects in field of view...');
 				const effImgW = imgW || 6000;
 				const effImgH = imgH || 4000;
@@ -603,14 +626,14 @@ async function runPipeline(jobId, files, body, deps) {
 			// three read the same JPG but write to different outputs. vips is safe here.
 			// The 1200px rendition (W6) is the small member of the detail-hero srcset
 			// so phones don't download the full 2400px hero.
-			await Promise.all([
+			await allSettledOrThrow([
 				generatePreviewWebp(jpgFile.path, previewTmpPath),
 				generatePreview1200Webp(jpgFile.path, preview1200TmpPath),
 				// Revisions don't need a new thumbnail — the variant's existing
 				// thumbnail stays. But we generate one anyway in case the user
 				// wants to update it (it's cheap and avoids a missing file).
 				generateThumbWebp(jpgFile.path, thumbTmpPath),
-			]);
+			], () => { anyFailed = true; }); // no need to go on solving
 			ok('WebP preview (2400 + 1200) + thumbnail generated');
 
 			// W6: read the REAL pixel dimensions of the generated 2400px preview so
@@ -627,7 +650,7 @@ async function runPipeline(jobId, files, body, deps) {
 		})();
 
 		// Join both branches.
-		const [skyResult, webpResult] = await Promise.all([skyBranch, webpBranch]);
+		const [skyResult, webpResult] = await allSettledOrThrow([skyBranch, webpBranch], () => { anyFailed = true; });
 		const { wcs, imgW, imgH, annotations, annotationsStatus } = skyResult;
 		const { previewPath, preview1200Path, thumbPath, previewWidth, previewHeight } = webpResult;
 

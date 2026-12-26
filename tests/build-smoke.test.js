@@ -327,3 +327,28 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 		fs.rmSync(siteDir, { recursive: true, force: true });
 	}
 });
+
+test('build smoke: a picture without deep-zoom tiles shows its preview', { skip: skipReason, timeout: 180000 }, () => {
+	// No published picture is like this, so the site is built from a copy in which
+	// one is (issue #220). Its own folder, because the data file must differ.
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dustin-no-tiles-'));
+	try {
+		for (const name of ['.eleventy.js', 'package.json', 'lib', 'src']) fs.cpSync(path.join(REPO_ROOT, name), path.join(root, name), { recursive: true });
+		fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
+		const file = path.join(root, 'src/_data/images.json');
+		const images = JSON.parse(fs.readFileSync(file, 'utf8'));
+		const image = images.find(i => i.published !== false && i.variants.length === 1 && i.variants[0].preview_url && i.variants[0].dzi_url);
+		Object.assign(image.variants[0], { dzi_url: null, annotated_dzi_url: null, full_url: null });
+		fs.writeFileSync(file, JSON.stringify(images));
+		const result = spawnSync('npx', ['@11ty/eleventy', '--quiet'], { cwd: root, timeout: 120000, encoding: 'utf8' });
+		assert.equal(result.status, 0, result.stderr);
+
+		const html = fs.readFileSync(path.join(root, '_site/gallery', image.slug, 'index.html'), 'utf8');
+		const hero = html.match(/<div class="image-hero-wrap[\s\S]*?<!-- \/\.image-hero-wrap -->|<div class="image-hero-wrap[\s\S]*?<\/div>/)[0];
+		assert.match(hero, new RegExp(`<img\\s[^>]*src="${image.variants[0].preview_url}"[^>]*fetchpriority="high"`));
+		assert.ok(!hero.includes('✦'), 'no placeholder where the picture should be');
+		assert.ok(!hero.includes('zoom-trigger'), 'nothing to zoom into');
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
+});

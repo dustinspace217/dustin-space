@@ -297,10 +297,12 @@ function startAddRevision(slug, variantId) {
 }
 
 // enablePictureFields — the distance belongs to the target, and a revision uses
-// its variant's exposures. What the pipeline would ignore can't be filled in.
+// its variant's exposures and sky position. What the pipeline would ignore can't be filled in.
 function enablePictureFields(distance, acquired) {
 	document.getElementById('f-distance').disabled = !distance;
-	document.getElementById('f-acquired').disabled = !acquired;
+	for (const id of ['f-acquired', 'f-ra', 'f-dec', 'f-fov-manual']) document.getElementById(id).disabled = !acquired;
+	dropTifRead();   // it was chosen for the other kind of picture
+	fillPresetFov(); // the equipment may have been chosen while the field was off
 }
 
 // showModeBanner — displays the amber mode banner above the form.

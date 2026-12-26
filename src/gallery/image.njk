@@ -193,10 +193,11 @@ layout: "layouts/base.njk"
 				</button>
 			{% endif %}
 
-		{% elif isMulti and heroSrcForLD %}
+		{% elif heroSrcForLD %}
 			<!--
-				Multi-variant: static hero image for LCP and visual context.
-				Each variant section below has its own zoom trigger.
+				Static hero image: a single-variant picture published without deep-zoom
+				tiles, or a multi-variant one, whose variant sections below each have
+				their own zoom trigger.
 			-->
 			<img
 				src="{{ heroSrcForLD }}"

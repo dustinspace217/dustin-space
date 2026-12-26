@@ -53,10 +53,17 @@ let cache = null;
  * loadGallery — read images.json from disk and store in the cache.
  *
  * @returns {Array} the parsed images array
- * @throws {Error} if images.json can't be read or parsed
+ * @throws {Error} if images.json can't be read or parsed; the message names the file
  */
 function loadGallery() {
-	cache = JSON.parse(fs.readFileSync(IMAGES_JSON, 'utf8'));
+	const text = fs.readFileSync(IMAGES_JSON, 'utf8');
+	try {
+		cache = JSON.parse(text);
+	} catch (err) {
+		// The parser gives only a position. The file is sometimes edited by hand, so
+		// say which file has the typo.
+		throw new Error(`${IMAGES_JSON} is not valid JSON: ${err.message}`);
+	}
 	return cache;
 }
 

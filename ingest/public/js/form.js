@@ -527,13 +527,36 @@ function localStorageKey(title) {
 	return 'ingest-form-' + title.toLowerCase().trim();
 }
 
+// storageErrorMessage — turns a failed localStorage write into text the user can
+// act on. err — whatever setItem (or reading window.localStorage) threw.
+// Returns one string, used both beside the title and in the progress log.
+// The two named cases have different remedies. Neither remedy says to reload
+// now: a reload can clear the form, which is the only copy of these settings.
+function storageErrorMessage(err) {
+	let reason = `the browser reported "${err.message}".`;
+	if (err.name === 'QuotaExceededError') {
+		reason = `the browser's storage for this page is full. To make room, clear the site data for ${location.host} in the browser's settings, then click in the Title field and out again to save (clearing also removes the settings saved for earlier images).`;
+	} else if (err.name === 'SecurityError') {
+		reason = `the browser is blocking storage for this page. Allow site data for ${location.host} in the browser's settings, but finish this image first: the change needs a reload, and that can clear the form.`;
+	}
+	return `Equipment and filter settings were not saved for next time: ${reason} The form is unchanged and publishing still works.`;
+}
+
 // saveFormToLocalStorage — serialises the saveable form fields and writes them
 // to localStorage under the key derived from the title.
 // title — the current title field value (used to build the key).
 // Called on 'done' (successful publish) and also on title blur so partial work
 // is saved even if the user never finishes.
+// Returns '' when the save worked (or there was no title to save under), or the
+// message describing why it failed. The message is also shown under the title;
+// the publish handler repeats it in the progress log, where the user is looking
+// by then.
 function saveFormToLocalStorage(title) {
-	if (!title) return;
+	if (!title) {
+		// Nothing to save, so a notice about an earlier title no longer applies.
+		document.getElementById('storage-error').textContent = '';
+		return '';
+	}
 
 	// Gather filter rows — each row has three inputs: filterName, filterFrames, filterMinutes.
 	const filterRows = [];
@@ -569,9 +592,16 @@ function saveFormToLocalStorage(title) {
 		filterRows,
 	};
 
+	let message = '';
 	try {
 		localStorage.setItem(localStorageKey(title), JSON.stringify(state));
-	} catch (err) { console.warn('[form] localStorage save failed:', err.message); }
+	} catch (err) {
+		console.warn('[form] localStorage save failed:', err.message);
+		message = storageErrorMessage(err);
+	}
+	// Written on success too, so an old failure notice goes away once a save works.
+	document.getElementById('storage-error').textContent = message;
+	return message;
 }
 
 // checkLocalStorageRestore — called on title input blur (onblur="checkLocalStorageRestore()").
@@ -583,7 +613,15 @@ function checkLocalStorageRestore() {
 	if (!title) { banner.classList.remove('visible'); return; }
 
 	const key   = localStorageKey(title);
-	const saved = localStorage.getItem(key);
+	let saved = null;
+	try {
+		saved = localStorage.getItem(key);
+	} catch (err) {
+		// Blocked storage throws on reads too. Nothing can be offered, so carry on
+		// as if nothing was saved; the save that runs on this same blur (bottom of
+		// this file) hits the same block and tells the user.
+		console.warn('[form] localStorage read failed:', err.message);
+	}
 	if (!saved) { banner.classList.remove('visible'); return; }
 
 	// Show the banner with the title name for clarity.
@@ -608,7 +646,12 @@ function applyLocalStorageRestore() {
 		state = null;
 	}
 
-	if (!state) return;
+	if (!state) {
+		// The copy can go between the offer and this click: clearing the site data,
+		// as the full-storage notice advises, removes it.
+		document.getElementById('storage-error').textContent = 'No saved settings could be read for this title.';
+		return;
+	}
 
 	// Helper: set a text input value if the key exists in state.
 	const set = (id, val) => {
@@ -675,6 +718,5 @@ function dismissRestore() {
 // Also save on every title blur (not just successful publishes) so partial
 // work is preserved even if the user never finishes a run.
 document.getElementById('f-title').addEventListener('blur', () => {
-	const title = document.getElementById('f-title').value.trim();
-	if (title) saveFormToLocalStorage(title);
+	saveFormToLocalStorage(document.getElementById('f-title').value.trim());
 });

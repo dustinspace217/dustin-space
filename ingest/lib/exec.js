@@ -43,13 +43,16 @@ function run(cmd, args, opts = {}) {
  *
  * @param {string} cmd  — path to the binary
  * @param {string[]} args — argument array
- * @param {object} [opts] — optional execFile options
+ * @param {object} [opts] — optional execFile options, plus onStderr: a function
+ *                          that receives the stderr text of a successful run, which
+ *                          is dropped otherwise
  * @returns {Promise<string>} stdout on success
  * @throws {Error} with stderr content on non-zero exit
  */
-async function runOrThrow(cmd, args, opts = {}) {
+async function runOrThrow(cmd, args, { onStderr, ...opts } = {}) {
 	const { stdout, stderr, error } = await run(cmd, args, opts);
 	if (error) throw new Error(stderr || error.message);
+	if (onStderr) onStderr(stderr);
 	return stdout;
 }
 

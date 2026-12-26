@@ -163,6 +163,10 @@ function connectToJob(jobId, rejoining) {
 	try { sessionStorage.setItem(ACTIVE_JOB_KEY, jobId); } catch (err) {
 		console.warn('[pipeline] sessionStorage unavailable:', err.message);
 	}
+	// Shown only now: cancelJob() needs the job ID, so during the upload a click
+	// would do nothing. Enabled again too, as an earlier cancel may have disabled it.
+	btnCancel.disabled = false;
+	btnCancel.classList.add('visible');
 
 	if (rejoining) {
 		rememberPictureFields();
@@ -171,8 +175,6 @@ function connectToJob(jobId, rejoining) {
 		// We deliberately do NOT startElapsedTimer() — the true start time was lost
 		// with the previous page, so a timer from now would be misleading.
 		btnPublish.disabled = true;
-		btnCancel.disabled = false;
-		btnCancel.classList.add('visible');
 		panel.classList.add('visible');
 		logEl.innerHTML = '';
 		resetProgress();
@@ -269,12 +271,26 @@ function connectToJob(jobId, rejoining) {
 
 		} else if (event.type === 'done') {
 			if (event.slug) {
-				// Save form state to localStorage on successful publish.
+				// pushed is false when "Commit and push" was off or the push failed: the
+				// image is saved on this computer, and nothing confirms it is online.
+				const online = event.pushed !== false;
+				// otherBranch is set when the push went to a branch other than main, the
+				// only one the live site is built from.
+				appendLog('done', !online
+					? `Done! Image "${event.title}" is saved on this computer as /${event.slug}/, but not pushed.`
+					: event.otherBranch
+						? `Done! Image "${event.title}" was pushed to the branch "${event.otherBranch}". The live site does not show it until that branch is merged into main.`
+						: `Done! Image "${event.title}" published as /${event.slug}/`);
+				// Save form state to localStorage once the image is saved.
 				// Uses the title as the key so the same setup can be restored next time.
-				saveFormToLocalStorage(document.getElementById('f-title').value.trim());
+				// Runs after the "Done" line because a failed save fills the notice under
+				// the title and adds a warning here; announced first, either could read as
+				// the publish having failed.
+				const saveError = saveFormToLocalStorage(document.getElementById('f-title').value.trim());
+				if (saveError) appendLog('warn', saveError);
 				clearPictureFields();
-				appendLog('done', `Done! Image "${event.title}" published as /${event.slug}/`);
-				statusEl.textContent = '✓ Published';
+				statusEl.textContent = !online ? 'Saved, not pushed'
+					: event.otherBranch ? `Pushed to ${event.otherBranch}, not the live site` : '✓ Published';
 
 				// Refresh the browse panel so the new entry appears immediately.
 				// loadGallery() is defined in browse.js (loaded after this file).
@@ -356,11 +372,8 @@ form.addEventListener('submit', async e => {
 	fd.delete('tags');
 	fd.set('tags', tagValues.join(','));
 
-	// Disable publish, show cancel, reset progress bar. Reset the cancel button's
-	// disabled state too — a prior cancelled run may have left it disabled.
+	// Disable publish, reset progress bar. connectToJob() shows Cancel later.
 	btnPublish.disabled = true;
-	btnCancel.disabled = false;
-	btnCancel.classList.add('visible');
 	statusEl.textContent = 'Uploading files...';
 	panel.classList.add('visible');
 	logEl.innerHTML = '';
@@ -375,7 +388,6 @@ form.addEventListener('submit', async e => {
 		appendLog('error', message);
 		statusEl.textContent = 'Publish failed';
 		btnPublish.disabled = false;
-		btnCancel.classList.remove('visible');
 		stopElapsedTimer();
 	}
 

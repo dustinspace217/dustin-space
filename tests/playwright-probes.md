@@ -80,6 +80,14 @@ Last run 2026-09-02 against `npm start` on 127.0.0.1:8080 — 4 passed in 2.7 s.
 The caption assertion was red-proofed by expecting `24th sub tonight` and
 watching the live probe fail with the real `23rd sub tonight`, then restored.
 
+## Ingest page storage failures (`ingest-storage.spec.js`)
+
+Ten `@ci` probes load `ingest/public` from disk with a faked API, most of them
+with `localStorage` full, blocked or failing (issue #131). Two check that an image that was
+not pushed, or was pushed to another branch than `main`, is not called published, one that
+Cancel appears only once there is a job to cancel. They need no ingest server. Run them
+with `--grep "ingest:"`.
+
 ## Running them locally
 
 Playwright is installed via the root devDependency, so `npm ci` (or `npm install`)

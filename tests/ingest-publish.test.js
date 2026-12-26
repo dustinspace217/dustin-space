@@ -221,7 +221,7 @@ test('ingest: refuses to publish another capture’s JSON without its uncommitte
 				assert.ok(fs.existsSync(path.join(f.galleryDir, `image-b-${suffix}`)), 'B stays available locally');
 			}
 			assert.equal(git(f.root, ['rev-parse', 'HEAD']), originalHead, 'refusal makes no commit');
-			assert.deepEqual(calls, ['ls-tree'], 'refusal precedes git add, commit, and push');
+			assert.deepEqual(calls, ['rev-parse', 'ls-tree'], 'refusal precedes git add, commit, and push');
 			assert.equal(git(f.root, ['diff', '--cached', '--name-only']).trim(), 'unrelated.txt');
 			assert.equal(git(f.root, ['show', ':unrelated.txt']), 'staged change');
 			assert.deepEqual(f.gallery.loadGallery().map(target => target.slug).sort(), ['image-a', 'image-b']);
@@ -304,7 +304,7 @@ test('ingest: a timed-out local git command releases the mutex for the next writ
 		},
 	});
 	assert.match(failed.error, /git commit ETIMEDOUT/);
-	assert.deepEqual(calls, ['ls-tree', 'add', 'commit'], 'a timed-out commit must never push');
+	assert.deepEqual(calls, ['rev-parse', 'ls-tree', 'add', 'commit'], 'a timed-out commit must never push');
 	assert.equal(git(f.root, ['rev-parse', 'HEAD']), originalHead);
 	const next = await f.run({ mode: 'new-target', slug: 'image-b', dzi: 'false' });
 	assert.equal(next.error, undefined, 'a rejected mutex operation must not stall later writes');
@@ -374,4 +374,410 @@ test('ingest: a variant has its own last night; a revision has none, and needs n
 	assert.equal(wide.date, '2026-09-04');
 	assert.equal(hoo.revisions[0].date, '2026-09-04');
 	assert.equal('acquired' in hoo.revisions[0], false);
+});
+
+test('ingest: cancelling during the tile upload publishes nothing and names the leftover tiles', async t => {
+	const f = fixture(t);
+	// The fixture loads its own copy of the job store. This flag is what the
+	// Cancel button's route sets and what the pipeline checks between steps.
+	const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+	const result = await f.run({ mode: 'new-target', slug: 'nebula' }, 'image', {
+		uploadDziToR2: async () => {
+			for (const job of jobs.values()) job.cancelled = true;
+			return { uploadedKeys: ['nebula.dzi', 'nebula_files/0/0_0.webp'], failed: [] };
+		},
+	});
+	assert.equal(result.cancelled, true);
+	assert.equal(result.slug, null);
+	assert.deepEqual(JSON.parse(fs.readFileSync(f.imagesPath, 'utf8')), [], 'a cancelled image must not reach images.json');
+	assert.deepEqual(fs.readdirSync(f.galleryDir), [], 'no finished or temporary WebP may be left behind');
+	// The pipeline does not delete tiles it already uploaded, so this warning is
+	// how the owner learns what to remove.
+	const warning = result.events.find(event => event.type === 'warn' && /orphaned/.test(event.message));
+	assert.match(warning.message, /2 tile object.*nebula\.dzi.*nebula_files\//s);
+});
+
+test('ingest: a failed images.json write removes its WebPs, so the same slug can be retried', async t => {
+	const f = fixture(t);
+	// A folder where the writer puts its temporary file makes the real write fail
+	// after the WebPs were moved into place, as a full disk would.
+	const blocker = `${f.imagesPath}.tmp`;
+	fs.mkdirSync(blocker);
+	const failed = await f.run({ mode: 'new-target', slug: 'nebula' });
+	assert.match(failed.error, /EISDIR/);
+	assert.deepEqual(fs.readdirSync(f.galleryDir), []);
+	assert.deepEqual(JSON.parse(fs.readFileSync(f.imagesPath, 'utf8')), []);
+
+	fs.rmdirSync(blocker);
+	const retried = await f.run({ mode: 'new-target', slug: 'nebula' });
+	assert.equal(retried.error, undefined, retried.error);
+	assert.equal(f.gallery.loadGallery()[0].slug, 'nebula');
+});
+
+test('ingest: only a revision marked final replaces the image visitors see', async t => {
+	const f = fixture(t);
+	const revise = (revisionId, isFinal) => f.run({ mode: 'add-revision', parentSlug: 'nebula',
+		parentVariantId: 'default', revisionId, isFinal }, revisionId);
+	const shown = () => {
+		const { thumbnail, preview_url, preview_1200_url, dzi_url } = f.gallery.loadGallery()[0].variants[0];
+		return { thumbnail, preview_url, preview_1200_url, dzi_url };
+	};
+	const urls = prefix => ({
+		thumbnail: `/assets/img/gallery/${prefix}-thumb.webp`,
+		preview_url: `/assets/img/gallery/${prefix}-preview.webp`,
+		preview_1200_url: `/assets/img/gallery/${prefix}-preview-1200.webp`,
+		dzi_url: `https://tiles.dustin.space/${prefix}.dzi`,
+	});
+	assert.equal((await f.run({ mode: 'new-target', slug: 'nebula' })).error, undefined);
+
+	assert.equal((await revise('draft', 'false')).error, undefined);
+	assert.deepEqual(shown(), urls('nebula'), 'a draft must not change the published image');
+
+	for (const id of ['v2', 'v3']) {
+		assert.equal((await revise(id, 'true')).error, undefined);
+		assert.deepEqual(shown(), urls(`nebula-default-${id}`));
+	}
+	const finals = f.gallery.loadGallery()[0].variants[0].revisions.map(r => [r.id, r.is_final]);
+	assert.deepEqual(finals, [['v3', true], ['v2', false], ['draft', false]]);
+});
+
+test('ingest: typed coordinates and filter rows reach the entry unchanged', async t => {
+	const f = fixture(t);
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', dzi: 'false',
+		// 0 is a real position (the equinox, the equator), not a missing one.
+		ra_deg: '0', dec_deg: '0',
+		// The middle row was added but left without a name. Dropping it must not
+		// shift the last row's numbers onto another filter.
+		filterName: ['Ha', '', 'OIII'], filterFrames: ['40', '99', '25'], filterMinutes: ['200', '999', '125'],
+	});
+	assert.equal(result.error, undefined, result.error);
+	const [variant] = f.gallery.loadGallery()[0].variants;
+	assert.deepEqual([variant.sky.ra_deg, variant.sky.dec_deg], [0, 0]);
+	// The form has no field-of-view inputs, only a hint for the plate solver, so
+	// without a plate solution the entry carries no field of view.
+	assert.deepEqual([variant.sky.fov_w, variant.sky.fov_h], [null, null]);
+	assert.deepEqual(variant.acquisition.filters, [
+		{ name: 'Ha', frames: 40, minutes: 200 },
+		{ name: 'OIII', frames: 25, minutes: 125 },
+	]);
+});
+
+// Starts a git repository holding the fixture's images.json, plus a runOrThrow
+// that records each git step, never contacts a remote, and calls onStep(name)
+// first so a test can press Cancel at that moment. branch is the one checked out.
+// Returns { calls, runOrThrow }.
+function gitFixture(f, onStep = () => {}, branch = 'main') {
+	git(f.root, ['init', '--quiet', '-b', branch]);
+	git(f.root, ['add', 'src/_data/images.json']);
+	git(f.root, ['commit', '--quiet', '-m', 'Fixture']);
+	const calls = [];
+	return { calls, runOrThrow: async (command, args) => {
+		assert.equal(command, 'git');
+		assert.deepEqual(args.slice(0, 2), ['-C', f.root]);
+		calls.push(args[2]);
+		onStep(args[2]);
+		return args[2] === 'push' ? '' : git(f.root, args.slice(2));
+	} };
+}
+
+test('ingest: a cancel before the commit publishes nothing and says what is left', async t => {
+	const cases = [['build', true, []], ['build', false, []], ['ls-tree', true, ['rev-parse', 'ls-tree']]];
+	for (const [timing, buildOk, expectedCalls] of cases) {
+		await t.test(`cancel during ${timing}${buildOk ? '' : ', which then fails'}`, async sub => {
+			const f = fixture(sub);
+			const serverLog = sub.mock.method(console, 'warn', () => {});
+			const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+			let pressed = false; // Cancel is pressed once, so the retry below can finish.
+			const cancelAt = step => {
+				if (step !== timing || pressed) return;
+				pressed = true;
+				for (const job of jobs.values()) job.cancelled = true;
+			};
+			const repo = gitFixture(f, cancelAt);
+			const head = git(f.root, ['rev-parse', 'HEAD']);
+			const form = { mode: 'new-target', slug: 'nebula', gitpush: 'true' };
+			const result = await f.run(form, 'image', {
+				validateBuild: async () => { cancelAt('build'); return { ok: buildOk, error: 'made-up build error' }; },
+				runOrThrow: repo.runOrThrow,
+			});
+			assert.equal(result.cancelled, true);
+			assert.equal(result.slug, null);
+			assert.deepEqual(repo.calls, expectedCalls, 'no git add, commit or push');
+			assert.equal(git(f.root, ['rev-parse', 'HEAD']), head);
+
+			// The entry was written before the build, so the user must be told.
+			const left = ['nebula-preview.webp', 'nebula-preview-1200.webp', 'nebula-thumb.webp'].map(name => path.join(f.galleryDir, name));
+			const warning = result.events.find(event => event.type === 'warn' && event.message.includes(f.imagesPath));
+			assert.ok(warning, 'the leftover entry must be reported');
+			assert.ok(warning.message.includes('"nebula"'));
+			for (const file of left) assert.ok(warning.message.includes(file));
+			// The page may be closed by then, so the server log must have it as well.
+			assert.ok(serverLog.mock.calls.some(call => call.arguments[0].includes(warning.message)));
+			assert.equal(result.events.some(event => /made-up build error/.test(event.message)), !buildOk);
+
+			// Another image is refused, and the advice must not be only to commit this one.
+			const other = await f.run({ ...form, slug: 'other' }, 'other', { validateBuild: async () => ({ ok: true }), runOrThrow: repo.runOrThrow });
+			assert.match(other.error, /other unpublished captures.*if you cancelled that image, remove its entry/s);
+			for (const name of fs.readdirSync(f.galleryDir).filter(name => name.startsWith('other'))) fs.unlinkSync(path.join(f.galleryDir, name));
+
+			// Following that message must be enough to publish the same slug again.
+			fs.writeFileSync(f.imagesPath, '[]');
+			for (const file of left) fs.unlinkSync(file);
+			f.remote.clear();
+			const retried = await f.run(form, 'image', { validateBuild: async () => ({ ok: true }), runOrThrow: repo.runOrThrow });
+			assert.equal(retried.error, undefined, retried.error);
+			assert.equal(retried.slug, 'nebula');
+		});
+	}
+});
+
+test('ingest: a cancel after the commit has started is reported as too late', async t => {
+	for (const timing of ['commit', 'push']) {
+		await t.test(`cancel during ${timing}`, async sub => {
+			const f = fixture(sub);
+			const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+			const repo = gitFixture(f, step => { if (step === timing) for (const job of jobs.values()) job.cancelled = true; });
+			const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true', dzi: 'false' }, 'image', {
+				validateBuild: async () => ({ ok: true }), runOrThrow: repo.runOrThrow,
+			});
+			assert.deepEqual(repo.calls, ['rev-parse', 'ls-tree', 'add', 'commit', 'push']);
+			assert.equal(result.pushed, true, 'without this the page would say "Saved, not pushed"');
+			assert.equal(result.otherBranch, undefined, 'main is the live site');
+			assert.equal(result.slug, 'nebula');
+			assert.ok(result.events.some(event => event.type === 'warn' && /cancel came too late.*pushed and will go live/.test(event.message)));
+		});
+	}
+});
+
+test('ingest: a late cancel with a failed push says the image will still go online', async t => {
+	const f = fixture(t);
+	const serverLog = t.mock.method(console, 'warn', () => {});
+	const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+	const repo = gitFixture(f, step => {
+		if (step !== 'push') return;
+		for (const job of jobs.values()) job.cancelled = true;
+		throw new Error('made-up network failure');
+	});
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true', dzi: 'false' }, 'image', {
+		validateBuild: async () => ({ ok: true }), runOrThrow: repo.runOrThrow,
+	});
+	assert.equal(result.slug, 'nebula');
+	assert.equal(result.pushed, false, 'the page must not say "Published"');
+	assert.ok(serverLog.mock.calls.some(call => /Git push failed: made-up network failure/.test(call.arguments[0])));
+	assert.ok(result.events.some(event => event.type === 'warn'
+		&& /cancel came too late.*push failed, so the next publish or "git push" will put it online/.test(event.message)));
+});
+
+test('ingest: a late cancel with "Commit and push" off says that nothing was pushed', async t => {
+	const f = fixture(t);
+	const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'false' }, 'image', {
+		addTarget: async (...args) => {
+			await f.gallery.addTarget(...args);
+			for (const job of jobs.values()) job.cancelled = true;
+		},
+	});
+	assert.equal(result.slug, 'nebula');
+	assert.equal(result.pushed, false);
+	assert.ok(result.events.some(event => event.type === 'warn' && /cancel came too late.*saved on this computer and nothing was pushed/.test(event.message)));
+});
+
+test('ingest: cancelling a final revision names every field it changed on the variant', async t => {
+	for (const isFinal of ['true', 'false']) {
+		await t.test(`isFinal ${isFinal}`, async sub => {
+			const f = fixture(sub);
+			sub.mock.method(console, 'warn', () => {});
+			assert.equal((await f.run({ mode: 'new-target', slug: 'nebula' })).error, undefined);
+			const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+			const result = await f.run({ mode: 'add-revision', parentSlug: 'nebula', parentVariantId: 'default',
+				revisionId: 'v2', isFinal, gitpush: 'true' }, 'v2', {
+				validateBuild: async () => { for (const job of jobs.values()) job.cancelled = true; return { ok: true }; },
+			});
+			assert.equal(result.cancelled, true);
+			const warning = result.events.find(event => event.type === 'warn' && event.message.includes(f.imagesPath));
+			assert.match(warning.message, /revision "v2" of variant "default" of "nebula"/);
+			assert.equal(/earlier picture and deep-zoom fields.*set is_final back to true/.test(warning.message), isFinal === 'true');
+		});
+	}
+});
+
+test('ingest: the cancel route promises only what the pipeline can still do', async t => {
+	const express = require('../ingest/node_modules/express');
+	const { jobs } = require('../ingest/lib/jobs');
+	const upload = { fields: () => (req, res, next) => next() };
+	const app = express().use('/api', require('../ingest/routes/process')({ upload, runPipeline: async () => {} }));
+	const server = app.listen(0, '127.0.0.1');
+	t.after(() => { server.close(); jobs.delete('job-1'); });
+	await new Promise(resolve => server.once('listening', resolve));
+	jobs.set('job-1', { events: [], listeners: [], status: 'running', cancelled: false });
+	const response = await fetch(`http://127.0.0.1:${server.address().port}/api/jobs/job-1`, { method: 'DELETE' });
+	assert.equal(response.status, 200);
+	assert.equal(jobs.get('job-1').cancelled, true);
+	assert.match(jobs.get('job-1').events.join(''), /"type":"cancelled".*Cancel requested/);
+});
+
+test('ingest: a failure while moving the WebPs into place removes the ones already moved', async t => {
+	const f = fixture(t);
+	// No 1200px temporary file, so the second of the three renames fails.
+	const failed = await f.run({ mode: 'new-target', slug: 'nebula' }, 'image', { generatePreview1200Webp: async () => {} });
+	assert.match(failed.error, /ENOENT/);
+	assert.deepEqual(fs.readdirSync(f.galleryDir), []);
+	const retried = await f.run({ mode: 'new-target', slug: 'nebula' });
+	assert.equal(retried.error, undefined, retried.error);
+});
+
+test('ingest: files a failed job could not clean up are named on the page', async t => {
+	const f = fixture(t);
+	for (const method of ['warn', 'error']) t.mock.method(console, method, () => {});
+	// The second of the three renames fails, and then so does deleting the first file.
+	const stuck = path.join(f.galleryDir, 'nebula-preview.webp');
+	const { rmSync } = fs;
+	t.mock.method(fs, 'rmSync', (target, options) => {
+		if (target === stuck) throw new Error('made-up delete failure');
+		return rmSync(target, options);
+	});
+	const failed = await f.run({ mode: 'new-target', slug: 'nebula' }, 'image', { generatePreview1200Webp: async () => {} });
+	assert.match(failed.error, /ENOENT/, 'the first error stays the reported one');
+	const warnings = failed.events.filter(event => event.type === 'warn').map(event => event.message);
+	assert.ok(warnings.some(text => text.includes(stuck) && text.includes('made-up delete failure')));
+	assert.ok(warnings.some(text => /Failed after uploading 1 tile object.*nebula\.dzi/.test(text)));
+});
+
+test('ingest: tiles are called orphaned only when no saved image uses them', async t => {
+	const f = fixture(t);
+	const failedBuild = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true' }, 'image', {
+		validateBuild: async () => ({ ok: false, error: 'made-up build error' }),
+	});
+	assert.match(failedBuild.error, /made-up build error/);
+	assert.equal(failedBuild.events.some(event => event.type === 'warn' && /orphaned/.test(event.message)), false);
+
+	// An incomplete upload names the tiles in its own error, so no second message.
+	const incomplete = await f.run({ mode: 'new-target', slug: 'other' }, 'other', {
+		uploadDziToR2: async () => ({ uploadedKeys: ['other.dzi'], failed: ['other_files/0/0_0.webp'] }),
+	});
+	assert.match(incomplete.error, /now orphaned in R2/);
+	// The local images.json cannot show a job that has not saved yet, or an image
+	// that is only on main, so the advice to delete depends on both.
+	const condition = /only if no other job with this name is running and no image on the live site uses this name/;
+	assert.match(incomplete.error, condition);
+	const failed = await f.run({ mode: 'new-target', slug: 'third' }, 'third', { addTarget: async () => { throw new Error('made-up write error'); } });
+	assert.match(failed.events.find(event => event.type === 'warn' && /orphaned/.test(event.message)).message, condition);
+	assert.equal(incomplete.events.some(event => event.type === 'warn' && /orphaned/.test(event.message)), false);
+});
+
+test('ingest: tiles that another job published are never offered for deletion', async t => {
+	for (const ending of ['failed', 'cancelled', 'incomplete']) {
+		await t.test(`the second job is ${ending}`, async sub => {
+			const f = fixture(sub);
+			for (const method of ['warn', 'error']) sub.mock.method(console, method, () => {});
+			const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+			// While this job uploads, one with the same name uploads and publishes.
+			const second = await f.run({ mode: 'new-target', slug: 'nebula' }, 'second', {
+				uploadDziToR2: async () => {
+					const mine = [...jobs.values()];
+					assert.equal((await f.run({ mode: 'new-target', slug: 'nebula' }, 'first')).error, undefined);
+					if (ending === 'cancelled') for (const job of mine) job.cancelled = true;
+					return { uploadedKeys: ['nebula.dzi'], failed: ending === 'incomplete' ? ['nebula_files/0/0_0.webp'] : [] };
+				},
+			});
+			assert.equal(second.slug, null);
+			const said = second.events.map(event => event.message || '').join('\n');
+			assert.match(said, /Do not delete them: the image "nebula" in images\.json uses them/);
+			assert.doesNotMatch(said, /orphaned|r2 object delete|delete via/);
+		});
+	}
+});
+
+test('ingest: a push from another branch than main is not reported as live', async t => {
+	const f = fixture(t);
+	const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+	const repo = gitFixture(f, step => { if (step === 'push') for (const job of jobs.values()) job.cancelled = true; }, 'preview/viewer');
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true', dzi: 'false' }, 'image', {
+		validateBuild: async () => ({ ok: true }), runOrThrow: repo.runOrThrow,
+	});
+	assert.equal(result.pushed, true);
+	assert.equal(result.otherBranch, 'preview/viewer');
+	const late = result.events.find(event => event.type === 'warn' && /cancel came too late/.test(event.message));
+	assert.match(late.message, /pushed to the branch "preview\/viewer", not to the live site/);
+});
+
+test('ingest: a warning from the pre-push hook reaches the page when the push succeeds', async t => {
+	const f = fixture(t);
+	const repo = gitFixture(f);
+	const { runOrThrow } = require(path.join(f.root, 'ingest/lib/exec'));
+	// A stand-in for git push: it prints what the hook and git would, then succeeds.
+	const script = 'console.error("pre-push: made-up warning\\nTo example.invalid:repo")';
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true', dzi: 'false' }, 'image', {
+		validateBuild: async () => ({ ok: true }),
+		runOrThrow: (command, args, opts) => args[2] === 'push'
+			? runOrThrow(process.execPath, ['-e', script], opts) : repo.runOrThrow(command, args),
+	});
+	assert.equal(result.pushed, true);
+	const warnings = result.events.filter(event => event.type === 'warn').map(event => event.message);
+	assert.ok(warnings.includes('pre-push: made-up warning'));
+	assert.equal(warnings.some(text => text.includes('example.invalid')), false, 'git\'s own progress is not a warning');
+});
+
+test('ingest: a failed commit says the image is saved, and the steps it gives undo that', async t => {
+	const f = fixture(t);
+	const logged = [];
+	for (const method of ['warn', 'error']) t.mock.method(console, method, line => logged.push(line));
+	const repo = gitFixture(f, step => { if (step === 'commit') throw new Error('made-up index.lock error'); });
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true', dzi: 'false' }, 'image', {
+		validateBuild: async () => ({ ok: true }), runOrThrow: repo.runOrThrow,
+	});
+	assert.match(result.error, /made-up index\.lock error/);
+	const warning = result.events.find(event => event.type === 'warn' && event.message.includes(f.imagesPath));
+	assert.match(warning.message, /nothing was published.*still saved on this computer/);
+	for (const text of [warning.message, 'made-up index.lock error']) {
+		assert.ok(logged.some(line => line.includes(text)), 'the page may be closed, so the server log has it too');
+	}
+	// git add had already staged the file, so the command must undo that as well.
+	const [, args] = warning.message.match(/"git -C \S+ (restore [^"]+)"/);
+	git(f.root, args.split(' '));
+	assert.equal(fs.readFileSync(f.imagesPath, 'utf8'), '[]');
+});
+
+test('ingest: a typo in images.json is reported with the name of the file', async t => {
+	const f = fixture(t);
+	t.mock.method(console, 'error', () => {});
+	fs.writeFileSync(f.imagesPath, '[{},]');
+	const result = await f.run({ mode: 'new-target', slug: 'nebula' });
+	assert.ok(result.error.includes(`${f.imagesPath} is not valid JSON`), result.error);
+});
+
+test('ingest: files left behind by the cleanup are reported before the job ends', async t => {
+	const f = fixture(t);
+	t.mock.method(console, 'error', () => {});
+	const { rmSync } = fs;
+	t.mock.method(fs, 'rmSync', (target, options) => {
+		if (target.endsWith('.tif')) throw new Error('made-up delete failure');
+		return rmSync(target, options);
+	});
+	const result = await f.run({ mode: 'new-target', slug: 'nebula' });
+	assert.equal(result.slug, 'nebula');
+	const order = result.events.map(event => /cleanup left 1 item/.test(event.message) ? 'warning' : event.type);
+	assert.deepEqual(order.slice(-2), ['warning', 'done'], 'the page stops listening at done');
+});
+
+test('ingest: a saved image keeps its tiles until its entry is removed', async t => {
+	for (const ending of ['cancelled', 'failed']) {
+		await t.test(`the job is ${ending} during the build`, async sub => {
+			const f = fixture(sub);
+			for (const method of ['warn', 'error']) sub.mock.method(console, method, () => {});
+			const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+			const run = dzi => f.run({ mode: 'new-target', slug: `nebula-${dzi}`, gitpush: 'true', dzi }, 'image', {
+				validateBuild: async () => {
+					if (ending === 'cancelled') for (const job of jobs.values()) job.cancelled = true;
+					return { ok: ending === 'cancelled', error: 'made-up build error' };
+				},
+			});
+			const withTiles = (await run('true')).events.filter(event => event.type === 'warn').map(event => event.message);
+			assert.equal(withTiles.some(text => /orphaned/.test(text)), false, 'the saved image still uses them');
+			const saved = withTiles.find(text => text.includes('still saved on this computer'));
+			assert.match(saved, /\(3\) Only after steps 1 and 2.*r2 object delete \S+\/nebula-true\.dzi.*nebula-true_files\//);
+			const withoutTiles = (await run('false')).events.map(event => event.message || '').join('\n');
+			assert.doesNotMatch(withoutTiles, /r2 object delete/, 'no tiles were uploaded');
+		});
+	}
 });

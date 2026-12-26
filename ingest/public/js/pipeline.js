@@ -121,7 +121,7 @@ async function cancelJob() {
 
 // ── form submission ────────────────────────────────────────────────────────
 // Handles the Publish button click end-to-end:
-//   1. Validates required fields (title, slug, JPG).
+//   1. Validates required fields (title, slug, distance, JPG) and the dates.
 //   2. Builds FormData from the form, then normalises two things the browser
 //      doesn't handle automatically:
 //      a. Toggle checkboxes: unchecked checkboxes are absent from FormData,
@@ -165,6 +165,7 @@ function connectToJob(jobId, rejoining) {
 	}
 
 	if (rejoining) {
+		rememberPictureFields();
 		// Fresh page: the submit handler's UI setup never ran this session. Recreate
 		// it so the replayed init/step events rebuild the progress bar correctly.
 		// We deliberately do NOT startElapsedTimer() — the true start time was lost
@@ -271,6 +272,7 @@ function connectToJob(jobId, rejoining) {
 				// Save form state to localStorage on successful publish.
 				// Uses the title as the key so the same setup can be restored next time.
 				saveFormToLocalStorage(document.getElementById('f-title').value.trim());
+				clearPictureFields();
 				appendLog('done', `Done! Image "${event.title}" published as /${event.slug}/`);
 				statusEl.textContent = '✓ Published';
 
@@ -321,12 +323,26 @@ form.addEventListener('submit', async e => {
 	if (mode === 'new-target') {
 		if (!title) return alert('Please enter a title.');
 		if (!slug)  return alert('Please enter a slug.');
+		// The Sun needs none. The server checks again.
+		const distance = document.getElementById('f-distance').value.trim();
+		// As its only tag: a tick left over from a picture of the Sun must not pass.
+		const solar    = [...document.querySelectorAll('[name="tags"]:checked')].map(t => t.value).join() === 'solar';
+		if (solar && distance) return alert('Leave the distance empty for the Sun, or untick the tag "solar".');
+		if (!solar && !Distance.parse(distance)) {
+			return alert('Please enter the distance in whole light-years, like 2,400, or like 2.5 million.');
+		}
+	}
+	// A half-typed date reads as empty: without this it would be dropped silently.
+	for (const id of ['f-date', 'f-acquired']) {
+		const box = document.getElementById(id);
+		if (!box.disabled && box.validity.badInput) { box.focus(); return alert('One of the dates is only half filled in.'); }
 	}
 	if (!jpgInput.files.length) return alert('Please select a JPG file.');
 
 	// --- encode toggles as string "true"/"false" (FormData booleans are tricky) ---
 	// Checkboxes only appear in FormData when checked, but the server expects "true"/"false".
 	const fd = new FormData(form);
+	rememberPictureFields();
 
 	// Encode toggle fields explicitly so unchecked = "false".
 	['platesolve','simbad','dzi','gitpush','featured'].forEach(name => {

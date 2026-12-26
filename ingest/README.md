@@ -8,7 +8,7 @@ Local pipeline for adding new astrophotography images to the site. Runs on your 
 
 When you submit an image, the server runs these steps in order:
 
-1. **Read metadata** — extracts FITS/EXIF fields from the TIF (telescope, camera, date, RA/Dec, filter, exposure time). Auto-fills the form where possible. Requires `exiftool`.
+1. **Read metadata** — extracts FITS/EXIF fields from the TIF (telescope, camera, RA/Dec, filter, exposure time). Auto-fills the form where possible. Requires `exiftool`.
 2. **Plate-solve** — extracts a WCS solution (RA/Dec center, pixel scale, rotation) using a two-tier approach: first checks for a companion `.xisf` file next to the uploaded TIF (PixInsight embeds plate solutions in the XISF XML header); if none is found, falls back to the [astrometry.net](https://nova.astrometry.net) blind-solve API. Required for Simbad lookup and the Aladin FOV rectangle.
 3. **Simbad lookup** — queries the Simbad astronomical database for non-stellar objects within the image field of view. Results become the annotation overlay on the detail page.
 4. **Preview WebP** — converts the JPG to a 2400px-wide WebP at Q=82, saved to `src/assets/img/gallery/`. This is the hero image on the detail page and the OG image for sharing.
@@ -96,13 +96,15 @@ The server does not need to be restarted between jobs. It handles one job at a t
 | **JPG file** | Your fully processed, exported JPEG. Used for the preview WebP, thumbnail WebP, and plate-solving. |
 | **Slug** | URL-safe identifier, e.g. `horsehead-nebula`. Must be unique — the pipeline fails immediately if the slug already exists in `images.json`. Lowercase letters, numbers, and hyphens only. |
 | **Title** | Display name, e.g. `Horsehead Nebula`. |
-| **Date** | Acquisition date (YYYY-MM-DD). Used for sort order in the gallery. |
+| **Distance** | In light-years: `2,400`, `161000`, `2.5 million`. Shown on the gallery card, and orders [When This Light Left](https://dustin.space/when-this-light-left/). Leave it empty for the Sun (tag `solar`, and no other tag). Nothing else nearer than a light-year can be added with the form. |
+| **Date Finished** | The day you finished the picture; starts at today. Orders the gallery, home page and feed. |
 | **Tags** | At least one subject tag (Galaxy, Emission Nebula, etc.). The first tag drives the badge color on the gallery card. |
 
 ### Optional but recommended
 
 | Field | Notes |
 |---|---|
+| **Last Night of Exposures** | The evening the last night in the picture began. The page then shows "Acquired" with this date. Not filled from the TIF: a stacked file's time stamp is one frame's, in UTC, and sometimes wrong. |
 | **TIF file** | Full-resolution master TIFF. Triggers DZI tile generation and R2 upload, enabling the deep-zoom viewer. Without it, the detail page shows only the static preview image. |
 | **Catalog** | Human-readable catalog designation, e.g. `M 42` or `NGC 1499`. Displayed below the title on the gallery card. |
 | **AstroBin ID** | The numeric ID from your AstroBin URL (e.g. `1234567`). Enables the "View on AstroBin" link and pulls the AstroBin thumbnail for the OG image. |
@@ -112,6 +114,10 @@ The server does not need to be restarted between jobs. It handles one job at a t
 | **Simbad lookup** | Check to query Simbad for in-frame objects. Requires plate-solve to succeed first. Results populate the annotation overlay. |
 | **Generate DZI + upload** | Check to generate and upload deep-zoom tiles. Requires a TIF file and R2 credentials filled in. |
 | **Git push** | Check to commit and push to GitHub after the job completes. Cloudflare Pages deploys automatically on push. |
+
+### After publishing: words for "When This Light Left"
+
+A new picture appears on that page by itself, with its distance and dates. For the two paragraphs under it, add an entry to `src/_data/lightLeft.json` by hand.
 
 ### Verifying success
 

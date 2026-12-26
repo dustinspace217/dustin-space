@@ -249,6 +249,7 @@ function startAddVariant(slug, title) {
 	if (!cleanId) return;
 
 	document.getElementById('f-mode').value = 'add-variant';
+	enablePictureFields(false, true);
 	document.getElementById('f-parent-slug').value = slug;
 	document.getElementById('f-variant-id').value = cleanId;
 
@@ -274,6 +275,7 @@ function startAddRevision(slug, variantId) {
 	if (!cleanId) return;
 
 	document.getElementById('f-mode').value = 'add-revision';
+	enablePictureFields(false, false);
 	document.getElementById('f-parent-slug').value = slug;
 	document.getElementById('f-parent-variant-id').value = variantId;
 	document.getElementById('f-revision-id').value = cleanId;
@@ -294,6 +296,13 @@ function startAddRevision(slug, variantId) {
 	switchTab('form');
 }
 
+// enablePictureFields — the distance belongs to the target, and a revision uses
+// its variant's exposures. What the pipeline would ignore can't be filled in.
+function enablePictureFields(distance, acquired) {
+	document.getElementById('f-distance').disabled = !distance;
+	document.getElementById('f-acquired').disabled = !acquired;
+}
+
 // showModeBanner — displays the amber mode banner above the form.
 // text — the human-readable description of the current targeting mode.
 function showModeBanner(text) {
@@ -306,6 +315,7 @@ function showModeBanner(text) {
 // Called by the mode banner "Clear" button and the browse panel "+ New Target" button.
 function clearTargetingMode() {
 	document.getElementById('f-mode').value = 'new-target';
+	enablePictureFields(true, true);
 	document.getElementById('f-parent-slug').value = '';
 	document.getElementById('f-parent-variant-id').value = '';
 	document.getElementById('f-variant-id').value = '';

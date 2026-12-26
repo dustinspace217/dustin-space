@@ -24,6 +24,8 @@ function fixture(t, initial = []) {
 	const files = fs.readdirSync(source).filter(name => name.endsWith('.js'));
 	assert.ok(files.length <= 40, 'bound the copied library inventory');
 	for (const name of files) fs.copyFileSync(path.join(source, name), path.join(lib, name));
+	fs.mkdirSync(path.join(root, 'ingest/public/js'), { recursive: true });
+	fs.copyFileSync(path.join(source, '../public/js/distance.js'), path.join(root, 'ingest/public/js/distance.js'));
 	fs.symlinkSync(path.resolve(__dirname, '../ingest/node_modules'), path.join(root, 'ingest/node_modules'), 'dir');
 	const galleryDir = path.join(root, 'src/assets/img/gallery');
 	const imagesPath = path.join(root, 'src/_data/images.json');
@@ -49,7 +51,7 @@ function fixture(t, initial = []) {
 		fs.writeFileSync(tif, bytes);
 		jobs.set(id, { events: [], listeners: [], status: 'running', cancelled: false });
 		await pipeline.runPipeline(id, { jpg: [{ path: input }], tif: [{ path: tif }] }, {
-			title: 'Nebula', date: '2026-09-04', platesolve: 'false', simbad: 'false',
+			title: 'Nebula', date: '2026-09-04', distance: '2,400', platesolve: 'false', simbad: 'false',
 			dzi: 'true', gitpush: 'false', ...body,
 		}, {
 			generatePreviewWebp: generate, generatePreview1200Webp: generate,
@@ -307,4 +309,69 @@ test('ingest: a timed-out local git command releases the mutex for the next writ
 	const next = await f.run({ mode: 'new-target', slug: 'image-b', dzi: 'false' });
 	assert.equal(next.error, undefined, 'a rejected mutex operation must not stall later writes');
 	assert.deepEqual(f.gallery.loadGallery().map(target => target.slug), ['image-b', 'image-a']);
+});
+
+// ── dates and distance (issue #215) ─────────────────────────────────────────
+
+test('ingest: a new picture gets its finish date, last night and distance', async t => {
+	const f = fixture(t);
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', dzi: 'false', acquired: '2026-08-30', distance: '2.537 million' });
+	assert.equal(result.error, undefined, result.error);
+	const [target] = f.gallery.loadGallery();
+	assert.equal(target.distance_ly, 2537000);
+	assert.equal(target.distance_display, '2.5 million ly');
+	assert.equal(target.variants[0].date, '2026-09-04');
+	assert.equal(target.variants[0].acquired, '2026-08-30');
+});
+
+test('ingest: no last night given means no `acquired` at all', async t => {
+	const f = fixture(t);
+	await f.run({ mode: 'new-target', slug: 'nebula', dzi: 'false', acquired: '' });
+	assert.equal('acquired' in f.gallery.loadGallery()[0].variants[0], false);
+});
+
+test('ingest: the Sun needs no distance', async t => {
+	const f = fixture(t);
+	const result = await f.run({ mode: 'new-target', slug: 'sun', dzi: 'false', tags: 'solar', distance: '' });
+	assert.equal(result.error, undefined, result.error);
+	const [target] = f.gallery.loadGallery();
+	assert.equal(target.distance_display, '93 million mi');
+	assert.ok(target.distance_ly > 0 && target.distance_ly < 1);
+});
+
+test('ingest: a bad distance or date stops the job before anything is written or uploaded', async t => {
+	for (const [name, fields, message] of [
+		['no distance', { distance: '' }, /Distance is missing/],
+		['not a number', { distance: 'far away' }, /Distance is missing/],
+		['no such day', { acquired: '2026-02-31' }, /last night of exposures "2026-02-31" is not a date/],
+		['day and month swapped', { date: '2026-31-08' }, /finish date "2026-31-08" is not a date/],
+		['two-digit year', { acquired: '0026-12-20' }, /last night of exposures "0026-12-20" is not a date/],
+		['finished in the future', { date: '2062-09-04' }, /in the future/],
+		['solar left ticked for a galaxy', { tags: 'galaxy,solar', distance: '' }, /Distance is missing/],
+		['distance for the Sun', { tags: 'solar', distance: '93 million' }, /empty for the Sun/],
+		['taken after it was finished', { acquired: '2026-09-05' }, /after the finish date/],
+	]) {
+		await t.test(name, async sub => {
+			const f = fixture(sub);
+			const result = await f.run({ mode: 'new-target', slug: 'nebula', ...fields });
+			assert.match(result.error || '', message);
+			assert.equal(result.events.some(e => e.type === 'step'), false, 'nothing was started');
+			assert.deepEqual(f.gallery.loadGallery(), []);
+			assert.equal(f.remote.size, 0);
+			assert.deepEqual(fs.readdirSync(f.galleryDir), []);
+		});
+	}
+});
+
+test('ingest: a variant has its own last night; a revision has none, and needs no distance', async t => {
+	const f = fixture(t, [{ slug: 'nebula', title: 'Nebula', variants: [{ id: 'hoo', revisions: [] }] }]);
+	const variant = await f.run({ mode: 'add-variant', parentSlug: 'nebula', variantId: 'wide', dzi: 'false', distance: '', acquired: '2026-08-30' });
+	assert.equal(variant.error, undefined, variant.error);
+	const revision = await f.run({ mode: 'add-revision', parentSlug: 'nebula', parentVariantId: 'hoo', revisionId: 'v2', dzi: 'false', distance: '', acquired: '2026-08-30' });
+	assert.equal(revision.error, undefined, revision.error);
+	const [hoo, wide] = f.gallery.loadGallery()[0].variants;
+	assert.equal(wide.acquired, '2026-08-30');
+	assert.equal(wide.date, '2026-09-04');
+	assert.equal(hoo.revisions[0].date, '2026-09-04');
+	assert.equal('acquired' in hoo.revisions[0], false);
 });

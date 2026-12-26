@@ -56,7 +56,6 @@ function createMetadataRouter({ upload }) {
 					object:    raw['fits:OBJECT']    || raw['FITS_OBJECT']  || raw['XMP:fits.OBJECT']  || null,
 					telescop:  raw['fits:TELESCOP']  || raw['FITS_TELESCOP']|| null,
 					instrume:  raw['fits:INSTRUME']  || raw['FITS_INSTRUME']|| null,
-					dateObs:   raw['fits:DATE-OBS']  || raw['FITS_DATE-OBS']|| raw['DateTimeOriginal'] || null,
 					ra:        raw['fits:RA']        || raw['FITS_RA']      || null,
 					dec:       raw['fits:DEC']       || raw['FITS_DEC']     || null,
 					filter:    raw['fits:FILTER']    || raw['FITS_FILTER']  || null,

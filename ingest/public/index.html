@@ -161,8 +161,21 @@
 				<input type="text" name="catalog" id="f-catalog" placeholder="NGC 1499 / Barnard 33">
 			</div>
 			<div class="field">
-				<label for="f-date">Date Acquired</label>
+				<label for="f-distance">Distance <span class="hint">in light-years; empty for the Sun</span></label>
+				<!-- updateDistanceNote() shows how it will read on the site -->
+				<input type="text" name="distance" id="f-distance" placeholder="2,400 or 11 million"
+					onchange="updateDistanceNote()" aria-describedby="distance-note">
+				<p class="inline-note" id="distance-note" aria-live="polite"></p>
+			</div>
+		</div>
+		<div class="row two">
+			<div class="field">
+				<label for="f-date">Date Finished <span class="hint">sorts the gallery</span></label>
 				<input type="date" name="date" id="f-date" value="">
+			</div>
+			<div class="field">
+				<label for="f-acquired">Last Night of Exposures <span class="hint">optional, the evening it began</span></label>
+				<input type="date" name="acquired" id="f-acquired" value="">
 			</div>
 		</div>
 		<div class="row">
@@ -453,6 +466,7 @@
 
 
 <!-- form.js: tags, slug, files, metadata, presets, filters, localStorage -->
+<script src="/js/distance.js"></script>
 <script src="/js/form.js"></script>
 <!-- pipeline.js: progress bar, SSE, cancel, submit handler, settings -->
 <script src="/js/pipeline.js"></script>

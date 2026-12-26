@@ -117,7 +117,37 @@ document.getElementById('f-slug').addEventListener('input', () => {
 });
 
 // ── default date to today ───────────────────────────────────────────────────
-document.getElementById('f-date').value = new Date().toISOString().slice(0, 10);
+// en-CA writes YYYY-MM-DD, and in local time: toISOString() gives the UTC date,
+// which is already tomorrow on a Seattle evening.
+function today() { return new Date().toLocaleDateString('en-CA'); }
+document.getElementById('f-date').value = today();
+
+// What belongs to one picture alone must not go out with the next one: an old
+// distance would pass every check. So these fields are emptied once a picture is
+// published. A job takes a while, and the next picture may already be typed in
+// by then: only what still reads as it was sent is emptied.
+let sentFields = {};
+function rememberPictureFields() {
+	for (const id of ['f-distance', 'f-date', 'f-acquired']) sentFields[id] = document.getElementById(id).value;
+}
+function clearPictureFields() {
+	for (const [id, sent] of Object.entries(sentFields)) {
+		const box = document.getElementById(id);
+		if (box.value === sent) box.value = id === 'f-date' ? today() : '';
+	}
+	updateDistanceNote();
+}
+
+// ── distance ────────────────────────────────────────────────────────────────
+// Says under the field how the distance will read on the site, or what to type.
+// Distance comes from /js/distance.js, which the pipeline uses too.
+function updateDistanceNote() {
+	const text = document.getElementById('f-distance').value.trim();
+	const ly   = Distance.parse(text);
+	document.getElementById('distance-note').textContent = !text ? ''
+		: ly ? 'Will show as ' + Distance.display(ly)
+		: 'Type whole light-years, like 2,400, or 2.5 million.';
+}
 
 // ── file drop zones ─────────────────────────────────────────────────────────
 // Four functions handle drag-and-drop and click-to-browse file selection.
@@ -242,7 +272,7 @@ function showTifNote(message, isError) {
 // never overwrites anything the user has already typed.
 //
 // data — plain object returned by /api/metadata; keys include:
-//        object (target name), telescop, instrume, software, dateObs,
+//        object (target name), telescop, instrume, software,
 //        ra, dec, imageDesc. Any key may be absent if exiftool didn't find it.
 function applyMetadata(data) {
 	if (!data || !Object.keys(data).length) return;
@@ -257,10 +287,8 @@ function applyMetadata(data) {
 		document.getElementById('f-camera').value = data.instrume;
 	if (data.software && !document.getElementById('f-software').value)
 		document.getElementById('f-software').value = data.software;
-	if (data.dateObs) {
-		const d = new Date(data.dateObs);
-		if (!isNaN(d)) document.getElementById('f-date').value = d.toISOString().slice(0,10);
-	}
+	// No dates: in a stacked file the time stamp is one frame's, in UTC, or simply
+	// wrong, and neither the finish date nor the last night of exposures (#215).
 	if (data.ra  !== undefined) document.getElementById('f-ra').value  = parseFloat(data.ra).toFixed(4);
 	if (data.dec !== undefined) document.getElementById('f-dec').value = parseFloat(data.dec).toFixed(4);
 }
@@ -490,7 +518,7 @@ function setFilterPreset(key) {
 //
 // Fields saved: telescope, camera, mount, guider, filterList, location,
 //   software, platesolve, simbad, dzi, gitpush, featured, and all filter rows.
-// Fields NOT saved: slug, date, astrobin_id, description (unique per image).
+// Fields NOT saved: slug, dates, distance, astrobin_id, description (unique per image).
 
 // localStorageKey — derives the localStorage key from a title string.
 // title — raw string from the title input; lowercased + trimmed for the key.

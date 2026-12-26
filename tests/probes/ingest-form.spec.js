@@ -1,0 +1,116 @@
+// tests/probes/ingest-form.spec.js: dates and distance in the ingest form
+// (issue #215). The real files of ingest/public in a real browser; the server's
+// /api answers are faked, so no job runs and nothing is published.
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { test, expect } = require('@playwright/test');
+
+const PUBLIC_DIR = path.resolve(__dirname, '../../ingest/public');
+const ORIGIN = 'http://ingest.test';      // made up: a real ingest server can never get these jobs
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
+
+// A Seattle evening, when it is already the 27th in UTC.
+test.use({ timezoneId: 'America/Los_Angeles' });
+
+/** open: the form, with faked answers. Returns the bodies posted to /api/process. */
+async function open(page, finished = Promise.resolve()) {
+	const posted = [];
+	await page.clock.setFixedTime(new Date('2026-12-27T04:00:00Z'));
+	await page.route('**/*', async (route) => {
+		const { origin, pathname } = new URL(route.request().url());
+		if (origin !== ORIGIN) return route.abort();
+		if (pathname === '/api/process') { posted.push(route.request().postDataBuffer().toString('latin1')); return route.fulfill({ json: { jobId: 'job-1' } }); }
+		if (pathname === '/api/progress/job-1') await finished;
+		if (pathname === '/api/progress/job-1') return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"type":"done","slug":"test","title":"Test","pushed":true}\n\n' });
+		if (pathname === '/api/metadata') return route.fulfill({ json: { telescop: 'Eon 70', dateObs: '2024-01-15T03:00:00' } });
+		if (pathname === '/api/check-slug') return route.fulfill({ json: { exists: false } });
+		if (pathname.startsWith('/api/')) return route.fulfill({ json: [] });
+		const file = path.join(PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname);
+		return route.fulfill({ contentType: TYPES[path.extname(file)], body: fs.readFileSync(file) });
+	});
+	await page.goto(`${ORIGIN}/`);
+	return posted;
+}
+const file = (name) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from('x') });
+/** field: one value of a posted form, or null when it was not sent. */
+const field = (body, name) => (body.match(new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]*)`)) || [null, null])[1];
+
+test('@ci ingest form: today in local time, and a TIF does not change the dates', async ({ page }) => {
+	await open(page);
+	await page.locator('[name="tif"]').setInputFiles(file('a.tif'));
+	await expect(page.locator('#f-telescope')).toHaveValue('Eon 70');      // the TIF was read
+	await expect(page.locator('#f-date')).toHaveValue('2026-12-26');
+	await expect(page.locator('#f-acquired')).toHaveValue('');
+});
+
+test('@ci ingest form: sends what was typed, then forgets it for the next picture', async ({ page }) => {
+	const posted = await open(page);
+	const alerts = [];
+	page.on('dialog', async (d) => { alerts.push(d.message()); await d.accept(); });
+	await page.locator('#f-title').fill('Test');
+	await page.locator('[name="jpg"]').setInputFiles(file('a.jpg'));
+	const publish = page.locator('button[type="submit"]').first();
+	await publish.click();
+	await expect.poll(() => alerts.length).toBe(1);
+	expect(alerts[0]).toContain('distance');
+	expect(posted).toEqual([]);
+
+	await page.locator('#f-distance').fill('11 million');
+	await page.locator('#f-date').fill('2026-12-24');
+	await page.locator('#f-acquired').fill('2026-12-20');
+	await expect(page.locator('#distance-note')).toHaveText('Will show as 11 million ly');
+	await publish.click();
+	await expect.poll(() => posted.length).toBe(1);
+	expect([field(posted[0], 'distance'), field(posted[0], 'date'), field(posted[0], 'acquired')]).toEqual(['11 million', '2026-12-24', '2026-12-20']);
+
+	await expect(page.locator('#f-distance')).toHaveValue('');
+	await expect(page.locator('#distance-note')).toHaveText('');
+	await expect(page.locator('#f-acquired')).toHaveValue('');
+	await expect(page.locator('#f-date')).toHaveValue('2026-12-26');
+});
+
+test('@ci ingest form: the next picture, typed while a job runs, is left alone', async ({ page }) => {
+	let finish;
+	const posted = await open(page, new Promise((r) => { finish = r; }));
+	await page.locator('#f-title').fill('Test');
+	await page.locator('[name="jpg"]').setInputFiles(file('a.jpg'));
+	await page.locator('#f-distance').fill('11 million');
+	await page.locator('#f-acquired').fill('2026-12-20');
+	await page.locator('button[type="submit"]').first().click();
+	await expect.poll(() => posted.length).toBe(1);
+	await page.locator('#f-distance').fill('6,000');
+	await page.locator('#f-date').fill('2026-12-10');
+	finish();
+	await expect(page.locator('#f-acquired')).toHaveValue('');           // still the old one: emptied
+	await expect(page.locator('#f-distance')).toHaveValue('6,000');
+	await expect(page.locator('#f-date')).toHaveValue('2026-12-10');
+});
+
+test('@ci ingest form: a half-typed date is not sent', async ({ page }) => {
+	const posted = await open(page);
+	const alerts = [];
+	page.on('dialog', async (d) => { alerts.push(d.message()); await d.accept(); });
+	await page.locator('#f-title').fill('Test');
+	await page.locator('#f-distance').fill('2,400');
+	await page.locator('[name="jpg"]').setInputFiles(file('a.jpg'));
+	await page.locator('#f-acquired').focus();
+	await page.keyboard.type('1220');            // month and day, no year
+	await page.locator('button[type="submit"]').first().click();
+	await expect.poll(() => alerts.length).toBe(1);
+	expect(alerts[0]).toContain('half filled in');
+	expect(posted).toEqual([]);
+});
+
+test('@ci ingest form: distance and last night are off where they would be ignored', async ({ page }) => {
+	await open(page);
+	page.on('dialog', (d) => d.accept('v2'));
+	await page.evaluate(() => startAddRevision('nebula', 'default'));
+	await expect(page.locator('#f-distance')).toBeDisabled();
+	await expect(page.locator('#f-acquired')).toBeDisabled();
+	await page.evaluate(() => startAddVariant('nebula', 'Nebula'));
+	await expect(page.locator('#f-distance')).toBeDisabled();
+	await expect(page.locator('#f-acquired')).toBeEnabled();
+	await page.evaluate(() => clearTargetingMode());
+	await expect(page.locator('#f-distance')).toBeEnabled();
+});

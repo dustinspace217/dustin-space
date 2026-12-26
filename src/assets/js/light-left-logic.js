@@ -22,6 +22,7 @@
 
 	/** long: a long time in words, split as { n: '2.5', unit: 'million years ago' }. */
 	function long(age) {
+		if (age >= 1e9) return { n: (age / 1e9).toFixed(1), unit: 'billion years ago' };
 		if (age >= 1e6) return { n: (age / 1e6).toFixed(age < 1e7 ? 1 : 0), unit: 'million years ago' };
 		return { n: round(age, age < 1e5 ? 100 : 1000).toLocaleString('en-US'), unit: 'years ago' };
 	}

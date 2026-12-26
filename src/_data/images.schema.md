@@ -22,8 +22,8 @@ See `VARIANT-REVISION-PLAN.md` for the full design rationale and migration histo
 | description        | string or null | no       | Long-form prose description of the object |
 | data_credit        | string         | no       | Who took the exposures, when it was not Dustin. Adds that person to the page's structured data as contributor; the visible credit is the text in `description` and `equipment.location` |
 | equipment_category | string         | no       | "personal", "itelescope", or "solar" — drives equipment filter on gallery page. Leave it out when the data came from someone else's telescope, and name that person in `equipment.location` and the description |
-| distance_ly        | number         | yes      | Distance in light-years. Orders the page "When This Light Left". The ingest tool does not write it: add it by hand, or the build test fails |
-| distance_display   | string         | yes      | The same distance as shown, e.g. "2,400 ly" or "11 million ly". Added by hand too |
+| distance_ly        | number         | yes      | Distance in light-years. Orders the page "When This Light Left". Asked for by the ingest form; the build test fails without it |
+| distance_display   | string         | yes      | The same distance as shown, e.g. "2,400 ly" or "11 million ly". The ingest tool derives it |
 | object_info        | object or null | no       | Simbad-sourced data (see Object Info below) |
 | variants           | variant[]      | yes      | At least one variant required |
 

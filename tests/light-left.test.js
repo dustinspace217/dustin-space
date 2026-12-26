@@ -15,6 +15,7 @@ test('phrase: a year, a year BCE, or an age', () => {
 	assert.equal(phrase(161000, 2024), 'about 161,000 years ago');
 	assert.equal(phrase(2537000, 2024), 'about 2.5 million years ago');
 	assert.equal(phrase(23000000, 2024), 'about 23 million years ago');
+	assert.equal(phrase(2.4e9, 2024), 'about 2.4 billion years ago');
 });
 
 test('phrase: never the year 0, which does not exist', () => {
@@ -39,10 +40,14 @@ test('clock and phrase switch from a year to an age at the same distance', () =>
 });
 
 test('clock and phrase name the same year for every picture', () => {
-	for (const i of images.filter((x) => x.distance_ly >= 1)) {
+	// Under 8 light-years the counter still says "today" two years on.
+	for (const i of images.filter((x) => x.distance_ly >= 8)) {
 		const v = i.variants[0], arrived = Number((v.acquired || v.date).slice(0, 4));
-		const [n, unit] = clock(i.distance_ly + 2, arrived + 2);
 		const said = phrase(i.distance_ly, arrived);
+		// Two years on, the counter must still show the same calendar year. An age
+		// is compared as it was: two years can tip it over a rounding step.
+		const later = said.endsWith('ago') ? 0 : 2;
+		const [n, unit] = clock(i.distance_ly + later, arrived + later);
 		assert.ok(said.includes(said.endsWith('ago') ? `${n} ${unit}` : n), `${i.slug}: ${said} / ${n} ${unit}`);
 	}
 });
@@ -59,9 +64,9 @@ test('the words belong to a picture, and to the distance it still has', () => {
 
 test('the distance in words and in numbers agree', () => {
 	for (const i of images.filter((x) => x.distance_ly >= 1)) {
-		const m = (i.distance_display || '').match(/^([\d.,]+)( million)? ly$/);
+		const m = (i.distance_display || '').match(/^([\d.,]+)( million| billion)? ly$/);
 		assert.ok(m, `${i.slug}: distance_display "${i.distance_display}"`);
-		const n = Number(m[1].replace(/,/g, '')) * (m[2] ? 1e6 : 1);
+		const n = Number(m[1].replace(/,/g, '')) * ({ ' million': 1e6, ' billion': 1e9 }[m[2]] || 1);
 		assert.ok(Math.abs(n / i.distance_ly - 1) < 0.05, `${i.slug}: ${i.distance_display} against ${i.distance_ly}`);
 	}
 });

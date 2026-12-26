@@ -138,7 +138,7 @@ test('ingest pipeline: minimal new-target job succeeds and emits done+slug', asy
 		});
 		const files = makeFiles(tmpDir);
 		// dzi/gitpush/platesolve/simbad all off → the leanest publish path.
-		const body = { mode: 'new-target', slug: 'test-slug', title: 'Test',
+		const body = { mode: 'new-target', distance: '2,400', slug: 'test-slug', title: 'Test',
 			dzi: 'false', gitpush: 'false', platesolve: 'false', simbad: 'false' };
 
 		await pipelineMod.runPipeline(jobId, files, body, deps);
@@ -167,7 +167,7 @@ test('ingest pipeline: DZI upload failure aborts before writing images.json', as
 		});
 		const files = makeFiles(tmpDir, { tif: true });
 		// dzi on (so the upload runs), gitpush off.
-		const body = { mode: 'new-target', slug: 'test-slug', title: 'Test',
+		const body = { mode: 'new-target', distance: '2,400', slug: 'test-slug', title: 'Test',
 			dzi: 'true', gitpush: 'false', platesolve: 'false', simbad: 'false' };
 
 		await pipelineMod.runPipeline(jobId, files, body, deps);
@@ -175,6 +175,7 @@ test('ingest pipeline: DZI upload failure aborts before writing images.json', as
 
 		const errEvt = events.find(e => e.type === 'error');
 		assert.ok(errEvt, 'an error event must be emitted on upload failure');
+		assert.match(errEvt.message, /upload/i, 'the job got as far as the upload');
 		const doneEvt = events.find(e => e.type === 'done');
 		assert.ok(doneEvt && (doneEvt.error || doneEvt.slug == null),
 			'the terminal done event must signal failure (error set / slug null)');
@@ -201,7 +202,7 @@ test('ingest pipeline: gitpush path aborts before git add when the build gate fa
 		});
 		const files = makeFiles(tmpDir);
 		// gitpush ON so the build gate runs; dzi/platesolve/simbad OFF for the lean path.
-		const body = { mode: 'new-target', slug: 'build-fail-slug', title: 'BuildFail',
+		const body = { mode: 'new-target', distance: '2,400', slug: 'build-fail-slug', title: 'BuildFail',
 			dzi: 'false', gitpush: 'true', platesolve: 'false', simbad: 'false' };
 
 		await pipelineMod.runPipeline(jobId, files, body, deps);
@@ -239,7 +240,7 @@ test('ingest pipeline: sub-1200px source persists preview_1200_url: null (issue 
 			addTarget: async (entry) => { captured = entry; },
 		});
 		const files = makeFiles(tmpDir);
-		const body = { mode: 'new-target', slug: 'narrow-slug', title: 'Narrow',
+		const body = { mode: 'new-target', distance: '2,400', slug: 'narrow-slug', title: 'Narrow',
 			dzi: 'false', gitpush: 'false', platesolve: 'false', simbad: 'false' };
 
 		await pipelineMod.runPipeline(jobId, files, body, deps);
@@ -270,7 +271,7 @@ test('ingest pipeline: wide source still persists the 1200 rendition URL', async
 			addTarget: async (entry) => { captured = entry; },
 		});
 		const files = makeFiles(tmpDir);
-		const body = { mode: 'new-target', slug: 'wide-slug', title: 'Wide',
+		const body = { mode: 'new-target', distance: '2,400', slug: 'wide-slug', title: 'Wide',
 			dzi: 'false', gitpush: 'false', platesolve: 'false', simbad: 'false' };
 
 		await pipelineMod.runPipeline(jobId, files, body, deps);

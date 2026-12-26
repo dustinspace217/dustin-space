@@ -186,7 +186,6 @@ function connectToJob(jobId, rejoining) {
 		statusEl.textContent = 'Reconnecting to job in progress...';
 	} else {
 		storePictureFields();
-		forgetTyped();
 	}
 
 	// Connect to the SSE progress stream for this job.

@@ -133,6 +133,9 @@ test('@ci ingest form: after a reload, what the browser brings back does not blo
 	await page.evaluate(() => { document.getElementById('f-ra').value = '10.0000'; });
 	await tif.drop({ ra: '20' });
 	await expect(page.locator('#f-ra')).toHaveValue('20.0000');
+	await page.evaluate(() => { typedIn.clear(); document.getElementById('f-ra').value = '10.0000'; });
+	await tif.drop({ object: 'No position in this one' });
+	await expect(page.locator('#f-ra')).toHaveValue('');
 });
 
 test('@ci ingest form: what belonged to the last picture gives way to the next', async ({ page }) => {
@@ -146,13 +149,16 @@ test('@ci ingest form: what belonged to the last picture gives way to the next',
 	await page.locator('[name="tif"]').setInputFiles(file('a.tif'));
 	await page.locator('#f-distance').fill('11 million');
 	await page.locator('#f-dec').fill('-31.5');
+	await preset(page, 2);
 	await page.locator('#f-fov-manual').fill('0.7');
 	await page.locator('button[type="submit"]').first().click();
 	await expect(page.locator('#publish-status')).toContainText('Published');
 	expect(posted.length).toBe(1);
+	expect(field(posted[0], 'fov_hint')).toBe('0.7');
 	await expect(page.locator('#f-dec')).toHaveValue('');
-	await expect(page.locator('#f-fov-manual')).toHaveValue('0.7');
-	expect(await preset(page, 2)).toEqual(['2.00', '2.00']);
+	await expect(page.locator('#f-fov-manual')).toHaveValue('2.00');
+	await expect(page.locator('#f-fov-hint')).toHaveValue('2.00');
+	expect(await preset(page, 3)).toEqual(['3.00', '3.00']);
 	// The answer about the first picture's TIF comes only now.
 	const late = page.waitForResponse('**/api/metadata');
 	answer();
@@ -174,6 +180,77 @@ test('@ci ingest form: a revision leaves the coordinates typed for a new picture
 	await page.evaluate(() => clearTargetingMode());
 	await expect(page.locator('#f-dec')).toBeEnabled();
 	await expect(page.locator('#f-dec')).toHaveValue('-31.5');
+	// It is still the typed one, and the revision's own TIF filled in nothing.
+	const tif = await answerTif(page);
+	await tif.drop({ dec: '5' });
+	await expect(page.locator('#f-dec')).toHaveValue('-31.5');
+	await page.evaluate(() => enablePictureFields(false, false));
+	await tif.drop({ ra: '10' });
+	await expect(page.locator('#f-ra')).toHaveValue('');
+});
+
+test('@ci ingest form: while a job runs, the next picture can be prepared', async ({ page }) => {
+	let finish, accept;
+	const accepted = new Promise((r) => { accept = r; });
+	const posted = await open(page, new Promise((r) => { finish = r; }));
+	await openSky(page);
+	const tif = await answerTif(page);
+	await page.route('**/api/process', async (route) => { posted.push(''); await accepted; await route.fulfill({ json: { jobId: 'job-1' } }); });
+	const [ra, dec] = [page.locator('#f-ra'), page.locator('#f-dec')];
+	await page.locator('#f-title').fill('Test');
+	await page.locator('[name="jpg"]').setInputFiles(file('a.jpg'));
+	await page.locator('#f-distance').fill('11 million');
+	await ra.fill('1');
+	await dec.fill('2');
+	await page.locator('button[type="submit"]').first().click();
+	await expect.poll(() => posted.length).toBe(1);
+	await dec.fill('3'); // during the upload: the next picture's
+	accept();
+	await expect(page.locator('#btn-cancel')).toBeVisible();
+	await tif.drop({ ra: '10', dec: '20' });
+	await expect(ra).toHaveValue('10.0000');
+	await expect(dec).toHaveValue('3');
+	finish();
+	await expect(page.locator('#publish-status')).toContainText('Published');
+	await expect(ra).toHaveValue('10.0000');
+	await expect(dec).toHaveValue('3');
+});
+
+test('@ci ingest form: after a job that published nothing, typed numbers are still typed', async ({ page }) => {
+	await open(page);
+	await openSky(page);
+	const tif = await answerTif(page);
+	await page.route('**/api/progress/job-1', (route) => route.fulfill({ contentType: 'text/event-stream', body: 'data: {"type":"done","slug":null,"error":"made-up"}\n\n' }));
+	await page.locator('#f-title').fill('Test');
+	await page.locator('[name="jpg"]').setInputFiles(file('a.jpg'));
+	await page.locator('#f-distance').fill('11 million');
+	await page.locator('#f-dec').fill('-31.5');
+	await page.locator('button[type="submit"]').first().click();
+	await expect(page.locator('#publish-status')).toContainText('error');
+	await tif.drop({ dec: '5' });
+	await expect(page.locator('#f-dec')).toHaveValue('-31.5');
+});
+
+test('@ci ingest form: after a lost connection, a value typed again survives the reload', async ({ page }) => {
+	await open(page);
+	await page.locator('#f-title').fill('Test');
+	await page.locator('[name="jpg"]').setInputFiles(file('a.jpg'));
+	await page.locator('#f-distance').fill('11 million');
+	await page.locator('#f-acquired').fill('2026-12-20');
+	await page.route('**/api/progress/job-1', (route) => route.fulfill({ status: 503, body: '' }));
+	await page.locator('button[type="submit"]').first().click();
+	await expect(page.locator('#publish-status')).toContainText('Connection lost');
+	await page.locator('#f-acquired').fill('2026-12-19');
+	await page.locator('#f-acquired').fill('2026-12-20');
+	await page.unroute('**/api/progress/job-1');
+	let finish;
+	const held = new Promise((r) => { finish = r; });
+	await page.route('**/api/progress/job-1', async (route) => { await held; await route.fulfill({ contentType: 'text/event-stream', body: 'data: {"type":"done","slug":"test","title":"Test","pushed":true}\n\n' }); });
+	await page.reload();
+	await page.evaluate(() => { document.getElementById('f-acquired').value = '2026-12-20'; document.getElementById('f-distance').value = '11 million'; });
+	finish();
+	await expect(page.locator('#f-distance')).toHaveValue('');
+	await expect(page.locator('#f-acquired')).toHaveValue('2026-12-20');
 });
 
 test('@ci ingest form: a value typed again before a reload stays too', async ({ page }) => {
@@ -282,7 +359,8 @@ test('@ci ingest form: a rejected upload does not pass for the job that still ru
 	await publish.click();
 	await expect(page.locator('#progress-log')).toContainText('too large');
 	await page.reload();
-	await page.locator('#f-distance').fill('6,000');
+	await expect(page.locator('#publish-status')).toContainText('Reconnecting');
+	await page.evaluate(() => { document.getElementById('f-distance').value = '6,000'; }); // as the browser does
 	finish();
 	await expect(page.locator('#publish-status')).toContainText('Published');
 	await expect(page.locator('#f-distance')).toHaveValue('6,000');

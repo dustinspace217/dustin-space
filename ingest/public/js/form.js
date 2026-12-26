@@ -135,11 +135,16 @@ for (const id of PICTURE_FIELDS) {
 	// Typed again after sending: it is the next picture's, even if it reads the same.
 	document.getElementById(id).addEventListener('input', () => keepForNext(id));
 }
-// Leaves a field alone when the running job ends, also after a reload. Without a
-// running job there is nothing to change in the stored record.
+// Leaves a field alone when the job that was sent ends, also after a reload: takes
+// it out of the record on the page and of the one stored with the job.
 function keepForNext(id) {
 	delete sentFields[id];
-	if (activeJobId) storePictureFields();
+	try {
+		const stored = JSON.parse(sessionStorage.getItem('ingest-sent-fields')) || {};
+		if (!(id in stored)) return;
+		delete stored[id];
+		sessionStorage.setItem('ingest-sent-fields', JSON.stringify(stored));
+	} catch { /* blocked storage holds no record */ }
 }
 function rememberPictureFields() {
 	sentFields = {};
@@ -147,9 +152,12 @@ function rememberPictureFields() {
 		const box = document.getElementById(id);
 		if (!box.disabled) sentFields[id] = box.value;
 	}
+	// A field of view from a preset goes with the equipment and stays.
+	const fov = document.getElementById('f-fov-manual');
+	if (!fov.disabled && typedIn.has(fov.id)) sentFields[fov.id] = fov.value;
 	// A TIF still being read is this picture's: too late for it, and wrong for the next.
 	tifReads++;
-	if (document.getElementById('tif-note')?.textContent === READING) showTifNote('Not read in time: the picture was already sent.', false);
+	if (document.getElementById('tif-note')?.textContent === READING) showTifNote('Not read in time. Choose the TIF again to read it.', false);
 }
 // After a reload the page may already hold the next picture: only what was
 // written down with the job says what belongs to it. Both are called where the
@@ -168,7 +176,11 @@ function recallPictureFields() {
 function clearPictureFields() {
 	for (const [id, value] of Object.entries(sentFields)) {
 		const box = document.getElementById(id);
-		if (box.value === value) box.value = id === 'f-date' ? today() : '';
+		if (box.value !== value) continue;
+		box.value = id === 'f-date' ? today() : '';
+		if (id !== 'f-fov-manual') continue;
+		document.getElementById('f-fov-hint').value = '';
+		fillPresetFov(); // the chosen equipment's own
 	}
 	updateDistanceNote();
 }
@@ -255,7 +267,7 @@ function setDropFile(type, file, zone) {
 		fd.append('tif', file);
 		showTifNote(READING, false);
 		// The last TIF's position is not this one's.
-		for (const id of TIF_FIELDS) if (writtenBy[id] === 'filled') document.getElementById(id).value = '';
+		for (const id of TIF_FIELDS) autofill(id, '');
 		// A big file's answer can arrive after a second file was chosen: only the
 		// newest one may fill the form.
 		const read = ++tifReads;
@@ -308,23 +320,26 @@ function showTifNote(message, isError) {
 	note.classList.add('visible');
 }
 
-// Who last wrote in each number that goes with a TIF or a preset: 'typed', 'filled',
-// or nothing after a reload. A TIF or a preset may replace anything but typed text.
-const writtenBy = {};
+// The numbers that go with a TIF or a preset. A TIF or a preset may replace what
+// is in them, but not what was typed for a picture still being prepared.
 const TIF_FIELDS = ['f-ra', 'f-dec'];
+const typedIn = new Set();
 for (const id of [...TIF_FIELDS, 'f-fov-manual']) {
-	document.getElementById(id).addEventListener('input', () => { writtenBy[id] = 'typed'; });
+	document.getElementById(id).addEventListener('input', () => { typedIn.add(id); keepForNext(id); });
 }
-// Called once the server has taken a job: what was typed belongs to that picture.
-function forgetTyped() {
-	for (const id in writtenBy) writtenBy[id] = 'filled';
+function mayReplace(id) {
+	const box = document.getElementById(id);
+	if (box.disabled) return false; // a revision does not use it
+	// Taken by the running job and not written again since: the last picture's.
+	const taken = activeJobId && id in sentFields;
+	// Half a number, like "1e", reads as an empty box, but is there on the screen.
+	return taken || !typedIn.has(id) || (box.value === '' && !box.validity.badInput);
 }
 // id — the input's id; value — the text to fill in. Returns whether it did.
 function autofill(id, value) {
-	const box = document.getElementById(id);
-	if (writtenBy[id] === 'typed' && (box.value !== '' || box.validity.badInput)) return false;
-	box.value = value;
-	writtenBy[id] = 'filled';
+	if (!mayReplace(id)) return false;
+	document.getElementById(id).value = value;
+	typedIn.delete(id);
 	keepForNext(id);
 	return true;
 }
@@ -400,11 +415,7 @@ fetch('/api/equipment')
 // Only sets fields that are currently empty — won't overwrite user edits.
 // Also writes to the hidden f-fov-hint field used for plate-solving scale hints.
 function applyPreset() {
-	const id = document.getElementById('equip-preset').value;
-	if (!id || id === 'custom') return;
-
-	const all  = [...equipmentData.personal, ...equipmentData.itelescope];
-	const preset = all.find(e => e.id === id);
+	const preset = chosenPreset();
 	if (!preset) return;
 
 	// Fill each equipment field only if it's currently empty.
@@ -422,8 +433,19 @@ function applyPreset() {
 	set('f-location',   preset.location);
 	set('f-software',   preset.software);
 
-	// Store the FOV hint for plate-solving from the preset's field of view.
-	if (preset.fov_w_deg) {
+	fillPresetFov();
+}
+
+// chosenPreset — the entry of equipmentData chosen in the list, or undefined.
+function chosenPreset() {
+	const id = document.getElementById('equip-preset').value;
+	return [...equipmentData.personal, ...equipmentData.itelescope].find(e => e.id === id);
+}
+
+// fillPresetFov — stores the FOV hint for plate-solving from the chosen preset.
+function fillPresetFov() {
+	const preset = chosenPreset();
+	if (preset?.fov_w_deg) {
 		const fov = Math.max(preset.fov_w_deg, preset.fov_h_deg || 0).toFixed(2);
 		if (autofill('f-fov-manual', fov)) document.getElementById('f-fov-hint').value = fov;
 	}

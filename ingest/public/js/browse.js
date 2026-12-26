@@ -300,7 +300,7 @@ function startAddRevision(slug, variantId) {
 // its variant's exposures and sky position. What the pipeline would ignore can't be filled in.
 function enablePictureFields(distance, acquired) {
 	document.getElementById('f-distance').disabled = !distance;
-	for (const id of ['f-acquired', 'f-ra', 'f-dec']) document.getElementById(id).disabled = !acquired;
+	for (const id of ['f-acquired', 'f-ra', 'f-dec', 'f-fov-manual']) document.getElementById(id).disabled = !acquired;
 }
 
 // showModeBanner — displays the amber mode banner above the form.

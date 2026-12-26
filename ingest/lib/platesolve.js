@@ -418,6 +418,7 @@ async function solveWithAstrometry(jpgPath, apiKey, imgW, imgH, fovHint, onProgr
 	// Step 5: Fetch the calibration data.
 	// The calibration contains: ra, dec (center), radius (field radius),
 	// pixscale (arcsec/px), orientation (degrees E of N), parity.
+	if (cancelled()) return null;
 	const calResp = await fetch(`${ASTROMETRY_BASE}/jobs/${jobId}/calibration`);
 	if (!calResp.ok) {
 		log(`Calibration fetch failed: HTTP ${calResp.status}`);

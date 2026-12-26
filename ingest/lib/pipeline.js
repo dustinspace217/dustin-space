@@ -419,12 +419,12 @@ async function runPipeline(jobId, files, body, deps) {
 		//   webpBranch: preview WebP + thumbnail WebP in parallel
 		// The branches are joined before DZI generation.
 
-		let webpFailed = false;
+		let anyFailed = false;
 
 		// --- sky branch (plate-solve + Simbad) ---
 		const skyBranch = (async () => {
 			// The solving stops when the user cancels, or when the job has failed anyway.
-			const stopped = () => isCancelled(jobId) || webpFailed;
+			const stopped = () => isCancelled(jobId) || anyFailed;
 			let wcs = null;
 			let imgW = null, imgH = null;
 			let annotations = [];
@@ -517,7 +517,7 @@ async function runPipeline(jobId, files, body, deps) {
 				annotationsStatus = 'wcs_degenerate';
 			}
 
-			if (wcs && doSimbad && !wcsDegenerate) {
+			if (wcs && doSimbad && !wcsDegenerate && !stopped()) {
 				step('Querying Simbad for objects in field of view...');
 				const effImgW = imgW || 6000;
 				const effImgH = imgH || 4000;
@@ -633,7 +633,7 @@ async function runPipeline(jobId, files, body, deps) {
 				// thumbnail stays. But we generate one anyway in case the user
 				// wants to update it (it's cheap and avoids a missing file).
 				generateThumbWebp(jpgFile.path, thumbTmpPath),
-			], () => { webpFailed = true; }); // no need to go on solving
+			], () => { anyFailed = true; }); // no need to go on solving
 			ok('WebP preview (2400 + 1200) + thumbnail generated');
 
 			// W6: read the REAL pixel dimensions of the generated 2400px preview so
@@ -650,7 +650,7 @@ async function runPipeline(jobId, files, body, deps) {
 		})();
 
 		// Join both branches.
-		const [skyResult, webpResult] = await allSettledOrThrow([skyBranch, webpBranch]);
+		const [skyResult, webpResult] = await allSettledOrThrow([skyBranch, webpBranch], () => { anyFailed = true; });
 		const { wcs, imgW, imgH, annotations, annotationsStatus } = skyResult;
 		const { previewPath, preview1200Path, thumbPath, previewWidth, previewHeight } = webpResult;
 

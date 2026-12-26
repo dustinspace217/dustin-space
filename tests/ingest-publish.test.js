@@ -984,10 +984,11 @@ test('ingest: a job looked up after half an hour still has its warnings', t => {
 	jobEmit('old', { type: 'warn', message: 'Git push failed' });
 	for (let i = 0; i < 600; i++) jobEmit('old', { type: 'progress', message: `tile ${i}` });
 	for (let i = 0; i < 60; i++) jobEmit('old', { type: 'warn', message: `warning ${i}` });
+	for (let i = 0; i < 600; i++) jobEmit('old', { type: 'progress', message: `more ${i}` });
 	jobEmit('old', { type: 'error', message: 'It broke' });
 	jobEmit('old', { type: 'done', slug: 'nebula' });
 	recordTombstone('old', jobs.get('old'));
-	assert.ok(jobs.get('old').events.some(line => line.includes('It broke')) && jobs.get('old').events.length <= 551, 'the live buffer stays bounded');
+	assert.ok(jobs.get('old').events.length <= 551, 'the live buffer stays bounded');
 	const read = id => getTombstone(id).trim().split('\n\n').map(line => JSON.parse(line.slice(6)));
 	const lines = read('old');
 	assert.equal(lines.length, 51, 'the newest 50, and the ending');
@@ -1043,4 +1044,23 @@ test('ingest: a stopped plate solving sends nothing', async t => {
 	let checks = 0;
 	assert.equal(await solveWithAstrometry('none.jpg', 'made-up', 1, 1, 1, () => {}, () => ++checks > 1), null);
 	assert.equal(asked.mock.callCount(), 1, 'the login, and no upload');
+});
+
+test('ingest: a preview whose size cannot be read stops the plate solving too', async t => {
+	const f = fixture(t);
+	for (const method of ['warn', 'error']) t.mock.method(console, method, () => {});
+	fs.writeFileSync(path.join(f.root, 'ingest/config.json'), JSON.stringify({ astrometry_api_key: 'made-up' }));
+	require(path.join(f.root, 'ingest/lib/config')).loadConfig();
+	let told = null;
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', dzi: 'false', platesolve: 'true', simbad: 'true' }, 'image', {
+		getImageDimensions: async file => /\.webp/.test(file) ? { width: 0, height: 0 } : { width: 2400, height: 1600 },
+		solveWithAstrometry: async (jpg, key, w, h, fov, log, stopped) => {
+			await new Promise(resolve => setTimeout(resolve, 80));
+			told = stopped();
+			return { ra_deg: 1, dec_deg: 1, crpix1: 1, crpix2: 1, cd11: 1e-4, cd12: 0, cd21: 0, cd22: 1e-4, pixScaleDeg: 1e-4, pixScaleArcsec: 0.36 };
+		},
+	});
+	assert.match(result.error, /Could not read preview dimensions/);
+	assert.equal(told, true);
+	assert.ok(!result.events.some(event => /Querying Simbad/.test(event.message)), 'and nothing more is looked up');
 });

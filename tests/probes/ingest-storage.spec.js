@@ -284,3 +284,113 @@ test('@ci ingest: after a lost connection a reload can still find the job', asyn
 	await expect(status).toContainText('no longer available');
 	expect(await marker()).toBe(null);
 });
+
+// ── Restore: brings back an earlier visit's settings and replaces nothing ─────
+
+// Types a title and leaves the field, which triggers the offer and the save.
+async function enterTitle(page, title) {
+	await page.locator('#f-title').fill(title);
+	await page.locator('#f-title').blur();
+}
+// Stores settings as an earlier visit would have left them.
+const seed = (page, title, settings) => page.evaluate(([key, value]) => localStorage.setItem(key, value),
+	[`ingest-form-${title.toLowerCase()}`, JSON.stringify(settings)]);
+const stored = (page, title) => page.evaluate(key => JSON.parse(localStorage.getItem(key)), `ingest-form-${title.toLowerCase()}`);
+const restoreButton = page => page.getByRole('button', { name: 'Restore', exact: true });
+const FULL = { telescope: 'Eon 70', camera: 'QHY 268M', tags: ['emission-nebula'], catalogs: ['messier'],
+	filterRows: [{ name: 'Ha', frames: '20', minutes: '100' }], gitpush: false, featured: true };
+
+test('@ci ingest: Restore fills an empty form, but leaves the option switches', async ({ page }) => {
+	await openIngest(page);
+	await seed(page, 'Test Nebula', FULL);
+	await enterTitle(page, 'Test Nebula');
+	await enterTitle(page, 'Test Nebula'); // leaving the title again must not overwrite what is on offer
+	expect((await stored(page, 'Test Nebula')).telescope).toBe('Eon 70');
+	await restoreButton(page).click();
+	await expect(page.locator('#restore-banner')).toBeHidden();
+	await expect(page.locator('#f-telescope')).toHaveValue('Eon 70');
+	await expect(page.locator('#f-camera')).toHaveValue('QHY 268M');
+	await expect(page.locator('[name="tags"]:checked')).toHaveValue('emission-nebula');
+	await expect(page.locator('[name="catalogs"]:checked')).toHaveValue('messier');
+	await expect(page.locator('[name="filterName"]')).toHaveValue('Ha');
+	await expect(page.locator('[name="filterFrames"]')).toHaveValue('20');
+	await expect(page.locator('#opt-gitpush')).toBeChecked();
+	await expect(page.locator('#f-featured')).not.toBeChecked();
+});
+
+test('@ci ingest: Restore replaces nothing that is filled in', async ({ page }) => {
+	await openIngest(page);
+	await seed(page, 'Test Nebula', FULL);
+	await page.locator('#f-telescope').fill('Planewave');
+	await page.locator('[name="tags"][value="galaxy"]').check({ force: true });
+	await page.locator('[name="catalogs"][value="caldwell"]').check({ force: true });
+	await page.locator('.add-filter-row').click();
+	await page.locator('[name="filterFrames"]').fill('7');
+	await enterTitle(page, 'Test Nebula');
+	await restoreButton(page).click();
+	await expect(page.locator('#f-telescope')).toHaveValue('Planewave');
+	await expect(page.locator('#f-camera')).toHaveValue('QHY 268M');
+	await expect(page.locator('[name="tags"]:checked')).toHaveValue('galaxy');
+	await expect(page.locator('[name="catalogs"]:checked')).toHaveValue('caldwell');
+	await expect(page.locator('[name="filterFrames"]')).toHaveValue('7');
+});
+
+test('@ci ingest: Dismiss keeps the form and the saving goes on', async ({ page }) => {
+	await openIngest(page);
+	await seed(page, 'Test Nebula', FULL);
+	await enterTitle(page, 'Test Nebula');
+	await page.getByRole('button', { name: 'Dismiss' }).click();
+	await enterTitle(page, 'Test Nebula'); // still blank: the old copy is worth more
+	expect((await stored(page, 'Test Nebula')).telescope).toBe('Eon 70');
+	await page.locator('#f-telescope').fill('Planewave');
+	await enterTitle(page, 'Test Nebula');
+	await expect(page.locator('#restore-banner')).toBeHidden();
+	expect((await stored(page, 'Test Nebula')).telescope).toBe('Planewave');
+});
+
+test('@ci ingest: a copy this page wrote, or a blank one, is not offered', async ({ page }) => {
+	await openIngest(page);
+	await page.locator('#f-telescope').fill('Eon 70');
+	await enterTitle(page, 'Test');
+	await enterTitle(page, 'Test Nebula');
+	await page.locator('#f-telescope').fill('Planewave');
+	await enterTitle(page, 'Test');
+	await expect(page.locator('#restore-banner')).toBeHidden();
+	// The next visit: "Other" was left while the form was blank.
+	await seed(page, 'Other', { telescope: '', tags: [], catalogs: [], filterRows: [], gitpush: true });
+	await page.reload();
+	await enterTitle(page, 'Other');
+	await expect(page.locator('#restore-banner')).toBeHidden();
+	await enterTitle(page, 'Test');
+	await expect(page.locator('#restore-banner')).toBeVisible();
+});
+
+test('@ci ingest: the end of a job saves what was sent, not the next picture', async ({ page }) => {
+	for (const reload of [false, true]) {
+		await openIngest(page);
+		await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+		await seed(page, 'Next', FULL);
+		let finish;
+		const held = new Promise(resolve => { finish = resolve; });
+		await page.route('**/api/progress/**', async route => {
+			await held;
+			await route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(PUBLISHED)}\n\n` }).catch(() => {});
+		});
+		await page.locator('#f-telescope').fill('Planewave');
+		await publish(page);
+		await expect(page.locator('#btn-cancel')).toBeVisible();
+		if (reload) {
+			page.once('dialog', dialog => dialog.accept());
+			await page.reload();
+			await expect(page.locator('#publish-status')).toContainText('Reconnecting');
+		}
+		await page.locator('#f-telescope').fill('Half ty');
+		await enterTitle(page, 'Next');
+		await expect(page.locator('#restore-banner')).toBeVisible();
+		finish();
+		await expect(page.locator('#publish-status')).toContainText('Published');
+		expect((await stored(page, 'Next')).telescope).toBe('Eon 70');
+		expect((await stored(page, 'Test Nebula')).telescope).toBe('Planewave');
+		await page.unrouteAll({ behavior: 'ignoreErrors' });
+	}
+});

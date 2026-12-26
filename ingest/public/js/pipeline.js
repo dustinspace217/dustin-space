@@ -174,7 +174,7 @@ function connectToJob(jobId, rejoining) {
 	btnCancel.classList.add('visible');
 
 	if (rejoining) {
-		recallPictureFields();
+		recallSent();
 		// Fresh page: the submit handler's UI setup never ran this session. Recreate
 		// it so the replayed init/step events rebuild the progress bar correctly.
 		// We deliberately do NOT startElapsedTimer() — the true start time was lost
@@ -294,12 +294,12 @@ function connectToJob(jobId, rejoining) {
 					: event.otherBranch
 						? `Done! Image "${event.title}" was pushed to the branch "${event.otherBranch}". The live site does not show it until that branch is merged into main.`
 						: `Done! Image "${event.title}" published as ${page}`);
-				// Save form state to localStorage once the image is saved.
-				// Uses the title as the key so the same setup can be restored next time.
+				// Save the settings this job was sent, so that the same setup can be
+				// restored next time.
 				// Runs after the "Done" line because a failed save fills the notice under
 				// the title and adds a warning here; announced first, either could read as
 				// the publish having failed.
-				const saveError = saveFormToLocalStorage(document.getElementById('f-title').value.trim());
+				const saveError = sent.settings ? saveFormToLocalStorage(sent.title, sent.settings) : '';
 				if (saveError) appendLog('warn', saveError);
 				clearPictureFields();
 				statusEl.textContent = unsure ? 'Saved, push not confirmed'
@@ -377,7 +377,7 @@ form.addEventListener('submit', async e => {
 	// --- encode toggles as string "true"/"false" (FormData booleans are tricky) ---
 	// Checkboxes only appear in FormData when checked, but the server expects "true"/"false".
 	const fd = new FormData(form);
-	rememberPictureFields();
+	rememberSent();
 
 	// Encode toggle fields explicitly so unchecked = "false".
 	['platesolve','simbad','dzi','gitpush','featured'].forEach(name => {

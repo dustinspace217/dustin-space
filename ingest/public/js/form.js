@@ -131,7 +131,7 @@ document.getElementById('f-date').value = today();
 // Fields that are switched off for a variant or revision are not sent.
 const PICTURE_FIELDS = ['f-distance', 'f-date', 'f-acquired', 'f-ra', 'f-dec'];
 let sentFields = {};
-for (const id of PICTURE_FIELDS) {
+for (const id of [...PICTURE_FIELDS, 'f-fov-manual']) {
 	// Typed again after sending: it is the next picture's, even if it reads the same.
 	document.getElementById(id).addEventListener('input', () => keepForNext(id));
 }
@@ -155,7 +155,10 @@ function rememberPictureFields() {
 	// A field of view from a preset goes with the equipment and stays.
 	const fov = document.getElementById('f-fov-manual');
 	if (!fov.disabled && typedIn.has(fov.id)) sentFields[fov.id] = fov.value;
-	// A TIF still being read is this picture's: too late for it, and wrong for the next.
+	dropTifRead(); // too late for this picture, and wrong for the next
+}
+// Lets the answer about a TIF that is still being read go unused.
+function dropTifRead() {
 	tifReads++;
 	if (document.getElementById('tif-note')?.textContent === READING) showTifNote('Not read in time. Choose the TIF again to read it.', false);
 }
@@ -267,7 +270,7 @@ function setDropFile(type, file, zone) {
 		fd.append('tif', file);
 		showTifNote(READING, false);
 		// The last TIF's position is not this one's.
-		for (const id of TIF_FIELDS) autofill(id, '');
+		for (const id of TIF_FIELDS) if (!typedIn.has(id)) autofill(id, '');
 		// A big file's answer can arrive after a second file was chosen: only the
 		// newest one may fill the form.
 		const read = ++tifReads;
@@ -325,7 +328,7 @@ function showTifNote(message, isError) {
 const TIF_FIELDS = ['f-ra', 'f-dec'];
 const typedIn = new Set();
 for (const id of [...TIF_FIELDS, 'f-fov-manual']) {
-	document.getElementById(id).addEventListener('input', () => { typedIn.add(id); keepForNext(id); });
+	document.getElementById(id).addEventListener('input', () => typedIn.add(id));
 }
 function mayReplace(id) {
 	const box = document.getElementById(id);
@@ -439,6 +442,7 @@ function applyPreset() {
 // chosenPreset — the entry of equipmentData chosen in the list, or undefined.
 function chosenPreset() {
 	const id = document.getElementById('equip-preset').value;
+	if (!id || id === 'custom') return undefined;
 	return [...equipmentData.personal, ...equipmentData.itelescope].find(e => e.id === id);
 }
 

@@ -301,6 +301,8 @@ function startAddRevision(slug, variantId) {
 function enablePictureFields(distance, acquired) {
 	document.getElementById('f-distance').disabled = !distance;
 	for (const id of ['f-acquired', 'f-ra', 'f-dec', 'f-fov-manual']) document.getElementById(id).disabled = !acquired;
+	dropTifRead();   // it was chosen for the other kind of picture
+	fillPresetFov(); // the equipment may have been chosen while the field was off
 }
 
 // showModeBanner — displays the amber mode banner above the form.

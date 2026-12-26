@@ -994,6 +994,10 @@ test('ingest: a job looked up after half an hour still has its warnings', t => {
 	assert.equal(lines.length, 51, 'the newest 50, and the ending');
 	assert.deepEqual(lines.slice(-2), [{ type: 'error', message: 'It broke' }, { type: 'done', slug: 'nebula' }]);
 
+	jobs.set('same', { events: [], listeners: [], status: 'running', cancelled: false });
+	for (let i = 0; i < 1200; i++) jobEmit('same', { type: 'warn', message: 'the same' });
+	assert.ok(jobs.get('same').events.length <= 551, 'also when all warnings read the same');
+
 	jobs.set('few', { events: [], listeners: [], status: 'running', cancelled: false });
 	jobEmit('few', { type: 'warn', message: 'Git push failed' });
 	for (let i = 0; i < 600; i++) jobEmit('few', { type: 'progress', message: `tile ${i}` });

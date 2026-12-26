@@ -187,6 +187,20 @@ test('@ci ingest form: a revision leaves the coordinates typed for a new picture
 	await page.evaluate(() => enablePictureFields(false, false));
 	await tif.drop({ ra: '10' });
 	await expect(page.locator('#f-ra')).toHaveValue('');
+	// Equipment chosen meanwhile counts, and a TIF still being read does not.
+	await preset(page, 2);
+	let answer;
+	const slow = new Promise((r) => { answer = r; });
+	await page.route('**/api/metadata', async (route) => { await slow; await route.fulfill({ json: { ra: '10' } }); });
+	await page.locator('[name="tif"]').setInputFiles(file('slow.tif'));
+	await page.evaluate(() => clearTargetingMode());
+	await expect(page.locator('#f-fov-manual')).toHaveValue('2.00');
+	await expect(page.locator('#f-fov-hint')).toHaveValue('2.00');
+	const late = page.waitForResponse('**/api/metadata');
+	answer();
+	await late;
+	await page.waitForTimeout(150);
+	await expect(page.locator('#f-ra')).toHaveValue('');
 });
 
 test('@ci ingest form: while a job runs, the next picture can be prepared', async ({ page }) => {
@@ -202,11 +216,16 @@ test('@ci ingest form: while a job runs, the next picture can be prepared', asyn
 	await page.locator('#f-distance').fill('11 million');
 	await ra.fill('1');
 	await dec.fill('2');
+	await page.locator('#f-fov-manual').fill('1.5');
 	await page.locator('button[type="submit"]').first().click();
 	await expect.poll(() => posted.length).toBe(1);
 	await dec.fill('3'); // during the upload: the next picture's
+	await page.locator('#f-fov-manual').fill('');
+	await page.locator('#f-fov-manual').fill('1.5'); // the same again
 	accept();
 	await expect(page.locator('#btn-cancel')).toBeVisible();
+	await tif.drop({ object: 'No position in this one' });
+	await expect(ra).toHaveValue('1'); // the job may still fail, and then it is needed again
 	await tif.drop({ ra: '10', dec: '20' });
 	await expect(ra).toHaveValue('10.0000');
 	await expect(dec).toHaveValue('3');
@@ -214,6 +233,7 @@ test('@ci ingest form: while a job runs, the next picture can be prepared', asyn
 	await expect(page.locator('#publish-status')).toContainText('Published');
 	await expect(ra).toHaveValue('10.0000');
 	await expect(dec).toHaveValue('3');
+	await expect(page.locator('#f-fov-manual')).toHaveValue('1.5');
 });
 
 test('@ci ingest form: after a job that published nothing, typed numbers are still typed', async ({ page }) => {

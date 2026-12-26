@@ -110,7 +110,7 @@ function jobEmit(jobId, event) {
 	if (job.events.length > MAX_EVENTS) {
 		const dropped = job.events.splice(0, job.events.length - MAX_EVENTS);
 		// Warnings and errors stay, for the same reason as in the tombstone.
-		job.events.unshift(...dropped.filter(old => job.noticeLines && job.noticeLines.includes(old)));
+		job.events.unshift(...dropped.filter(old => job.noticeLines && job.noticeLines.includes(old)).slice(-MAX_NOTICES));
 		// Re-pin the init event at the front. init is emitted very early — after
 		// the leading `step` events, so not literally the first line — which puts
 		// it among the OLDEST lines, so it's among the first the splice above drops

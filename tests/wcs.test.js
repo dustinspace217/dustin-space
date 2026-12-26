@@ -190,3 +190,26 @@ test('pickGridSpacing: ~10 lines across a 1° range picks 10 arcmin', () => {
 test('pickGridSpacing: enormous range clamps to the coarsest step (10°)', () => {
 	assert.ok(Math.abs(DSWcs.pickGridSpacing(1000) - 600 / 60) < 1e-12);
 });
+
+// ── The Moon's size ──────────────────────────────────────────────────────────
+
+test('moonWidthFrac: from the plate solution, whatever way the picture is turned', () => {
+	// 1000 px at 2 arcsec is 33.33 arcmin; the Moon is 31.1.
+	const near = (got, want) => assert.ok(Math.abs(got - want) < 1e-9, `${got} is not ${want}`);
+	near(DSWcs.moonWidthFrac(wellConditioned(), null), 31.1 / (2000 / 60));
+	// Its own matrix: rotated() above is not a pure rotation (its determinant
+	// shrinks with the angle), so it has no single pixel scale to check against.
+	const k = 2 / 3600, c = Math.cos(0.65), n = Math.sin(0.65);
+	near(DSWcs.moonWidthFrac({ cd11: -k * c, cd12: k * n, cd21: k * n, cd22: k * c, imgW: 1024 }, null), 31.1 / (2048 / 60));
+	// The measured solution wins over the typed-in width.
+	near(DSWcs.moonWidthFrac(wellConditioned(), { fovW: 9 }), 31.1 / (2000 / 60));
+});
+
+test('moonWidthFrac: falls back to sky.fovW, and says null when nothing is known', () => {
+	const want = 31.1 / 60 / 3.53;
+	assert.ok(Math.abs(DSWcs.moonWidthFrac(null, { fovW: 3.53 }) - want) < 1e-9);
+	assert.ok(Math.abs(DSWcs.moonWidthFrac(degenerate(), { fovW: 3.53 }) - want) < 1e-9);
+	for (const sky of [null, undefined, {}, { fovW: null }, { fovW: 0 }, { fovW: 'wide' }]) {
+		assert.equal(DSWcs.moonWidthFrac(null, sky), null);
+	}
+});

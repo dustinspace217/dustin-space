@@ -1799,7 +1799,8 @@ p + p {
    element purely for the "active" state when annotations are visible.
    The wrapper is appended to viewer.buttons.element (the native
    ButtonGroup) so it sits inline with zoom-in / zoom-out / home. */
-.osd-objects-btn {
+.osd-objects-btn,
+.osd-moon-btn {
 	/* OSD sets display:inline-block and position:relative on its
 	   Button wrappers — no need to override those. */
 	cursor: pointer;
@@ -1808,8 +1809,27 @@ p + p {
 /* Active state: warm-orange tint matching OSD's native hover palette.
    Sepia converts the grayscale sphere to warm tones; saturate boosts
    the colour; slight negative hue-rotate keeps it orange (not amber). */
-.osd-objects-btn--active {
+.osd-objects-btn--active,
+.osd-moon-btn--active {
 	filter: sepia(1) saturate(2.5) hue-rotate(350deg) brightness(1.05);
+}
+
+/* The Moon at the picture's scale (detail.js, toggleMoon). OSD sizes this
+   element in image units, so it grows and shrinks with the zoom.
+   Picture: NASA/GSFC/Arizona State University, PIA14011. */
+.osd-moon {
+	background: url('/assets/img/moon.webp') center / 100% 100% no-repeat;
+	pointer-events: none;
+}
+
+.osd-moon-label {
+	position: absolute;
+	top: calc(100% + 8px);
+	left: 50%;
+	transform: translateX(-50%);
+	white-space: nowrap;
+	font-size: 0.8125rem;
+	color: rgba(255, 255, 255, 0.85);
 }
 
 /* Small circle marking the annotation point */
@@ -4132,6 +4152,47 @@ p + p {
 /* Italic text (used for notes/caveats in guides) */
 .prose em {
 	color: var(--text-muted);
+}
+
+/* Pictures in a guide. .guide-pair and .guide-trio set figures side by side
+   for comparison, and reach past the text column where there is room: the
+   difference between two frames is easier to see large. On a phone they stack. */
+.guide-figure {
+	margin: var(--space-8) 0;
+}
+
+.guide-figure img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: var(--radius-sm);
+	/* A raw frame is almost black; without an edge it vanishes into the page. */
+	outline: 1px solid var(--border-subtle);
+}
+
+.guide-figure figcaption {
+	margin-top: var(--space-3);
+	font-size: 0.9375rem;
+	line-height: 1.6;
+	color: var(--text-muted);
+}
+
+.guide-pair,
+.guide-trio {
+	display: grid;
+	gap: 0 var(--space-4);
+}
+
+@media (min-width: 1000px) {
+	.guide-pair,
+	.guide-trio {
+		width: min(1100px, 100vw - 6rem);
+		margin-left: 50%;
+		transform: translateX(-50%);
+	}
+
+	.guide-pair { grid-template-columns: 1fr 1fr; }
+	.guide-trio { grid-template-columns: 1fr 1fr 1fr; }
 }
 
 /* Strong text */

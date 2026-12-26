@@ -272,6 +272,26 @@ test.describe('now-imaging card', () => {
 		await expect(page.locator('#now-imaging-label')).toHaveText(/Last imaged · 6 hours ago/);
 	});
 
+	test('@ci hidden once nothing has been imaged for 24 hours, even as the page sits open', async ({ page }) => {
+		// page.clock drives Date and timers. The idle fixture starts 6 hours old,
+		// so the card shows first (the control), and 19 hours later it must go.
+		await page.clock.install();
+		await page.route(STATUS_URL, ((doc) => route => route.fulfill({
+			status: 200, contentType: 'application/json', body: JSON.stringify(doc),
+		}))(statusFixture('idle')));
+		await page.route(FRAME_URL_GLOB, route => route.fulfill({ status: 200, contentType: 'image/jpeg', body: fs.readFileSync(FRAME_JPEG) }));
+		await page.goto(BASE_URL + '/');
+		await expect(page.locator('#now-imaging')).toBeVisible();
+
+		// With the explainer open the card must stay: the dialog lives inside it.
+		await page.locator('#now-whats').click();
+		await page.clock.fastForward(19 * 3600 * 1000);
+		await expect(page.locator('#now-dialog')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await page.clock.fastForward(6 * 60 * 1000);
+		await expect(page.locator('#now-imaging')).toBeHidden();
+	});
+
 	test('@ci dialog opens on click, closes on Escape, returns focus', async ({ page }) => {
 		await routeStatus(page, 'live');
 		await page.goto(BASE_URL + '/');

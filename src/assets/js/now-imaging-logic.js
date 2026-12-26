@@ -20,6 +20,8 @@
 	'use strict';
 
 	var MIN_LIVE_MS   = 20 * 60000;   // spec §6.2: never shorter than 20 minutes
+	// Older than this and the card is hidden (Dustin, 2026-12-26).
+	var RECENT_MS = 24 * 60 * 60 * 1000;
 	var LIVE_EXPOSURES = 3;           // …or three exposures, whichever is longer
 	var FRAME_SLACK_MS = 20000;       // after nextFrameExpectedAt (download + publish)
 	var POST_EXPOSURE_MS = 30000;     // fallback estimate slack
@@ -160,6 +162,17 @@
 	}
 
 	/**
+	 * isRecent — was the newest frame taken within the last 24 hours?
+	 * Receives the status document and now (ms). Returns boolean; an
+	 * unparseable updatedAt is never recent. now-imaging.js hides the card when
+	 * this is false: "last imaged 81 days ago" tells a visitor nothing.
+	 */
+	function isRecent(status, nowMs) {
+		// An unreadable time parses to NaN, and NaN compares false.
+		return nowMs - Date.parse(status && status.updatedAt) <= RECENT_MS;
+	}
+
+	/**
 	 * nextFetchDelayMs — when to fetch status.json again.
 	 * Receives status, now (ms), and {minMs, idleMs}. Returns ms from now.
 	 * 1. nextFrameExpectedAt in the future → that moment + slack (agent knows
@@ -247,5 +260,5 @@
 		return rtf.format(Math.round(diffMin / (60 * 24)), 'day');
 	}
 
-	return { isLive: isLive, nextFetchDelayMs: nextFetchDelayMs, caption: caption, relativeAge: relativeAge, ordinal: ordinal, filterLabel: filterLabel, isRenderable: isRenderable, aspectRatioText: aspectRatioText, readCapped: readCapped };
+	return { isLive: isLive, isRecent: isRecent, nextFetchDelayMs: nextFetchDelayMs, caption: caption, relativeAge: relativeAge, ordinal: ordinal, filterLabel: filterLabel, isRenderable: isRenderable, aspectRatioText: aspectRatioText, readCapped: readCapped };
 }));

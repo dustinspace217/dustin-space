@@ -1,0 +1,24 @@
+# Moon to scale, "How I take these", and three small repairs
+
+## Status (updated 2026-12-26)
+Phase: 2 of 3 (review)
+Done: scope check (no dragging, Moon beside the picture), build, tests, browser probes
+Next: review findings, then a pull request with a preview link
+Blocked: nothing; the merge to main (which publishes) waits for Dustin
+
+## Goal (Dustin, 2026-12-26, quoted)
+- "Implement 4 today." (4 = a guide for people who do not own a telescope, following one image from a raw frame to the finished picture)
+- "3 can go in as an OSD overlay, controlled with a button." (3 = the full Moon drawn to scale beside each object)
+- "We should hide it if nothing has been imaged in 24 hours." (the Currently Imaging card)
+- "can you get details on the other two?" (exposure data for M101 and Tarantula)
+- "1 ... do the mockup." A private mockup outside this repo; gallery sort options wait for how he feels about it.
+
+## Design
+1. **Moon.** A Moon button in the OpenSeadragon toolbar, beside Objects. It adds one overlay: a picture of the full Moon, 0.518 degrees across (31.1 arcminutes, the mean), sized in viewport units from the variant's field width. Field width comes from the plate solution, else from `sky.fov_w`. It sits beside the picture (below it on an upright phone) and the view zooms out to show both, so it never covers the object and one rule serves every image (Whirlpool: the Moon is 2.5 picture widths). Dragging was planned and dropped at the scope check. The size sum is a pure function in wcs.js with tests.
+2. **Guide.** `src/guides/how-i-take-these.md` in the existing guide layout, with five pictures made from the Veil files. Plain words, no process menus: that is the other guide's job.
+3. **Card.** One pure function in now-imaging-logic.js says whether the newest frame is at most 24 h old; render() hides the section when it is not. Polling goes on, so the card returns by itself.
+4. **Data.** M101: L 149x300 s, R 43x300 s, G 38x300 s, B 70x600 s, from the PixInsight stack records; the date becomes 2024-05-30, the end of capture (the old date, 2024-04-15, is before the first frame). Tarantula: L 3, R 2, G 3, B 3, Ha 3, OIII 4, SII 3 frames, 63 min in all, from the stack headers.
+
+## Smallest candidates considered
+- Moon: a line of text ("8 Moons wide"). Rejected: he asked for an overlay with a button.
+- Guide: a text-only page. Rejected: the point is seeing one frame become the picture.

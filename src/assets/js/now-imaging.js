@@ -57,6 +57,14 @@
 	 * refetch never re-downloads or flickers an unchanged frame.
 	 */
 	function render(status, nowMs) {
+		// Nothing imaged for a day: no card. The polling goes on, so it comes
+		// back by itself with the next frame. Not while the explainer is open:
+		// that dialog lives inside the section, and hiding it with the section
+		// would leave the page blocked behind an invisible modal.
+		if (!L.isRecent(status, nowMs) && !el.dialog.open) {
+			section.hidden = true;
+			return;
+		}
 		var live = L.isLive(status, nowMs);
 		section.classList.toggle('is-live', live);
 		section.classList.toggle('is-idle', !live);

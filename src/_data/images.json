@@ -1468,7 +1468,7 @@
 				"id": "default",
 				"label": null,
 				"primary": true,
-				"date": "2024-04-15",
+				"date": "2024-05-30",
 				"thumbnail": "/assets/img/gallery/m101-pinwheel-galaxy-thumb.webp",
 				"preview_url": "/assets/img/gallery/m101-pinwheel-galaxy-preview.webp",
 				"preview_1200_url": "/assets/img/gallery/m101-pinwheel-galaxy-preview-1200.webp",
@@ -1611,7 +1611,28 @@
 					"software": "PixInsight, Adobe Photoshop"
 				},
 				"acquisition": {
-					"filters": []
+					"filters": [
+						{
+							"name": "L",
+							"frames": 149,
+							"minutes": 745
+						},
+						{
+							"name": "R",
+							"frames": 43,
+							"minutes": 215
+						},
+						{
+							"name": "G",
+							"frames": 38,
+							"minutes": 190
+						},
+						{
+							"name": "B",
+							"frames": 70,
+							"minutes": 700
+						}
+					]
 				},
 				"sky": {
 					"ra": "14h 03m 00s",
@@ -1728,7 +1749,43 @@
 					"software": "PixInsight"
 				},
 				"acquisition": {
-					"filters": []
+					"filters": [
+						{
+							"name": "L",
+							"frames": 3,
+							"minutes": 6
+						},
+						{
+							"name": "R",
+							"frames": 2,
+							"minutes": 4
+						},
+						{
+							"name": "G",
+							"frames": 3,
+							"minutes": 6
+						},
+						{
+							"name": "B",
+							"frames": 3,
+							"minutes": 7
+						},
+						{
+							"name": "Hα",
+							"frames": 3,
+							"minutes": 12
+						},
+						{
+							"name": "OIII",
+							"frames": 4,
+							"minutes": 16
+						},
+						{
+							"name": "SII",
+							"frames": 3,
+							"minutes": 12
+						}
+					]
 				},
 				"sky": {
 					"ra": "05h 38m 00s",

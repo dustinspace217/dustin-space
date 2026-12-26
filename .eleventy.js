@@ -5,6 +5,7 @@
 // Filter implementations live in lib/filters.js so they can be unit-tested
 // with `node --test` without spinning up the Eleventy runtime. Issue #87.
 const filters = require('./lib/filters');
+const lightLeft = require("./src/assets/js/light-left-logic.js");
 
 module.exports = function (eleventyConfig) {
 
@@ -193,6 +194,24 @@ module.exports = function (eleventyConfig) {
 			if (aDate > bDate) return -1;
 			if (aDate < bDate) return 1;
 			return 0;
+		});
+	});
+
+	// The pictures for "When This Light Left", nearest first. For each: the year
+	// its light left and arrived, the same as words, and the space in pixels to
+	// leave below it, which grows with the time to the next picture.
+	eleventyConfig.addFilter("byDistance", function (images) {
+		const near = images.filter((i) => i.distance_ly > 0).sort((a, b) => a.distance_ly - b.distance_ly);
+		return near.map((image, k) => {
+			const pv = image.variants.find((v) => v.primary) || image.variants[0];
+			const arrived = Number((pv.acquired || pv.date).slice(0, 4));
+			const next = near[k + 1];
+			return {
+				image, arrived,
+				left: arrived - image.distance_ly,
+				when: lightLeft.phrase(image.distance_ly, arrived),
+				gap: next ? Math.round(90 + 520 * Math.log10(next.distance_ly / image.distance_ly)) : 0,
+			};
 		});
 	});
 

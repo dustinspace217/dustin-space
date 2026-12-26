@@ -1,0 +1,40 @@
+---
+layout: layouts/base.njk
+title: When This Light Left
+description: "My pictures in order of distance, each with what was happening on Earth when its light set out."
+permalink: /when-this-light-left/
+lightLeftPage: true
+---
+{#
+	The published pictures, nearest first. The words for each are in
+	src/_data/lightLeft.json, by slug; a picture without words still shows,
+	with its distance and date. The space under a picture (--ll-gap) grows with
+	the time to the next one. light-left.js runs the counter.
+#}
+<div class="ll-intro container">
+	<h1>When This Light Left</h1>
+	<p>The farther away something is, the older the light in its picture. Here are my pictures in order of distance, each with a note on what was happening on Earth when its light set out. The longer the time between two pictures, the longer the scroll.</p>
+</div>
+
+<div class="ll-back container">
+	<div class="ll-clock" id="ll-clock" aria-hidden="true" hidden><b>{{ year }}</b><span>today</span></div>
+	<div>
+		{%- for stop in publishedImages | byDistance %}
+		{%- set image = stop.image %}
+		{%- set pv = image.variants | primaryVariant %}
+		{%- set words = lightLeft[image.slug] %}
+		<section class="ll-stop" data-left="{{ stop.left }}" style="--ll-gap: {{ stop.gap }}px">
+			{#- The heading links to the same page, so this link is skipped by keyboard and screen readers. #}
+			<a class="ll-picture" href="/gallery/{{ image.slug }}/" tabindex="-1" aria-hidden="true">
+				<img src="{{ pv.preview_1200_url or pv.preview_url }}" alt="" width="{{ pv.preview_width }}" height="{{ pv.preview_height }}" style="--ll-ratio: {{ pv.preview_width / pv.preview_height }}"{% if loop.index > 1 %} loading="lazy"{% endif %}>
+			</a>
+			<h2><a href="/gallery/{{ image.slug }}/">{{ image.title }}</a></h2>
+			<p class="ll-when">{{ image.distance_display | replace(" ly", " light-years") }} away. The light left {{ stop.when }} and arrived in {{ stop.arrived }}.</p>
+			{%- if words %}
+			<p>{{ words.earth }}</p>
+			<p>{{ words.sky }}</p>
+			{%- endif %}
+		</section>
+		{%- endfor %}
+	</div>
+</div>

@@ -284,6 +284,12 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 		assert.equal(listed.length, published.length, 'gallery/: one card per published picture');
 		assert.deepEqual(listed, [...listed].sort().reverse(), 'gallery/: cards are not in finish-date order');
 
+		// "When This Light Left" shows every published picture once, nearest first.
+		const light = fs.readFileSync(path.join(siteDir, 'when-this-light-left', 'index.html'), 'utf8');
+		assert.deepEqual([...light.matchAll(/<h2><a href="\/gallery\/([^"/]+)\/">/g)].map((m) => m[1]),
+			[...published].sort((x, y) => x.distance_ly - y.distance_ly).map((t) => t.slug),
+			'when-this-light-left/: pictures missing or out of order');
+
 		// 5. Currently-imaging section ships on the homepage, HIDDEN, with its
 		//    dialog — and does NOT appear on the projects page (spec §6.1). The
 		//    `hidden` attribute is the no-JS/no-status contract: if a future edit

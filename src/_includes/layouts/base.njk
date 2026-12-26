@@ -137,6 +137,12 @@
 	<script defer src="/assets/js/now-imaging.js?v={{ assetHash.nowImagingJs }}"></script>
 	{% endif %}
 
+	<!-- The year counter on "When This Light Left". Logic first, both deferred. -->
+	{% if lightLeftPage %}
+	<script defer src="/assets/js/light-left-logic.js?v={{ assetHash.lightLeftLogicJs }}"></script>
+	<script defer src="/assets/js/light-left.js?v={{ assetHash.lightLeftJs }}"></script>
+	{% endif %}
+
 	<!--
 		Mobile nav toggle — wires the hamburger button to open/close the nav.
 		Uses aria-expanded on the button so screen readers announce the state.

@@ -4624,9 +4624,9 @@ p + p {
 .ll-stop { padding-bottom: var(--ll-gap); }
 .ll-picture { display: block; }
 /* As wide as fits without being taller than most of the screen, never cropped. */
-.ll-picture img { display: block; width: min(100%, calc(72vh * var(--ll-ratio))); height: auto; border-radius: var(--radius-sm); }
+.ll-picture img { width: min(100%, calc(72vh * var(--ll-ratio, 1.5))); border-radius: var(--radius-sm); }
 .ll-stop h2 { font-size: 1.625rem; margin-top: var(--space-5); }
-.ll-stop h2 a { color: inherit; text-decoration: none; scroll-margin-top: 160px; }
+.ll-stop h2 a { color: inherit; scroll-margin-top: 160px; }
 .ll-stop h2 a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .ll-stop p { font-size: 1.0625rem; line-height: 1.6; margin-top: var(--space-3); max-width: 62ch; }
 .ll-stop .ll-when { max-width: none; color: var(--text-secondary); font-size: 0.9375rem; margin-top: var(--space-1); }

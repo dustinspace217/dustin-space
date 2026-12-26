@@ -7,8 +7,9 @@ lightLeftPage: true
 ---
 {#
 	The published pictures, nearest first. The words for each are in
-	src/_data/lightLeft.json, by slug; a picture without words still shows,
-	with its distance and date. The space under a picture (--ll-gap) grows with
+	src/_data/lightLeft.json, by slug, with the distance they were written for
+	("ly"; a test compares it). A picture without words still shows, with its
+	distance and date. The space under a picture (--ll-gap) grows with
 	the time to the next one. light-left.js runs the counter.
 #}
 <div class="ll-intro container">
@@ -21,12 +22,12 @@ lightLeftPage: true
 	<div class="ll-stops">
 		{%- for stop in publishedImages | byDistance %}
 		{%- set image = stop.image %}
-		{%- set pv = image.variants | primaryVariant %}
+		{%- set pv = stop.pv %}
 		{%- set words = lightLeft[image.slug] %}
 		<section class="ll-stop" data-left="{{ stop.left }}" style="--ll-gap: {{ stop.gap }}px">
 			{#- The heading links to the same page, so the Tab key skips this one. #}
 			<a class="ll-picture" href="/gallery/{{ image.slug }}/" tabindex="-1">
-				<img src="{{ pv.preview_1200_url or pv.preview_url }}" alt="{{ image.short_description or image.title }}" width="{{ pv.preview_width }}" height="{{ pv.preview_height }}" style="--ll-ratio: {{ pv.preview_width / pv.preview_height }}"{% if loop.index > 1 %} loading="lazy"{% endif %}>
+				<img src="{{ pv.preview_1200_url or pv.preview_url or pv.full_url or pv.thumbnail }}" alt="{{ image.short_description or image.title }}"{% if pv.preview_width %} width="{{ pv.preview_width }}" height="{{ pv.preview_height }}" style="--ll-ratio: {{ pv.preview_width / pv.preview_height }}"{% endif %}{% if loop.index > 1 %} loading="lazy"{% endif %}>
 			</a>
 			<h2><a href="/gallery/{{ image.slug }}/">{{ image.title }}</a></h2>
 			<p class="ll-when">{{ image.distance_display | replace(" ly", " light-years") }} away. The light left {{ stop.when }} and arrived in {{ stop.arrived }}.</p>

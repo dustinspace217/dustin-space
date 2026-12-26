@@ -25,11 +25,16 @@
 		// From the top of the page the counter runs from today to the first
 		// picture's year, and is there once that picture is near the top.
 		var first = stops[0].getBoundingClientRect().top;
-		var start = first + window.scrollY, done = window.innerHeight * 0.3;
+		var start = first + window.scrollY;
+		// At least 200 pixels of scrolling, also in a very tall window.
+		var done = Math.min(window.innerHeight * 0.3, start - 200);
 		if (first > done) return ages[0] * Math.max(0, (start - first) / (start - done));
 
 		// The reading line: a picture counts once its top has passed it.
-		var line = window.innerHeight * 0.62;
+		// In a very tall window the line sits higher, or it would already be past
+		// the first picture's text when the counter arrives there.
+		var tall = stops[0].getBoundingClientRect().height - parseFloat(getComputedStyle(stops[0]).paddingBottom);
+		var line = Math.min(window.innerHeight * 0.62, done + tall);
 		var k = 0;
 		while (k + 1 < stops.length && stops[k + 1].getBoundingClientRect().top + 60 <= line) k++;
 		if (k === stops.length - 1) return ages[k];

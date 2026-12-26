@@ -201,13 +201,14 @@ module.exports = function (eleventyConfig) {
 	// its light left and arrived, the same as words, and the space in pixels to
 	// leave below it, which grows with the time to the next picture.
 	eleventyConfig.addFilter("byDistance", function (images) {
-		const near = images.filter((i) => i.distance_ly > 0).sort((a, b) => a.distance_ly - b.distance_ly);
+		// Less than a light-year is the Sun: its light left minutes ago.
+		const near = images.filter((i) => i.distance_ly >= 1).sort((a, b) => a.distance_ly - b.distance_ly);
 		return near.map((image, k) => {
 			const pv = image.variants.find((v) => v.primary) || image.variants[0];
 			const arrived = Number((pv.acquired || pv.date).slice(0, 4));
 			const next = near[k + 1];
 			return {
-				image, arrived,
+				image, pv, arrived,
 				left: arrived - image.distance_ly,
 				when: lightLeft.phrase(image.distance_ly, arrived),
 				gap: next ? Math.round(90 + 520 * Math.log10(next.distance_ly / image.distance_ly)) : 0,

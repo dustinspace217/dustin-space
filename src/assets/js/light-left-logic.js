@@ -7,7 +7,7 @@
  * now-imaging-logic.js.
  *
  * Distances are estimates, good to a few percent at best. So years are rounded,
- * and past RECORDED years only an age is given, never a calendar year.
+ * and before 4500 BCE only an age is given, never a calendar year.
  */
 (function (root, factory) {
 	if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -15,7 +15,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
 	'use strict';
 
-	var RECORDED = 6500;   // older than this, a calendar year says nothing
+	var OLDEST = -4500;   // before 4500 BCE a calendar year says nothing: give an age
 
 	/** round: y to the nearest step. */
 	function round(y, step) { return Math.round(y / step) * step; }
@@ -23,13 +23,13 @@
 	/** long: a long time in words, split as { n: '2.5', unit: 'million years ago' }. */
 	function long(age) {
 		if (age >= 1e6) return { n: (age / 1e6).toFixed(age < 1e7 ? 1 : 0), unit: 'million years ago' };
-		return { n: round(age, 1000).toLocaleString('en-US'), unit: 'years ago' };
+		return { n: round(age, age < 1e5 ? 100 : 1000).toLocaleString('en-US'), unit: 'years ago' };
 	}
 
 	/** year: { n, bce } for a calendar year, rounded to ten. There is no year 0. */
 	function year(y) {
 		var r = round(y, 10);
-		return r > 0 ? { n: String(r), bce: false } : { n: Math.max(-r, 10).toLocaleString('en-US'), bce: true };
+		return r > 0 ? { n: String(r), bce: false } : { n: String(Math.max(-r, 10)), bce: true };
 	}
 
 	/**
@@ -39,9 +39,9 @@
 	 * @returns {string} 'around 1580', 'around 380 BCE' or 'about 2.5 million years ago'
 	 */
 	function phrase(ly, arrived) {
-		if (ly > RECORDED) { var l = long(ly); return 'about ' + l.n + ' ' + l.unit; }
+		if (arrived - ly < OLDEST) { var l = long(ly); return 'about ' + l.n + ' ' + l.unit; }
 		var y = year(arrived - ly);
-		return 'around ' + y.n.replace(',', '') + (y.bce ? ' BCE' : '');
+		return 'around ' + y.n + (y.bce ? ' BCE' : '');
 	}
 
 	/**
@@ -51,8 +51,8 @@
 	 * @returns {string[]} [large line, small line]
 	 */
 	function clock(age, now) {
-		if (age < 1) return [String(now), 'today'];
-		if (age > RECORDED) { var l = long(age); return [l.n, l.unit]; }
+		if (age < 10) return [String(now), 'today'];   // less rounds to "0 years ago"
+		if (now - age < OLDEST) { var l = long(age); return [l.n, l.unit]; }
 		var ago = 'about ' + round(age, 10).toLocaleString('en-US') + ' years ago';
 		var y = year(now - age);
 		return [y.n, y.bce ? 'BCE, ' + ago : ago];

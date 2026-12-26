@@ -168,7 +168,8 @@
 
 		if (!lightbox || !triggers.length) return;
 
-		// OSD instance — created once on first open, reused on subsequent opens
+		// OSD instance — created on each open, destroyed on close; revision
+		// switches while it is open reuse it
 		var viewer = null;
 
 		// ── OSD script loader (council D5, issue #125) ──────────────────────
@@ -473,8 +474,12 @@
 			// cursor and the zoom hint off it.
 			if (typeof OpenSeadragon === 'undefined' && !afterLoad) {
 				if (triggerEl) triggerEl.setAttribute('aria-busy', 'true');
+				// A retry from inside the open lightbox: if the visitor closes it
+				// while the script loads, it must not come back by itself.
+				var wasOpen = !lightbox.hidden;
 				var reopen = function () {
 					if (triggerEl) triggerEl.removeAttribute('aria-busy');
+					if (wasOpen && lightbox.hidden) return;
 					openLightbox(variantId, triggerEl, revisionId, true);
 				};
 				loadOsd().then(reopen, reopen);
@@ -572,6 +577,9 @@
 					// shared promise (loadOsd), so the next click downloads again.
 					// A genuine SRI mismatch is simply blocked again on each retry,
 					// same as the refresh the notice asks for.
+					// Focus as on a good open: on a retry, the button that had it
+					// was just rebuilt with the revision strip.
+					if (closeBtn) closeBtn.focus();
 					return;
 				}
 
@@ -707,7 +715,9 @@
 				});
 
 			} else {
-				// ── Subsequent open: swap tile source (token-guarded) ─────────
+				// ── Viewer already up: swap tile source (token-guarded) ───────
+				// Rare, since closing destroys it: two clicks queued on one
+				// script load, for example.
 				// swapTileSource clears the previous overlays, opens dziToOpen
 				// (which accounts for the active revision), and rebuilds overlays
 				// once ready — only if no newer swap superseded this one. (W4)
@@ -797,8 +807,9 @@
 		/**
 		 * destroyViewer — full teardown of the OSD viewer and everything attached
 		 * to it, so a later reopen rebuilds cleanly instead of stacking a second
-		 * tracker / grid-handler / toolbar-button set on the survivors. Called from
-		 * the open-failed recovery path (where OSD is unusable and must be rebuilt).
+		 * tracker / grid-handler / toolbar-button set on the survivors. Called on
+		 * every close, and from the open-failed recovery path (where OSD is
+		 * unusable and must be rebuilt).
 		 *
 		 * Order matters: tear down the things that reference the viewer while it is
 		 * still alive (tracker, grid handlers, overlays), THEN destroy the viewer,
@@ -849,6 +860,14 @@
 				viewer.destroy();
 				viewer = null;
 			}
+			// Its zoom and position readout. The next viewer's first zoom event
+			// shows it again.
+			['osd-coords-ra', 'osd-coords-dec', 'osd-coords-zoom'].forEach(function (id) {
+				var el = document.getElementById(id);
+				if (el) el.textContent = '';
+			});
+			var coordsEl = document.getElementById('osd-coords');
+			if (coordsEl) coordsEl.hidden = true;
 		}
 
 		// ── WCS sky/pixel projection helpers ────────────────────────────────
@@ -1365,9 +1384,8 @@
 
 		/**
 		 * destroyGridCanvas — clean teardown for variant switches.
-		 * The OSD viewer persists across variant switches, so we only need to
-		 * remove DOM/listeners when the lightbox closes (or never — it's cheap
-		 * to leave the canvas around). For now we just clear and hide.
+		 * The OSD viewer persists across variant switches, so here we only clear
+		 * and hide; destroyViewer removes the canvas when the lightbox closes.
 		 */
 		function clearGrid() {
 			if (gridCtx && gridCanvas) {
@@ -1622,13 +1640,12 @@
 			// Turning a phone changes which side has room, so place the Moon
 			// again. OSD raises 'resize' before it applies its own zoom: the zoom
 			// read here is still the visitor's, and the placing waits a frame. A
-			// visitor who has zoomed in on something keeps their view. A closed
-			// lightbox also counts as a resize.
+			// visitor who has zoomed in on something keeps their view.
 			viewer.addHandler('resize', function () {
-				if (!moonEl || lightbox.hidden) return;
+				if (!moonEl) return;
 				var zoomedIn = viewer.viewport.getZoom() > 1.05 * moonFitZoom;
 				requestAnimationFrame(function () {
-					if (!moonEl || lightbox.hidden) return;
+					if (!moonEl) return;     // closed in the meantime
 					clearMoon();
 					showMoon(zoomedIn);
 				});
@@ -2335,8 +2352,9 @@
 		 */
 		function switchRevision(variant, revision) {
 			if (!revision) return;
-			// No viewer: the last revision failed to load and took it down. Start
-			// again with this one, or the strip's buttons would do nothing.
+			// No viewer: the last revision failed to load and took it down, or the
+			// viewer script itself never arrived. Start again with this one, or
+			// the strip's buttons would do nothing.
 			if (!viewer) { openLightbox(variant.id, lastTrigger, revision.id); return; }
 
 			activeRevision = revision;

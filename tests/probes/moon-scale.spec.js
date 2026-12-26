@@ -188,6 +188,7 @@ test('a revision that fails to load says so, and the viewer opens again', async 
 	await page.waitForTimeout(1000);
 	await page.locator('.revision-btn', { hasText: 'v1' }).click();
 	await expect(page.locator('.osd-error')).toBeVisible();
+	await expect(page.locator('#osd-coords')).toBeHidden();      // no zoom reading for a dead viewer
 	// The other revision still works from here.
 	await page.locator('.revision-btn', { hasText: 'v2' }).click();
 	await expect(page.locator('.osd-moon-btn')).toBeVisible({ timeout: 15000 });
@@ -196,4 +197,27 @@ test('a revision that fails to load says so, and the viewer opens again', async 
 	await page.locator('.zoom-trigger').first().click();
 	await expect(page.locator('.osd-moon-btn')).toBeVisible({ timeout: 15000 });
 	await expect(page.locator('.osd-error')).toHaveCount(0);
+});
+
+test('viewer script fails, a retry is pending, Escape: the viewer stays closed', async ({ page }) => {
+	let release;
+	const gate = new Promise((resolve) => { release = resolve; });
+	let asked = 0;
+	await page.route('**/openseadragon.min.js', async (route) => {
+		asked += 1;
+		if (asked === 1) return route.abort();
+		await gate;
+		return route.continue();
+	});
+	await page.goto('/gallery/tarantula-nebula/');
+	await page.locator('.zoom-trigger').first().click();
+	await expect(page.locator('.osd-error')).toBeVisible();
+	await page.locator('.revision-btn', { hasText: 'v1' }).click();
+	await expect.poll(() => asked).toBe(2);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('#zoom-lightbox')).toBeHidden();
+	release();
+	await page.waitForFunction(() => typeof OpenSeadragon !== 'undefined');
+	await page.waitForTimeout(500);
+	await expect(page.locator('#zoom-lightbox')).toBeHidden();
 });

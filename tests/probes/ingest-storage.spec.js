@@ -62,28 +62,34 @@ async function fillStorage(page) {
 	});
 }
 
+// Fills in the three required fields and clicks Publish.
+async function publish(page) {
+	await page.locator('#f-title').fill('Test Nebula');
+	await page.locator('#f-distance').fill('2,400');
+	await page.locator('[name="jpg"]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpg') });
+	await page.locator('#btn-publish').click();
+}
+
 test('@ci ingest: full storage is reported beside the title and keeps the form', async ({ page }) => {
 	const pageErrors = await openIngest(page);
 	await fillStorage(page);
 	await page.locator('#f-telescope').fill('Eon 70');
-	await page.locator('#f-title').fill('Test Nebula');
-	await page.locator('#f-title').blur();
+	await publish(page);
 
 	const notice = page.locator('#storage-error');
 	await expect(notice).toBeVisible();
 	await expect(notice).toContainText('not saved');
 	await expect(notice).toContainText('storage for this page is full');
-	// Making room saves nothing by itself, so the notice must say how to retry.
-	await expect(notice).toContainText('then click in the Title field and out again to save');
+	await expect(notice).toContainText('To make room for the next pictures');
 	// Someone returning to the title by keyboard must hear the notice too.
 	await expect(page.locator('#f-title')).toHaveAccessibleDescription(/not saved/);
 	await expect(page.locator('#f-telescope')).toHaveValue('Eon 70');
 	await expect(page.locator('#f-title')).toHaveValue('Test Nebula');
 
 	// Once there is room again, the next save works and the notice goes away.
+	await expect(page.locator('#publish-status')).toContainText('Published');
 	await page.evaluate(() => localStorage.clear());
-	await page.locator('#f-title').focus();
-	await page.locator('#f-title').blur();
+	await publish(page);
 	await expect(notice).toHaveText('');
 	expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ingest-form-test nebula')).telescope)).toBe('Eon 70');
 	expect(pageErrors).toEqual([]);
@@ -95,38 +101,25 @@ test('@ci ingest: blocked storage is reported and throws nothing on the page', a
 		get() { throw new DOMException('Access is denied for this document.', 'SecurityError'); },
 	}));
 	const pageErrors = await openIngest(page);
-	await page.locator('#f-title').fill('Test Nebula');
-	await page.locator('#f-title').blur();
+	await publish(page);
 	await expect(page.locator('#storage-error')).toContainText('blocking storage');
 	await expect(page.locator('#f-title')).toHaveValue('Test Nebula');
 	expect(pageErrors).toEqual([]);
 });
 
-test('@ci ingest: a failed save after publishing does not hide that it published', async ({ page }) => {
+test('@ci ingest: a failed save does not hide that the picture was published', async ({ page }) => {
 	const pageErrors = await openIngest(page);
 	await page.locator('#f-title').fill('Test Nebula');
 	await page.locator('#f-distance').fill('2,400');
 	await page.locator('#f-telescope').fill('Eon 70');
 	await page.locator('[name="jpg"]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpg') });
 	await fillStorage(page);
-	// Records text in the order it reaches the notice and the log. Both are live
-	// regions, so a failed save written first could be read out before "Done!".
-	await page.evaluate(() => {
-		window.announced = [];
-		const observer = new MutationObserver(records => records.forEach(record =>
-			record.addedNodes.forEach(node => window.announced.push(node.textContent))));
-		for (const id of ['storage-error', 'progress-log']) observer.observe(document.getElementById(id), { childList: true });
-	});
 	await page.locator('#btn-publish').click();
 
 	await expect(page.locator('#publish-status')).toHaveText('✓ Published');
 	await expect(page.locator('#progress-log .log-done')).toContainText('published as /gallery/test-nebula/');
 	await expect(page.locator('#progress-log .log-warn')).toContainText('not saved');
-	const announced = await page.evaluate(() => window.announced);
-	const done = announced.findIndex(text => text.includes('Done!'));
-	const notSaved = announced.findIndex(text => text.includes('not saved'));
-	expect(done, 'the publish is announced').toBeGreaterThanOrEqual(0);
-	expect(done, 'the publish must be announced before the failed save').toBeLessThan(notSaved);
+	await expect(page.locator('#progress-log .log-warn')).toContainText('publishing still works');
 	await expect(page.locator('#btn-publish')).toBeEnabled();
 	await expect(page.locator('#f-telescope')).toHaveValue('Eon 70');
 	expect(pageErrors).toEqual([]);
@@ -134,21 +127,17 @@ test('@ci ingest: a failed save after publishing does not hide that it published
 
 test('@ci ingest: a working save shows no storage notice', async ({ page }) => {
 	await openIngest(page);
-	await page.locator('#f-title').fill('Test Nebula');
-	await page.locator('#f-title').blur();
+	await publish(page);
 	expect(await page.evaluate(() => localStorage.getItem('ingest-form-test nebula'))).toBeTruthy();
 	await expect(page.locator('#storage-error')).toHaveText('');
 });
 
-test('@ci ingest: emptying the title clears the storage notice', async ({ page }) => {
+test('@ci ingest: the storage notice goes when another title is typed', async ({ page }) => {
 	await openIngest(page);
 	await fillStorage(page);
-	await page.locator('#f-title').fill('Test Nebula');
-	await page.locator('#f-title').blur();
+	await publish(page);
 	await expect(page.locator('#storage-error')).toContainText('not saved');
-	// With no title there is nothing to save, so nothing can have failed.
-	await page.locator('#f-title').fill('');
-	await page.locator('#f-title').blur();
+	await page.locator('#f-title').fill('Another');
 	await expect(page.locator('#storage-error')).toHaveText('');
 });
 
@@ -157,16 +146,13 @@ test('@ci ingest: any other storage failure shows the reason the browser gave', 
 		Storage.prototype.setItem = () => { throw new DOMException('The disk failed.', 'UnknownError'); };
 	});
 	await openIngest(page);
-	await page.locator('#f-title').fill('Test Nebula');
-	await page.locator('#f-title').blur();
+	await publish(page);
 	await expect(page.locator('#storage-error')).toContainText('the browser reported "The disk failed."');
 });
 
 test('@ci ingest: Restore says so when the saved settings are gone', async ({ page }) => {
 	await openIngest(page);
-	// Smaller than a real save, so replacing it needs room that full storage lacks.
 	await page.evaluate(() => localStorage.setItem('ingest-form-test nebula', '{"telescope":"Eon 70"}'));
-	await fillStorage(page);
 	await page.locator('#f-title').fill('Test Nebula');
 	await page.locator('#f-title').blur();
 	await expect(page.locator('#restore-banner')).toBeVisible();
@@ -176,14 +162,6 @@ test('@ci ingest: Restore says so when the saved settings are gone', async ({ pa
 	await page.getByRole('button', { name: 'Restore', exact: true }).click();
 	await expect(page.locator('#storage-error')).toHaveText('No saved settings could be read for this title.');
 });
-
-// Fills in the three required fields and clicks Publish.
-async function publish(page) {
-	await page.locator('#f-title').fill('Test Nebula');
-	await page.locator('#f-distance').fill('2,400');
-	await page.locator('[name="jpg"]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpg') });
-	await page.locator('#btn-publish').click();
-}
 
 test('@ci ingest: a push that was not confirmed is called neither published nor not pushed', async ({ page }) => {
 	for (const ending of [{ pushed: false, pushFailed: true }, { pushed: undefined }]) {
@@ -283,4 +261,146 @@ test('@ci ingest: after a lost connection a reload can still find the job', asyn
 	await page.reload();
 	await expect(status).toContainText('no longer available');
 	expect(await marker()).toBe(null);
+});
+
+// ── Restore: brings back an earlier visit's settings and replaces nothing ─────
+
+// Types a title and leaves the field, which triggers the offer.
+async function enterTitle(page, title) {
+	await page.locator('#f-title').fill(title);
+	await page.locator('#f-title').blur();
+}
+// Stores settings as an earlier publish would have left them.
+const seed = (page, title, settings) => page.evaluate(([key, value]) => localStorage.setItem(key, value),
+	[`ingest-form-${title.toLowerCase()}`, JSON.stringify(settings)]);
+const stored = (page, title) => page.evaluate(key => JSON.parse(localStorage.getItem(key)), `ingest-form-${title.toLowerCase()}`);
+const restoreButton = page => page.getByRole('button', { name: 'Restore', exact: true });
+const FULL = { telescope: 'Eon 70', camera: 'QHY 268M', tags: ['emission-nebula'], catalogs: ['messier'],
+	filterRows: [{ name: 'Ha', frames: '20', minutes: '100' }], gitpush: false, featured: true };
+
+test('@ci ingest: Restore fills an empty form, but leaves the option switches', async ({ page }) => {
+	await openIngest(page);
+	await seed(page, 'Test Nebula', FULL);
+	await enterTitle(page, 'Test Nebula');
+	await enterTitle(page, 'Test Nebula'); // leaving the title must not overwrite what is on offer
+	expect(await stored(page, 'Test Nebula')).toEqual(FULL);
+	await restoreButton(page).click();
+	await expect(page.locator('#f-telescope')).toHaveValue('Eon 70');
+	await expect(page.locator('#f-camera')).toHaveValue('QHY 268M');
+	await expect(page.locator('[name="tags"]:checked')).toHaveValue('emission-nebula');
+	await expect(page.locator('[name="catalogs"]:checked')).toHaveValue('messier');
+	await expect(page.locator('[name="filterName"]')).toHaveValue('Ha');
+	await expect(page.locator('[name="filterFrames"]')).toHaveValue('20');
+	await expect(page.locator('#opt-gitpush')).toBeChecked();
+	await expect(page.locator('#f-featured')).not.toBeChecked();
+	// Nothing is left to fill, so it is not offered again.
+	await enterTitle(page, 'Test Nebula');
+	await expect(page.locator('#restore-banner')).toBeHidden();
+});
+
+test('@ci ingest: Restore replaces nothing that is filled in', async ({ page }) => {
+	await openIngest(page);
+	await seed(page, 'Test Nebula', FULL);
+	await page.locator('#f-telescope').fill('Planewave');
+	await page.locator('[name="tags"][value="galaxy"]').check({ force: true });
+	await page.locator('[name="catalogs"][value="caldwell"]').check({ force: true });
+	await page.locator('.add-filter-row').click();
+	await page.locator('[name="filterFrames"]').pressSequentially('1e'); // half a number, which reads as blank
+	await enterTitle(page, 'Test Nebula');
+	await restoreButton(page).click();
+	await expect(page.locator('#f-telescope')).toHaveValue('Planewave');
+	await expect(page.locator('#f-camera')).toHaveValue('QHY 268M');
+	await expect(page.locator('[name="tags"]:checked')).toHaveValue('galaxy');
+	await expect(page.locator('[name="catalogs"]:checked')).toHaveValue('caldwell');
+	expect(await page.locator('[name="filterFrames"]').evaluate(box => box.validity.badInput)).toBe(true);
+	await expect(page.locator('[name="filterName"]')).toHaveValue('');
+});
+
+test('@ci ingest: Restore is offered only when it would fill something, and not after Dismiss', async ({ page }) => {
+	const banner = page.locator('#restore-banner');
+	await openIngest(page);
+	await seed(page, 'Blank', { telescope: '', camera: '', tags: [], catalogs: [], filterRows: [], gitpush: true });
+	await seed(page, 'Scope', { telescope: 'Eon 70' });
+	await seed(page, 'Test Nebula', FULL);
+	await enterTitle(page, 'Blank');
+	await expect(banner).toBeHidden();
+	await page.locator('#f-telescope').fill('Planewave'); // left over from the last picture
+	await enterTitle(page, 'Scope');
+	await expect(banner).toBeHidden();
+	await enterTitle(page, 'Test Nebula');
+	await page.getByRole('button', { name: 'Dismiss' }).click();
+	await enterTitle(page, 'test nebula'); // the same copy
+	await expect(banner).toBeHidden();
+	expect(await stored(page, 'Test Nebula')).toEqual(FULL);
+	await page.reload();
+	await enterTitle(page, 'Test Nebula');
+	await expect(banner).toBeVisible();
+});
+
+test('@ci ingest: a title that comes from a TIF gets the offer too', async ({ page }) => {
+	await openIngest(page);
+	await seed(page, 'Test Nebula', FULL);
+	await page.route('**/api/metadata', route => route.fulfill({ json: { object: 'Test Nebula' } }));
+	await page.locator('[name="tif"]').setInputFiles({ name: 'a.tif', mimeType: 'image/tiff', buffer: Buffer.from('x') });
+	await expect(page.locator('#restore-banner')).toBeVisible();
+});
+
+test('@ci ingest: Publish saves the settings, and nothing after it does', async ({ page }) => {
+	let finish;
+	const held = new Promise(resolve => { finish = resolve; });
+	await openIngest(page);
+	await page.route('**/api/progress/**', async route => {
+		await held;
+		await route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(PUBLISHED)}\n\n` });
+	});
+	await page.locator('#f-telescope').fill('Eon 70');
+	await page.locator('.add-filter-row').click();
+	await page.locator('[name="filterFrames"]').fill('7'); // the filter's name is still missing
+	await publish(page);
+	await expect(page.locator('#btn-cancel')).toBeVisible();
+	const saved = await stored(page, 'Test Nebula');
+	expect(saved.telescope).toBe('Eon 70');
+	expect(saved.filterRows).toEqual([{ name: '', frames: '7', minutes: '' }]);
+
+	// The next picture's equipment, while the old title is still there and the job runs.
+	await page.locator('#f-telescope').fill('Planewave');
+	await enterTitle(page, 'Test Nebula');
+	finish();
+	await expect(page.locator('#publish-status')).toContainText('Published');
+	await enterTitle(page, 'Test Nebula');
+	expect(await stored(page, 'Test Nebula')).toEqual(saved);
+});
+
+test('@ci ingest: Publish replaces only the saved settings that are filled in', async ({ page }) => {
+	const { gitpush, featured, ...settings } = FULL;
+	let posts = 0;
+	await openIngest(page);
+	page.on('request', request => { if (request.url().endsWith('/api/process')) posts++; });
+	await seed(page, 'Test Nebula', FULL);
+	await enterTitle(page, 'Test Nebula');
+	await expect(page.locator('#restore-banner')).toBeVisible();
+	await page.locator('#f-telescope').fill('Planewave');
+	await publish(page);
+	await expect(page.locator('#publish-status')).toContainText('Published');
+	expect(await stored(page, 'Test Nebula')).toMatchObject({ ...settings, telescope: 'Planewave' });
+	await expect(page.locator('#restore-banner')).toBeVisible(); // the camera can still be filled in
+
+	// A variant of another picture, with this title left over in its field.
+	await page.evaluate(() => { document.getElementById('f-mode').value = 'add-variant'; enablePictureFields(false, true); });
+	await page.locator('#f-telescope').fill('Third');
+	await page.locator('#btn-publish').click();
+	await expect.poll(() => posts).toBe(2);
+	expect((await stored(page, 'Test Nebula')).telescope).toBe('Planewave');
+});
+
+test('@ci ingest: an offer with nothing left to fill goes when Publish is pressed', async ({ page }) => {
+	await openIngest(page);
+	await seed(page, 'Test Nebula', { telescope: 'Eon 70' });
+	await enterTitle(page, 'Test Nebula');
+	await expect(page.locator('#restore-banner')).toBeVisible();
+	await page.locator('#f-telescope').fill('Planewave');
+	await page.locator('#f-distance').fill('2,400');
+	await page.locator('[name="jpg"]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpg') });
+	await page.locator('#btn-publish').click();
+	await expect(page.locator('#restore-banner')).toBeHidden();
 });

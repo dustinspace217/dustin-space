@@ -184,6 +184,8 @@ function connectToJob(jobId, rejoining) {
 		logEl.innerHTML = '';
 		resetProgress();
 		statusEl.textContent = 'Reconnecting to job in progress...';
+	} else {
+		storePictureFields();
 	}
 
 	// Connect to the SSE progress stream for this job.
@@ -294,13 +296,6 @@ function connectToJob(jobId, rejoining) {
 					: event.otherBranch
 						? `Done! Image "${event.title}" was pushed to the branch "${event.otherBranch}". The live site does not show it until that branch is merged into main.`
 						: `Done! Image "${event.title}" published as ${page}`);
-				// Save form state to localStorage once the image is saved.
-				// Uses the title as the key so the same setup can be restored next time.
-				// Runs after the "Done" line because a failed save fills the notice under
-				// the title and adds a warning here; announced first, either could read as
-				// the publish having failed.
-				const saveError = saveFormToLocalStorage(document.getElementById('f-title').value.trim());
-				if (saveError) appendLog('warn', saveError);
 				clearPictureFields();
 				statusEl.textContent = unsure ? 'Saved, push not confirmed'
 					: !online ? 'Saved, not pushed'
@@ -398,6 +393,12 @@ form.addEventListener('submit', async e => {
 	logEl.innerHTML = '';
 	resetProgress();
 	startElapsedTimer();
+
+	// Keep the equipment for next time. A variant or revision has no title of its
+	// own: what is in that field then belongs to another picture.
+	const saveError = mode === 'new-target' ? saveFormToLocalStorage(title) : '';
+	if (saveError) appendLog('warn', saveError);
+	checkLocalStorageRestore(); // an offer may have nothing left to fill
 
 	// abortPublish — restore the pre-submit UI and surface a reason when the POST
 	// fails before the job starts. Without this, a rejected upload left the publish

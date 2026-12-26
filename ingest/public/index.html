@@ -140,7 +140,8 @@
 				<!-- onblur triggers the localStorage restore check (checkLocalStorageRestore) -->
 				<input type="text" name="title" id="f-title" placeholder="The Horsehead Nebula"
 					oninput="autoSlug()" onblur="checkLocalStorageRestore()" aria-describedby="storage-error">
-				<!-- Restore banner — shown when saved settings exist for the typed title.
+				<!-- Restore banner — shown when settings saved for the typed title would
+				     fill something in.
 				     Populated and made visible by checkLocalStorageRestore(). -->
 				<div id="restore-banner">
 					<span id="restore-banner-text">Restore previous settings?</span>

@@ -126,21 +126,38 @@ document.getElementById('f-date').value = today();
 // What belongs to one picture alone must not go out with the next one: an old
 // distance would pass every check. So these fields are emptied once a picture is
 // published. A job takes a while, and the next picture may already be typed in
-// by then: only what still reads as it was sent is emptied.
+// by then: what was typed since, or reads otherwise than it was sent, stays.
+// Fields that are switched off for a variant or revision are not sent.
 let sentFields = {};
+for (const id of ['f-distance', 'f-date', 'f-acquired']) {
+	// Typed again after sending: it is the next picture's, even if it reads the same.
+	document.getElementById(id).addEventListener('input', () => { delete sentFields[id]; });
+}
 function rememberPictureFields() {
-	for (const id of ['f-distance', 'f-date', 'f-acquired']) sentFields[id] = document.getElementById(id).value;
-	try { sessionStorage.setItem('ingest-sent-fields', JSON.stringify(sentFields)); } catch { /* then a reload empties nothing */ }
+	sentFields = {};
+	for (const id of ['f-distance', 'f-date', 'f-acquired']) {
+		const box = document.getElementById(id);
+		if (!box.disabled) sentFields[id] = box.value;
+	}
 }
 // After a reload the page may already hold the next picture: only what was
-// written down when the job was sent says what belongs to it.
+// written down with the job says what belongs to it. Both are called where the
+// job's id is stored and read back, so that the two always belong together.
+function storePictureFields() {
+	try {
+		sessionStorage.setItem('ingest-sent-fields', JSON.stringify(sentFields));
+	} catch {
+		// Then a reload empties nothing, as long as no older job's record is left.
+		try { sessionStorage.removeItem('ingest-sent-fields'); } catch { /* blocked: there is none */ }
+	}
+}
 function recallPictureFields() {
 	try { sentFields = JSON.parse(sessionStorage.getItem('ingest-sent-fields')) || {}; } catch { sentFields = {}; }
 }
 function clearPictureFields() {
-	for (const [id, sent] of Object.entries(sentFields)) {
+	for (const [id, value] of Object.entries(sentFields)) {
 		const box = document.getElementById(id);
-		if (box.value === sent) box.value = id === 'f-date' ? today() : '';
+		if (box.value === value) box.value = id === 'f-date' ? today() : '';
 	}
 	updateDistanceNote();
 }
@@ -303,6 +320,7 @@ function applyMetadata(data) {
 	// wrong, and neither the finish date nor the last night of exposures (#215).
 	if (data.ra  !== undefined) document.getElementById('f-ra').value  = parseFloat(data.ra).toFixed(4);
 	if (data.dec !== undefined) document.getElementById('f-dec').value = parseFloat(data.dec).toFixed(4);
+	checkLocalStorageRestore(); // the title may have come from the file
 }
 
 // ── equipment presets ────────────────────────────────────────────────────────
@@ -525,12 +543,15 @@ function setFilterPreset(key) {
 }
 
 // ── localStorage form persistence ─────────────────────────────────────────
-// Saves equipment/options state under key "ingest-form-{title}" in localStorage.
-// On title blur, checks for an existing save and offers to restore it.
+// Saves the equipment under key "ingest-form-{title}" in localStorage when a
+// picture is published. When the title field is left, offers what is saved for
+// that title. Nothing is saved then: it would overwrite what is being offered.
 //
 // Fields saved: telescope, camera, mount, guider, filterList, location,
-//   software, platesolve, simbad, dzi, gitpush, featured, and all filter rows.
-// Fields NOT saved: slug, dates, distance, astrobin_id, description (unique per image).
+//   software, tags, catalogs, and all filter rows.
+// Fields NOT saved: slug, dates, distance, astrobin_id, description (unique per
+//   image), and the option switches, which are never empty, so that restoring
+//   one could only replace a choice made for this picture.
 
 // localStorageKey — derives the localStorage key from a title string.
 // title — raw string from the title input; lowercased + trimmed for the key.
@@ -538,6 +559,12 @@ function setFilterPreset(key) {
 function localStorageKey(title) {
 	return 'ingest-form-' + title.toLowerCase().trim();
 }
+
+// The text fields that are saved, by their name in the saved copy.
+const SAVED_FIELDS = {
+	telescope: 'f-telescope', camera: 'f-camera', mount: 'f-mount', guider: 'f-guider',
+	filterList: 'f-filterlist', location: 'f-location', software: 'f-software',
+};
 
 // storageErrorMessage — turns a failed localStorage write into text the user can
 // act on. err — whatever setItem (or reading window.localStorage) threw.
@@ -547,66 +574,44 @@ function localStorageKey(title) {
 function storageErrorMessage(err) {
 	let reason = `the browser reported "${err.message}".`;
 	if (err.name === 'QuotaExceededError') {
-		reason = `the browser's storage for this page is full. To make room, clear the site data for ${location.host} in the browser's settings, then click in the Title field and out again to save (clearing also removes the settings saved for earlier images).`;
+		reason = `the browser's storage for this page is full. To make room for the next pictures, clear the site data for ${location.host} in the browser's settings once this one is finished (that also removes the settings saved for earlier images).`;
 	} else if (err.name === 'SecurityError') {
 		reason = `the browser is blocking storage for this page. Allow site data for ${location.host} in the browser's settings, but finish this image first: the change needs a reload, and that can clear the form.`;
 	}
 	return `Equipment and filter settings were not saved for next time: ${reason} They stay in the form, and publishing still works.`;
 }
 
-// saveFormToLocalStorage — serialises the saveable form fields and writes them
-// to localStorage under the key derived from the title.
-// title — the current title field value (used to build the key).
-// Called on 'done' (successful publish) and also on title blur so partial work
-// is saved even if the user never finishes.
-// Returns '' when the save worked (or there was no title to save under), or the
-// message describing why it failed. The message is also shown under the title;
-// the publish handler repeats it in the progress log, where the user is looking
-// by then.
-function saveFormToLocalStorage(title) {
-	if (!title) {
-		// Nothing to save, so a notice about an earlier title no longer applies.
-		document.getElementById('storage-error').textContent = '';
-		return '';
+// readSettings — returns the settings now in the form as a plain object: one text
+// per entry of SAVED_FIELDS, the ticked tags and catalogs, and the filter rows.
+function readSettings() {
+	const state = { tags: [], catalogs: [], filterRows: [] };
+	for (const [name, id] of Object.entries(SAVED_FIELDS)) state[name] = document.getElementById(id).value;
+	for (const group of ['tags', 'catalogs']) {
+		state[group] = [...document.querySelectorAll(`[name="${group}"]:checked`)].map(i => i.value);
 	}
-
-	// Gather filter rows — each row has three inputs: filterName, filterFrames, filterMinutes.
-	const filterRows = [];
+	// A row counts as soon as anything is typed in it.
 	document.querySelectorAll('#filter-rows tr').forEach(tr => {
-		const name    = tr.querySelector('[name="filterName"]')?.value    || '';
-		const frames  = tr.querySelector('[name="filterFrames"]')?.value  || '';
-		const minutes = tr.querySelector('[name="filterMinutes"]')?.value || '';
-		if (name) filterRows.push({ name, frames, minutes });
+		const [name, frames, minutes] = ['filterName', 'filterFrames', 'filterMinutes'].map(n => tr.querySelector(`[name="${n}"]`).value);
+		if (name || frames || minutes) state.filterRows.push({ name, frames, minutes });
 	});
+	return state;
+}
 
-	// Helper: read a checkbox value as boolean.
-	const chk = id => document.getElementById(id)?.checked ?? false;
-
-	const state = {
-		telescope:  document.getElementById('f-telescope')?.value  || '',
-		camera:     document.getElementById('f-camera')?.value     || '',
-		mount:      document.getElementById('f-mount')?.value      || '',
-		guider:     document.getElementById('f-guider')?.value     || '',
-		filterList: document.getElementById('f-filterlist')?.value || '',
-		location:   document.getElementById('f-location')?.value   || '',
-		software:   document.getElementById('f-software')?.value   || '',
-		// Pipeline option toggles — stored as booleans.
-		platesolve: chk('opt-platesolve'),
-		simbad:     chk('opt-simbad'),
-		dzi:        chk('opt-dzi'),
-		gitpush:    chk('opt-gitpush'),
-		featured:   chk('f-featured'),
-		// Tag chip selections — store the value of every checked tag checkbox.
-		tags:       [...document.querySelectorAll('[name="tags"]:checked')].map(i => i.value),
-		// Catalog checkboxes.
-		catalogs:   [...document.querySelectorAll('[name="catalogs"]:checked')].map(i => i.value),
-		// Filter acquisition rows.
-		filterRows,
-	};
+// saveFormToLocalStorage — writes the form's settings to localStorage.
+// title — the key is derived from it. Called when Publish is pressed, so they are
+// there for another try even if the job fails. A place that is blank keeps what
+// was saved for it before, as Restore would have offered.
+// Returns '' when the save worked, or the message describing why it failed. The
+// message is also shown under the title; the publish handler repeats it in the
+// progress log, where the user is looking by then.
+function saveFormToLocalStorage(title) {
+	const settings = readSettings();
+	const saved = readSaved(title) || {};
+	for (const name in settings) if (!settings[name].length && saved[name]) settings[name] = saved[name];
 
 	let message = '';
 	try {
-		localStorage.setItem(localStorageKey(title), JSON.stringify(state));
+		localStorage.setItem(localStorageKey(title), JSON.stringify(settings));
 	} catch (err) {
 		console.warn('[form] localStorage save failed:', err.message);
 		message = storageErrorMessage(err);
@@ -616,119 +621,86 @@ function saveFormToLocalStorage(title) {
 	return message;
 }
 
-// checkLocalStorageRestore — called on title input blur (onblur="checkLocalStorageRestore()").
-// If a saved state exists for the typed title, shows the restore banner.
-// The banner offers "Restore" and "Dismiss" buttons.
-function checkLocalStorageRestore() {
-	const title = document.getElementById('f-title').value.trim();
-	const banner = document.getElementById('restore-banner');
-	if (!title) { banner.classList.remove('visible'); return; }
-
-	const key   = localStorageKey(title);
-	let saved = null;
+// readSaved — returns the saved settings for a title, or null when there are none
+// or they cannot be read.
+function readSaved(title) {
 	try {
-		saved = localStorage.getItem(key);
+		return JSON.parse(localStorage.getItem(localStorageKey(title)));
 	} catch (err) {
-		// Blocked storage throws on reads too. Nothing can be offered, so carry on
-		// as if nothing was saved; the save that runs on this same blur (bottom of
-		// this file) hits the same block and tells the user.
+		// Blocked storage throws on reads too. Nothing can be offered, so carry on as
+		// if nothing was saved; the save on Publish tells the user.
 		console.warn('[form] localStorage read failed:', err.message);
+		return null;
 	}
-	if (!saved) { banner.classList.remove('visible'); return; }
-
-	// Show the banner with the title name for clarity.
-	document.getElementById('restore-banner-text').textContent =
-		`Restore previous settings for "${title}"?`;
-	banner.classList.add('visible');
 }
 
-// applyLocalStorageRestore — called by the "Restore" button in the restore banner.
-// Reads the saved state and fills the form fields.
-// Fields that are unique per image (slug, date, astrobin_id, description) are
-// intentionally left untouched.
-function applyLocalStorageRestore() {
-	const title = document.getElementById('f-title').value.trim();
-	if (!title) return;
+// emptyPlaces — returns one function per place in the form that is still empty and
+// that the saved settings can fill; calling it fills that place. Each text field
+// counts on its own, and the tags, the catalogs and the filter rows each as one.
+function emptyPlaces(state) {
+	const places = [];
+	if (!state) return places;
 
-	let state;
-	try {
-		state = JSON.parse(localStorage.getItem(localStorageKey(title)) || 'null');
-	} catch (err) {
-		console.warn('[form] localStorage restore parse failed:', err.message);
-		state = null;
+	for (const [name, id] of Object.entries(SAVED_FIELDS)) {
+		const box = document.getElementById(id);
+		if (state[name] && !box.value.trim()) places.push(() => { box.value = state[name]; });
 	}
 
-	if (!state) {
-		// The copy can go between the offer and this click: clearing the site data,
-		// as the full-storage notice advises, removes it.
-		document.getElementById('storage-error').textContent = 'No saved settings could be read for this title.';
-		return;
+	for (const group of ['tags', 'catalogs']) {
+		const boxes = [...document.querySelectorAll(`[name="${group}"]`)];
+		const saved = boxes.filter(box => state[group]?.includes(box.value));
+		if (saved.length && !boxes.some(box => box.checked)) places.push(() => saved.forEach(box => {
+			box.checked = true;
+			box.closest('.tag-chip')?.classList.add('active');
+		}));
 	}
 
-	// Helper: set a text input value if the key exists in state.
-	const set = (id, val) => {
-		const el = document.getElementById(id);
-		if (el && val !== undefined) el.value = val;
-	};
-
-	set('f-telescope',  state.telescope);
-	set('f-camera',     state.camera);
-	set('f-mount',      state.mount);
-	set('f-guider',     state.guider);
-	set('f-filterlist', state.filterList);
-	set('f-location',   state.location);
-	set('f-software',   state.software);
-
-	// Restore pipeline option checkboxes.
-	// Each toggle has a checkbox element whose id is opt-platesolve etc.
-	const setChk = (id, val) => {
-		const el = document.getElementById(id);
-		if (el && val !== undefined) el.checked = !!val;
-	};
-	setChk('opt-platesolve', state.platesolve);
-	setChk('opt-simbad',     state.simbad);
-	setChk('opt-dzi',        state.dzi);
-	setChk('opt-gitpush',    state.gitpush);
-	setChk('f-featured',     state.featured);
-
-	// Restore tag chip selections.
-	// Each tag chip's <input type="checkbox"> has name="tags" and a specific value.
-	if (Array.isArray(state.tags)) {
-		document.querySelectorAll('[name="tags"]').forEach(inp => {
-			const wasChecked = state.tags.includes(inp.value);
-			inp.checked = wasChecked;
-			inp.closest('.tag-chip')?.classList.toggle('active', wasChecked);
-		});
-	}
-
-	// Restore catalog chip selections.
-	if (Array.isArray(state.catalogs)) {
-		document.querySelectorAll('[name="catalogs"]').forEach(inp => {
-			const wasChecked = state.catalogs.includes(inp.value);
-			inp.checked = wasChecked;
-			inp.closest('.tag-chip')?.classList.toggle('active', wasChecked);
-		});
-	}
-
-	// Restore filter rows — clear existing rows first, then re-add from saved state.
-	if (Array.isArray(state.filterRows) && state.filterRows.length) {
+	// A row that was added but left blank does not count as filled in. Half a
+	// number, like "1e", reads as blank too, but is there on the screen.
+	const rowsBlank = [...document.querySelectorAll('#filter-rows input')].every(box => !box.value.trim() && !box.validity.badInput);
+	if (state.filterRows?.length && rowsBlank) places.push(() => {
 		document.getElementById('filter-rows').innerHTML = '';
 		filterCount = 0;
 		state.filterRows.forEach(r => addFilterRow(r.name, r.frames, r.minutes));
-	}
+	});
+	return places;
+}
 
-	// Hide the banner after restoring.
-	dismissRestore();
+// The key of the offer that was dismissed: it is not made again for that title.
+let dismissedKey = '';
+
+// checkLocalStorageRestore — called when the title field is left, when a TIF filled
+// in the title, and when Publish is pressed. Shows the restore banner when settings are saved for this
+// title and would fill something in.
+function checkLocalStorageRestore() {
+	const title = document.getElementById('f-title').value.trim();
+	const offer = title && localStorageKey(title) !== dismissedKey && emptyPlaces(readSaved(title)).length > 0;
+	document.getElementById('restore-banner').classList.toggle('visible', !!offer);
+	if (offer) document.getElementById('restore-banner-text').textContent =
+		`Fill the empty fields with the settings saved for "${title}"? What is already filled in stays.`;
+}
+
+// applyLocalStorageRestore — called by the "Restore" button in the restore banner.
+// Fills what is empty from the saved copy and replaces nothing.
+// Fields that are unique per image (slug, date, astrobin_id, description) are
+// intentionally left untouched.
+function applyLocalStorageRestore() {
+	const state = readSaved(document.getElementById('f-title').value.trim());
+	document.getElementById('restore-banner').classList.remove('visible');
+	// The copy can go between the offer and this click: clearing the site data, as
+	// the full-storage notice advises, removes it.
+	if (!state) document.getElementById('storage-error').textContent = 'No saved settings could be read for this title.';
+	emptyPlaces(state).forEach(fill => fill());
 }
 
 // dismissRestore — hides the restore banner without applying changes.
 // Called by the "Dismiss" button in the restore banner.
 function dismissRestore() {
+	dismissedKey = localStorageKey(document.getElementById('f-title').value);
 	document.getElementById('restore-banner').classList.remove('visible');
 }
 
-// Also save on every title blur (not just successful publishes) so partial
-// work is preserved even if the user never finishes a run.
-document.getElementById('f-title').addEventListener('blur', () => {
-	saveFormToLocalStorage(document.getElementById('f-title').value.trim());
+// A notice under the title is about the title it was shown for.
+document.getElementById('f-title').addEventListener('input', () => {
+	document.getElementById('storage-error').textContent = '';
 });

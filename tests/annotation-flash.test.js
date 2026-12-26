@@ -37,7 +37,7 @@ function harness() {
 		hasFlashedAnnotations: false, showingObjects: false,
 		activeCategories: { stars: true }, filterChipBar: { hidden: true },
 		gridCanvas: { classList: classList(grid) }, objectsBtn: null, flashTimer: null, OVERLAY_FADE: 700,
-		showingGrid: false, osdGridButton: null, drawGrid: () => {},
+		showingGrid: false, osdGridButton: null, drawGrid: () => {}, placed: { wcs: {} },
 		viewer: { world: { getItemAt: () => (context.loading ? undefined : {}) } }, loading: false,
 		annotationEls: [{
 			getAttribute: () => 'stars',

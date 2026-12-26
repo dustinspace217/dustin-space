@@ -82,11 +82,13 @@ function parsePclSolution(header) {
 
 /**
  * sameShape — whether two sizes can be the same picture, one of them resized. That
- * rounds to whole pixels, which changes the shape by less than a real crop does.
+ * rounds to whole pixels, which changes the shape by less than a real crop does
+ * (0.16% at most in the pictures published so far). src/assets/js/wcs.js has the
+ * same function for the page.
  * @returns {boolean} false also when a size is missing
  */
 function sameShape(w1, h1, w2, h2) {
-	return Math.abs((w1 / h1) / (w2 / h2) - 1) < 0.003;
+	return Math.abs((w1 / h1) / (w2 / h2) - 1) < 0.005;
 }
 
 /**
@@ -94,13 +96,13 @@ function sameShape(w1, h1, w2, h2) {
  * same picture that may have a different size.
  *
  * @param {object} wcs — a solution as returned by parseXisfWcs
- * @param {{width: number, height: number}|null} from — the size it was made on
+ * @param {{width: number, height: number}|null} from — the size it was made on, or
+ *   null when the file doesn't say, and then the solution can't be used
  * @param {number} width, @param {number} height — the size it is wanted for
  * @returns {object|null} null when the shapes differ, so that one must be cropped
  */
 function fitWcs(wcs, from, width, height) {
-	if (!from || (from.width === width && from.height === height)) return wcs;
-	if (!sameShape(from.width, from.height, width, height)) return null;
+	if (!from || !sameShape(from.width, from.height, width, height)) return null;
 	const sx = width / from.width, sy = height / from.height;
 	const cd11 = wcs.cd11 / sx, cd21 = wcs.cd21 / sx;
 	const pixScaleDeg = Math.hypot(cd11, cd21);
@@ -158,6 +160,10 @@ function parseXisfWcs(xisfPath) {
 		// ENOENT (missing), EACCES (permission denied), EMFILE (too many fds), etc.
 		return { wcs: null, reason: 'io_error', size: null };
 	}
+	// The first picture in the file; masters carry rejection maps after it.
+	const begin = header.indexOf('<Image');
+	const end   = header.indexOf('</Image>', begin);
+	header = header.slice(Math.max(begin, 0), end < 0 ? undefined : end);
 	const geometry = header.match(/<Image\b[^>]*\bgeometry="(\d+):(\d+)/);
 	const size = geometry ? { width: Number(geometry[1]), height: Number(geometry[2]) } : null;
 
@@ -224,7 +230,7 @@ function parseXisfWcs(xisfPath) {
 	// All four critical WCS fields must be valid numbers.
 	if (!Number.isFinite(ra_deg) || !Number.isFinite(dec_deg) ||
 		!Number.isFinite(crpix1) || !Number.isFinite(crpix2) ||
-		!Number.isFinite(cd11) || !Number.isFinite(cd22)) {
+		![cd11, cd12, cd21, cd22].every(Number.isFinite)) {
 		return { wcs: null, reason: 'invalid_wcs', size };
 	}
 

@@ -163,9 +163,12 @@ test('parseXisfWcs reads the solution PixInsight stores as properties', t => {
 	const { wcs, reason, size } = parseXisfWcs(xisf(t, keywords + pcl(), { filler: 300000 }));
 	assert.equal(reason, null);
 	assert.deepEqual(size, { width: 5752, height: 3676 });
-	// The published solution of that picture, made by hand and checked with ASTAP.
-	const { variants } = require('../src/_data/images.json').find(image => image.slug === 'ngc-6914');
-	assert.deepEqual(wcsForSite(wcs, 5752, 3676), variants[0].wcs);
+	// What the site shows for that picture; an independent ASTAP solve agreed.
+	assert.deepEqual(wcsForSite(wcs, 5752, 3676), {
+		ra_deg: 306.1938528847947, dec_deg: 42.44672004798361, crpix1: 2876.4459400548994, crpix2: 1838.4123551308503,
+		cd11: 0.0004986695853523735, cd12: -0.0003585476174210762, cd21: 0.0003585471913511201, cd22: 0.0004986848783754385,
+		img_w: 5752, img_h: 3676, pix_scale_arcsec: 2.211078395581091,
+	});
 });
 
 test('parseXisfWcs still reads older files, and says what is wrong with others', t => {
@@ -174,13 +177,17 @@ test('parseXisfWcs still reads older files, and says what is wrong with others',
 	assert.equal(parseXisfWcs(xisf(t, '')).reason, 'no_solution');
 	assert.equal(parseXisfWcs(xisf(t, pcl([1, 2, 3]))).reason, 'invalid_wcs');
 	assert.equal(parseXisfWcs(xisf(t, pcl([NaN, 0, 0, 1]))).reason, 'invalid_wcs');
+	assert.equal(parseXisfWcs(xisf(t, keywords.replace(/<FITSKeyword name="CD1_2"[^>]*>/, '<FITSKeyword name="CD1_2" value="x"/>'))).reason, 'invalid_wcs');
 	assert.equal(parseXisfWcs('/nowhere/a.xisf').reason, 'io_error');
+	// A second picture in the file, a rejection map for example, has its own.
+	const second = parseXisfWcs(xisf(t, `</Image><Image geometry="10:10:1">${pcl()}`));
+	assert.deepEqual([second.reason, second.size.width], ['no_solution', 5752]);
 });
 
 test('fitWcs: a smaller export shows the same sky at the same place, a crop is refused', t => {
 	const { wcs, size } = parseXisfWcs(xisf(t, pcl()));
-	assert.equal(fitWcs(wcs, size, 5752, 3676), wcs);
-	assert.equal(fitWcs(wcs, null, 100, 100), wcs);
+	assert.deepEqual(fitWcs(wcs, size, 5752, 3676), wcs);
+	assert.equal(fitWcs(wcs, null, 5752, 3676), null, 'of unknown size');
 	const half = fitWcs(wcs, size, 2400, 1534);
 	for (const [ra, dec] of [[306.19, 42.45], [304.5, 41.6], [307.9, 43.2]]) {
 		const [a, b] = [skyToPixelFrac(ra, dec, wcs, 5752, 3676), skyToPixelFrac(ra, dec, half, 2400, 1534)];

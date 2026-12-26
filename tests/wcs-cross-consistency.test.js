@@ -197,3 +197,9 @@ test('wcs cross-consistency: degenerate CD matrix → both sides return null', (
 	assert.equal(DSWcs.skyToPixelFrac(10.1, 10.1, { ...wcs }), null);
 	assert.equal(server.skyToPixelFrac(...toServerArgs(wcs, { ra: 10.1, dec: 10.1 })), null);
 });
+
+test('sameShape: the page and the ingest tool agree', () => {
+	const sizes = [[4990, 4007, 2400, 1927], [4530, 3643, 2400, 1927], [5752, 3676, 5752, 3600], [100, 100, 0, 0], [1000, 1000, 1004, 1000], [1000, 1000, 1006, 1000], [1, 2, undefined, 2]];
+	assert.deepEqual(sizes.map(s => DSWcs.sameShape(...s)), [true, true, false, false, true, false, false]);
+	assert.deepEqual(sizes.map(s => server.sameShape(...s)), sizes.map(s => DSWcs.sameShape(...s)));
+});

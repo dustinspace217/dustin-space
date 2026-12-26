@@ -131,6 +131,7 @@ document.getElementById('f-date').value = today();
 // Fields that are switched off for a variant or revision are not sent.
 const PICTURE_FIELDS = ['f-distance', 'f-date', 'f-acquired', 'f-ra', 'f-dec'];
 let sentFields = {};
+let sentFiles  = {}; // the chosen file per kind; only the page itself can remember these
 for (const id of [...PICTURE_FIELDS, 'f-fov-manual']) {
 	// Typed again after sending: it is the next picture's, even if it reads the same.
 	document.getElementById(id).addEventListener('input', () => keepForNext(id));
@@ -152,6 +153,7 @@ function rememberPictureFields() {
 		const box = document.getElementById(id);
 		if (!box.disabled) sentFields[id] = box.value;
 	}
+	for (const type of ['jpg', 'tif', 'xisf']) sentFiles[type] = document.getElementById(`input-${type}`).files[0];
 	// A field of view from a preset goes with the equipment and stays.
 	const fov = document.getElementById('f-fov-manual');
 	if (!fov.disabled && typedIn.has(fov.id)) sentFields[fov.id] = fov.value;
@@ -184,6 +186,11 @@ function clearPictureFields() {
 		if (id !== 'f-fov-manual') continue;
 		document.getElementById('f-fov-hint').value = '';
 		fillPresetFov(); // the chosen equipment's own
+	}
+	// A file left chosen would go out with the next picture: the last XISF would even
+	// give it the last picture's place in the sky.
+	for (const [type, file] of Object.entries(sentFiles)) {
+		if (file && document.getElementById(`input-${type}`).files[0] === file) clearDropFile(type);
 	}
 	updateDistanceNote();
 }
@@ -229,6 +236,15 @@ function onFileChange(e, type) {
 	const zone = document.getElementById(`${type}-drop`);
 	const file = e.target.files[0];
 	if (file) setDropFile(type, file, zone);
+}
+
+// Empties a drop zone again. type — 'jpg', 'tif' or 'xisf'.
+function clearDropFile(type) {
+	document.getElementById(`input-${type}`).value = '';
+	document.getElementById(`${type}-drop`).classList.remove('has-file');
+	document.getElementById(`${type}-name`).textContent = '';
+	if (type === 'jpg') document.getElementById('jpg-preview').style.display = 'none';
+	if (type === 'tif') showTifNote('', false);
 }
 
 // Updates the drop zone UI and wires the file into the hidden <input type="file">

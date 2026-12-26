@@ -1071,7 +1071,7 @@ test('ingest: a preview whose size cannot be read stops the plate solving too', 
 
 // ── plate solutions (issue #225) ─────────────────────────────────────────────
 
-test('ingest: a solved picture is stored with its solution, until a final revision has another shape', async t => {
+test('ingest: a solved picture is stored with its solution', async t => {
 	const f = fixture(t);
 	for (const method of ['warn', 'error']) t.mock.method(console, method, () => {});
 	fs.writeFileSync(path.join(f.root, 'ingest/config.json'), JSON.stringify({ astrometry_api_key: 'made-up' }));
@@ -1090,13 +1090,10 @@ test('ingest: a solved picture is stored with its solution, until a final revisi
 	await f.run({ mode: 'new-target', slug: 'unsolved', platesolve: 'true' }, 'c', solve(null));
 	assert.equal('wcs' in stored('unsolved'), false);
 
-	const removed = result => result.events.some(event => event.type === 'warn' && /no longer shows a sky grid/.test(event.message));
-	assert.equal(removed(await revise('v2', 'false', solve(null, 1000))), false);
-	assert.deepEqual(stored().wcs, first, 'not the final one');
-	assert.equal(removed(await revise('v3', 'true', solve(null))), false);
-	assert.deepEqual(stored().wcs, first, 'same shape: it still fits');
-	assert.equal(removed(await revise('v4', 'true', solve(null, 1000))), true);
-	assert.equal('wcs' in stored(), false);
+	// The page compares the shape of what it shows, so a revision leaves this alone.
+	assert.equal((await revise('v2', 'true', solve(null, 1000))).error, undefined);
+	assert.equal(stored().revisions[0].id, 'v2');
+	assert.deepEqual(stored().wcs, first);
 });
 
 test('ingest: an XISF of another shape than the JPG is not used', async t => {
@@ -1110,10 +1107,25 @@ test('ingest: an XISF of another shape than the JPG is not used', async t => {
 	const upload = () => { fs.writeFileSync(file, Buffer.concat([start, header])); return file; }; // each job removes its own
 	const form = { mode: 'new-target', dzi: 'false', platesolve: 'true' };
 	const cropped = await f.run({ ...form, slug: 'cropped' }, 'a', { xisf: upload() });
-	assert.ok(cropped.events.some(event => event.type === 'warn' && /its shape differs from the JPG/.test(event.message)));
+	assert.ok(cropped.events.some(event => event.type === 'warn' && /its shape is unknown or differs from the JPG/.test(event.message)));
 	const smaller = await f.run({ ...form, slug: 'smaller' }, 'b', { xisf: upload(), getImageDimensions: async () => ({ width: 2000, height: 2000 }) });
 	assert.equal(smaller.error, undefined);
 	const [second, firstOne] = ['smaller', 'cropped'].map(slug => f.gallery.loadGallery().find(target => target.slug === slug));
 	assert.equal('wcs' in firstOne.variants[0], false);
 	assert.deepEqual([second.variants[0].wcs.cd11, second.variants[0].wcs.crpix1, second.variants[0].sky.fov_w], [-0.002, 1000.25, 4]);
+});
+
+test('ingest: a TIF cropped differently from the JPG is pointed out', async t => {
+	const f = fixture(t);
+	for (const method of ['warn', 'error']) t.mock.method(console, method, () => {});
+	fs.writeFileSync(path.join(f.root, 'ingest/config.json'), JSON.stringify({ astrometry_api_key: 'made-up' }));
+	require(path.join(f.root, 'ingest/lib/config')).loadConfig();
+	const solveWithAstrometry = async () => ({ ra_deg: 10, dec_deg: 20, crpix1: 1, crpix2: 1, cd11: -1e-4, cd12: 0, cd21: 0, cd22: -1e-4, pixScaleDeg: 1e-4, pixScaleArcsec: 0.36 });
+	for (const [slug, height, told] of [['same', 3200, false], ['cropped', 3000, true]]) {
+		const result = await f.run({ mode: 'new-target', slug, platesolve: 'true' }, slug, {
+			solveWithAstrometry, getImageDimensions: async file => /\.tif$/.test(file) ? { width: 4800, height } : { width: 2400, height: 1600 },
+		});
+		assert.equal(result.error, undefined);
+		assert.equal(result.events.some(event => event.type === 'warn' && /cropped differently, so the page shows no sky grid/.test(event.message)), told, slug);
+	}
 });

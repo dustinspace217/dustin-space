@@ -165,7 +165,7 @@ test('@ci ingest form: what belonged to the last picture gives way to the next',
 	await late;
 	await page.waitForTimeout(150);
 	await expect(page.locator('#f-ra')).toHaveValue('');
-	await expect(page.locator('#tif-note')).toContainText('Not read in time');
+	await expect(page.locator('#tif-note')).toHaveText('');
 });
 
 test('@ci ingest form: a revision leaves the coordinates typed for a new picture alone', async ({ page }) => {
@@ -234,6 +234,24 @@ test('@ci ingest form: while a job runs, the next picture can be prepared', asyn
 	await expect(ra).toHaveValue('10.0000');
 	await expect(dec).toHaveValue('3');
 	await expect(page.locator('#f-fov-manual')).toHaveValue('1.5');
+});
+
+test('@ci ingest form: the files of a published picture do not stay for the next', async ({ page }) => {
+	let finish;
+	const posted = await open(page, new Promise((r) => { finish = r; }));
+	const chosen = () => page.evaluate(() => ['jpg', 'tif', 'xisf'].map((type) => [document.getElementById(`input-${type}`).files[0]?.name || '', document.getElementById(`${type}-name`).textContent, document.getElementById(`${type}-drop`).classList.contains('has-file')]));
+	await page.locator('#f-title').fill('Test');
+	await page.locator('#f-distance').fill('11 million');
+	for (const type of ['jpg', 'tif', 'xisf']) await page.locator(`[name="${type}"]`).setInputFiles(file(`a.${type}`));
+	await expect(page.locator('#tif-note')).toContainText('applied');
+	await page.locator('button[type="submit"]').first().click();
+	await expect.poll(() => posted.length).toBe(1);
+	await page.locator('[name="jpg"]').setInputFiles(file('b.jpg'));      // the next picture's
+	expect((await chosen())[2]).toEqual(['a.xisf', 'a.xisf', true]);      // the job may still fail
+	finish();
+	await expect(page.locator('#publish-status')).toContainText('Published');
+	expect(await chosen()).toEqual([['b.jpg', 'b.jpg', true], ['', '', false], ['', '', false]]);
+	await expect(page.locator('#tif-note')).toHaveText('');
 });
 
 test('@ci ingest form: after a job that published nothing, typed numbers are still typed', async ({ page }) => {

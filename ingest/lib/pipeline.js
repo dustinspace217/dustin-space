@@ -32,7 +32,7 @@ const execLib = require('./exec');
 const { jobEmit, isCancelled, CancelledError, withImagesMutex } = require('./jobs');
 const { raToStr, decToStr } = require('./coordinates');
 const platesolveLib = require('./platesolve');
-const { parseXisfWcs, fitWcs, wcsForSite, isWcsDegenerate, skyToPixelFrac, buildAnnotations } = platesolveLib;
+const { parseXisfWcs, sameShape, fitWcs, wcsForSite, isWcsDegenerate, skyToPixelFrac, buildAnnotations } = platesolveLib;
 const { simbadSearch }      = require('./simbad');
 const { loadCatalog, lookupSize } = require('./catalog');
 const { SUN, parse: parseDistance, display: displayDistance } = require('../public/js/distance');
@@ -60,7 +60,7 @@ const XISF_FAIL_REASONS = {
 	no_solution: 'it was never plate-solved',
 	no_wcs:      'it is marked solved but carries no CD/CDELT scale keywords',
 	invalid_wcs: 'it is marked solved, but its numbers could not be read',
-	other_frame: 'its shape differs from the JPG, so one of them is cropped',
+	other_frame: 'its shape is unknown or differs from the JPG, as when one of them is cropped',
 };
 
 // ─── paths ──────────────────────────────────────────────────────────────────
@@ -470,6 +470,9 @@ async function runPipeline(jobId, files, body, deps) {
 					wcs = xisfWcs && imgW && imgH ? fitWcs(xisfWcs, size, imgW, imgH) : xisfWcs;
 					const xisfReason = xisfWcs && !wcs ? 'other_frame' : reason;
 
+					if (wcs && size && imgW && size.width !== imgW) {
+						step(`The JPG is ${(100 * imgW / size.width).toFixed(1)}% as wide as the XISF. It is taken as the same picture resized, not cropped.`);
+					}
 					if (wcs) {
 						ok(`XISF plate-solve: RA=${wcs.ra_deg.toFixed(4)}° Dec=${wcs.dec_deg.toFixed(4)}° scale=${wcs.pixScaleArcsec.toFixed(2)}"/px`);
 					} else {
@@ -785,6 +788,14 @@ async function runPipeline(jobId, files, body, deps) {
 
 		// For the sky grid, the coordinates under the pointer and the sky atlas.
 		const storedWcs = wcsForSite(wcs, imgW, imgH);
+		if (storedWcs && dziUrl) {
+			// The grid is drawn on the tiles, which come from the TIF. The page checks
+			// this too and leaves the grid out; here it can still be put right.
+			const tif = await getImageDimensions(tifFile.path);
+			if (tif.width && !sameShape(tif.width, tif.height, imgW, imgH)) {
+				warn(`The TIF (${tif.width} x ${tif.height}) and the JPG (${imgW} x ${imgH}) are cropped differently, so the page shows no sky grid. Labels may be off. Export both from the same picture.`);
+			}
+		}
 
 		// ── 9. build and write the entry ─────────────────────────────────────
 		step('Writing images.json entry...');
@@ -944,10 +955,7 @@ async function runPipeline(jobId, files, body, deps) {
 				annotated_dzi_url: null,
 				note:              (body.revisionNote || '').trim() || null,
 			};
-			const solution = () => loadGallery().find(target => target.slug === slug)?.variants.find(variant => variant.id === parentVariantId)?.wcs;
-			const hadGrid = !!solution();
 			await addRevision(slug, parentVariantId, newRevision, commitWebp, rollbackWebp);
-			if (hadGrid && !solution()) warn('This version has another shape than the picture that was plate-solved, so the page no longer shows a sky grid. Labels placed on the earlier picture may be off too.');
 		}
 
 		ok('images.json updated');
@@ -960,7 +968,7 @@ async function runPipeline(jobId, files, body, deps) {
 			: mode === 'add-variant' ? `variant "${variantId}" of "${slug}"`
 			: `revision "${revisionId}" of variant "${variantId}" of "${slug}"`;
 		const alsoRestore = mode === 'add-revision' && body.isFinal === 'true'
-			? ` and put back that variant's earlier fields, which this final revision replaced (thumbnail, preview_url, preview_1200_url, preview_width, preview_height, wcs if there was one and, if it has a deep zoom, dzi_url), and set is_final back to true on the revision that had it, if any` : '';
+			? ` and put back that variant's earlier fields, which this final revision replaced (thumbnail, preview_url, preview_1200_url, preview_width, preview_height and, if it has a deep zoom, dzi_url), and set is_final back to true on the revision that had it, if any` : '';
 		savedEntryMsg = `The job stopped before the image was committed, so nothing was published. The image is still saved on this computer, and publishing any other image is refused until it is committed or removed. To remove it: `
 			+ `(1) delete ${savedEntry} from ${IMAGES_JSON}${alsoRestore}; if that file has no other uncommitted changes, "git -C ${PROJECT_ROOT} restore --staged --worktree src/_data/images.json" does this step. `
 			+ `(2) Delete these files: ${[previewPath, preview1200Path, thumbPath].join(', ')}.`

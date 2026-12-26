@@ -227,3 +227,23 @@ test('phone turned before the Moon picture is there: it still waits for it', asy
 	release();
 	await expect(page.locator('.osd-moon')).toHaveCSS('opacity', '1', { timeout: 5000 });
 });
+
+test('tiles of another shape than the solved picture get no grid, Moon or coordinates', async ({ page }) => {
+	for (const [height, fits] of [[4065, true], [3000, false]]) {
+		await page.route('**/veil-nebula*.dzi', async (route) => {
+			const text = await (await route.fetch()).text();
+			await route.fulfill({ contentType: 'application/xml', headers: { 'access-control-allow-origin': '*' }, body: text.replace(/Height="\d+"/, `Height="${height}"`) });
+		});
+		await page.goto('/gallery/veil-nebula/');
+		await page.locator('.zoom-trigger').first().click();
+		await expect(page.locator('.osd-objects-btn')).toBeVisible({ timeout: 15000 });
+		await expect(page.locator('.osd-grid-btn')).toHaveCount(fits ? 1 : 0);
+		await expect(page.locator('.osd-moon-btn')).toHaveCount(fits ? 1 : 0);
+		const box = await page.locator('#osd-viewer').boundingBox();
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2);
+		await page.waitForTimeout(200);
+		expect(await page.locator('#osd-coords-ra').textContent()).toMatch(fits ? /RA \d/ : /^$/);
+		await page.unrouteAll();
+	}
+});

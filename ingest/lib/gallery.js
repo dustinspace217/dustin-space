@@ -30,7 +30,6 @@ const fs   = require('fs');
 const path = require('path');
 const { withImagesMutex } = require('./jobs');
 const { assertValidImages } = require('./validateImages');
-const { sameShape } = require('./platesolve');
 
 // Absolute path to images.json — the single source of truth for gallery data.
 // Located in the site's _data directory, one level up from ingest/.
@@ -331,9 +330,6 @@ function addRevision(slug, variantId, revisionObj, onCommit, onRollback) {
 			if ('preview_1200_url' in revisionObj) variant.preview_1200_url = revisionObj.preview_1200_url;
 			if (revisionObj.preview_width)    variant.preview_width    = revisionObj.preview_width;
 			if (revisionObj.preview_height)   variant.preview_height   = revisionObj.preview_height;
-			// Revisions are not plate-solved. The variant's solution draws the sky grid
-			// only as long as the picture keeps its shape.
-			if (variant.wcs && !sameShape(variant.wcs.img_w, variant.wcs.img_h, revisionObj.preview_width, revisionObj.preview_height)) delete variant.wcs;
 		}
 
 		// Prepend so the newest revision appears first in the filmstrip.

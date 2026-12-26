@@ -126,7 +126,8 @@ test('validator checks a plate solution when there is one', () => {
 	const wcs = Object.fromEntries(['ra_deg', 'dec_deg', 'crpix1', 'crpix2', 'cd11', 'cd12', 'cd21', 'cd22', 'img_w', 'img_h', 'pix_scale_arcsec'].map(key => [key, 1]));
 	const withWcs = value => { const images = minimalValid(); images[0].variants[0].wcs = value; return images; };
 	assert.doesNotThrow(() => validator.assertValidImages(withWcs(wcs)));
-	for (const bad of [null, {}, { ...wcs, cd21: undefined }, { ...wcs, ra_deg: NaN }, { ...wcs, img_h: 0 }]) {
+	assert.doesNotThrow(() => validator.assertValidImages(withWcs(null)), 'not solved');
+	for (const bad of [{}, { ...wcs, cd21: undefined }, { ...wcs, ra_deg: NaN }, { ...wcs, img_h: 0 }]) {
 		assert.throws(() => validator.assertValidImages(withWcs(bad)), /wcs/);
 	}
 });

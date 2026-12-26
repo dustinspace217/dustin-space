@@ -722,10 +722,11 @@
 				var firstOpenToken = ++openToken;
 				viewer.addOnceHandler('open', function () {
 					if (firstOpenToken !== openToken || !viewer) return;
+					placeOnSky(variant);
 					addAnnotations(variant);
 					setupObjectsButton(variant);
-					setupGridButton(variant);
-					setupMoonButton(variant);
+					setupGridButton(placed);
+					setupMoonButton(placed);
 					flashAnnotations(variant);
 				});
 
@@ -808,16 +809,18 @@
 			// Clear the outgoing variant's overlays + grid before the new tiles
 			// load so nothing from the previous variant lingers during the swap.
 			clearAnnotations();
+			placed = NOWHERE;
 			lastDzi = dziUrl;
 			viewer.open(dziUrl);
 			viewer.addOnceHandler('open', function () {
 				// Bail if a newer swap superseded this one, or the viewer was torn
 				// down (open-failed / close) before this deferred handler fired.
 				if (token !== openToken || !viewer) return;
+				placeOnSky(variant);
 				addAnnotations(variant);
 				setupObjectsButton(variant);
-				setupGridButton(variant);
-				setupMoonButton(variant);
+				setupGridButton(placed);
+				setupMoonButton(placed);
 				if (flash) flashAnnotations(variant);
 			});
 		}
@@ -896,8 +899,8 @@
 		// DOM-free, and unit-tested in tests/wcs.test.js (council W7, 2026-07-13).
 		// This file calls DSWcs.* below and keeps only the OSD/canvas glue.
 		//
-		// Contract reminder: all wcs fields are in the coordinate system of the
-		// preview WebP astrometry.net solved (variant.wcs.imgW/imgH). Annotations
+		// Contract reminder: all wcs fields are in the pixels of the picture that was
+		// solved (variant.wcs.imgW/imgH), which can be smaller than the tiles. Annotations
 		// stored as fractions are coordinate-system-independent, so the same
 		// fractional positions render correctly on the higher-res DZI tiles.
 		// skyToPixelFrac returns null on a degenerate CD matrix (det ~ 0).
@@ -1155,6 +1158,23 @@
 		 * pass below.
 		 */
 
+		// The position in the sky of the tiles on screen: the variant's plate solution
+		// and field size, or nothing. The grid, the Moon and the RA/Dec readout use it.
+		var NOWHERE = { wcs: null, sky: null };
+		var placed  = NOWHERE;
+
+		/**
+		 * placeOnSky — take over the variant's position if it fits the tiles that have
+		 * just opened. A revision can be cropped differently from the picture that was
+		 * plate-solved; a grid stretched over it would be wrong, so there is none then.
+		 */
+		function placeOnSky(variant) {
+			var item = viewer.world.getItemAt(0);
+			var size = item && item.getContentSize();
+			var wcs  = variant.wcs;
+			placed = !wcs || (size && DSWcs.sameShape(wcs.imgW, wcs.imgH, size.x, size.y)) ? variant : NOWHERE;
+		}
+
 		/**
 		 * drawGrid — recompute and render the RA/Dec grid for the current
 		 * viewport. Bails out cleanly if WCS or viewer aren't ready.
@@ -1172,9 +1192,9 @@
 		 */
 		function drawGrid() {
 			if (!gridCanvas || !gridCtx || !viewer || !activeVariant) return;
-			if (!activeVariant.wcs) return;
+			if (!placed.wcs) return;
 
-			var wcs = activeVariant.wcs;
+			var wcs = placed.wcs;
 			var item = viewer.world.getItemAt(0);
 			if (!item) return;
 			var contentSize = item.getContentSize();
@@ -1819,17 +1839,17 @@
 				// Prefer full WCS when present — handles rotation correctly and
 				// uses the actual plate-solved CD matrix instead of assuming
 				// north-up alignment + linear scale. See DSWcs.pixelFracToSky (wcs.js).
-				if (activeVariant.wcs) {
+				if (placed.wcs) {
 					// DSWcs.* — the projection math moved to wcs.js (W7). A bare
 					// pixelFracToSky() here is a ReferenceError now that the local
 					// copy is gone, which would blank the RA/Dec readout for every
 					// WCS-solved variant.
-					return DSWcs.pixelFracToSky(fx, fy, activeVariant.wcs);
+					return DSWcs.pixelFracToSky(fx, fy, placed.wcs);
 				}
 
 				// Fallback: tangent-plane approximation from sky.fovW/H. Accurate
 				// for narrow FOVs (<5°) when the image is roughly north-up.
-				var sky = activeVariant.sky;
+				var sky = placed.sky;
 				if (!sky || sky.raDeg == null || sky.decDeg == null || !sky.fovW || !sky.fovH) return null;
 				var dx = fx - 0.5;
 				var dy = fy - 0.5;
@@ -1872,8 +1892,8 @@
 					if (!activeVariant) return;
 					// hasSky: either full WCS (preferred — rotation-aware, plate-solved)
 					// or the simpler sky.raDeg/fovW approximation works.
-					var hasSky = !!activeVariant.wcs ||
-						(activeVariant.sky && activeVariant.sky.raDeg != null);
+					var hasSky = !!placed.wcs ||
+						(placed.sky && placed.sky.raDeg != null);
 
 					// Show the overlay if we have sky data or just zoom
 					if (!coordsEl.hidden) {
@@ -1979,7 +1999,7 @@
 			if (hasFlashedAnnotations) return;
 			// Flash if the variant has annotations OR a grid: it shows what the two
 			// buttons are for.
-			var hasAnyOverlay = (variant.annotations && variant.annotations.length) || variant.wcs;
+			var hasAnyOverlay = (variant.annotations && variant.annotations.length) || placed.wcs;
 			if (!hasAnyOverlay) return;
 
 			// WCAG 2.2.2 / 2.3.3: skip the auto-reveal entirely when the user
@@ -1997,7 +2017,7 @@
 			annotationEls.forEach(function (el) {
 				el.classList.remove('osd-overlay--hidden');
 			});
-			if (variant.wcs && gridCanvas) {
+			if (placed.wcs && gridCanvas) {
 				drawGrid();
 				gridCanvas.classList.remove('osd-overlay--hidden');
 			}
@@ -2068,9 +2088,9 @@
 		function addAnnotations(variant) {
 			// Set up the gridline canvas + initial draw if this variant has WCS.
 			// Idempotent — setupGridCanvas only creates the canvas once per OSD
-			// viewer; subsequent calls no-op. drawGrid uses activeVariant.wcs,
-			// which the caller (openLightbox) sets before invoking us.
-			if (variant.wcs) {
+			// viewer; subsequent calls no-op. drawGrid uses placed.wcs, which
+			// placeOnSky sets before anyone invokes us.
+			if (placed.wcs) {
 				setupGridCanvas();
 				applyGridVisibility();   // its button may have been pressed while tiles loaded
 			}

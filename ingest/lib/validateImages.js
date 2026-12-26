@@ -108,7 +108,7 @@ function validateVariant(variant, where, errors) {
 		);
 	}
 	// The plate solution draws the sky grid; one missing number would break it.
-	if ('wcs' in variant && !isWcs(variant.wcs)) {
+	if (variant.wcs != null && !isWcs(variant.wcs)) {
 		errors.push(`${where}: variant.wcs must have these as numbers: ${WCS_NUMBERS.join(', ')}`);
 	}
 	// W6 rendition fields — when the ingest pipeline / backfill has populated

@@ -122,6 +122,16 @@ test('validator rejects a target missing the required variants array', () => {
 		'a target with no variants[] must be rejected, naming variants');
 });
 
+test('validator checks a plate solution when there is one', () => {
+	const wcs = Object.fromEntries(['ra_deg', 'dec_deg', 'crpix1', 'crpix2', 'cd11', 'cd12', 'cd21', 'cd22', 'img_w', 'img_h', 'pix_scale_arcsec'].map(key => [key, 1]));
+	const withWcs = value => { const images = minimalValid(); images[0].variants[0].wcs = value; return images; };
+	assert.doesNotThrow(() => validator.assertValidImages(withWcs(wcs)));
+	assert.doesNotThrow(() => validator.assertValidImages(withWcs(null)), 'not solved');
+	for (const bad of [{}, { ...wcs, cd21: undefined }, { ...wcs, ra_deg: NaN }, { ...wcs, img_h: 0 }]) {
+		assert.throws(() => validator.assertValidImages(withWcs(bad)), /wcs/);
+	}
+});
+
 test('validator rejects a variant whose id is the wrong type', () => {
 	const bad = minimalValid();
 	bad[0].variants[0].id = 42; // must be a non-empty string

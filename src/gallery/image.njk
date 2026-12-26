@@ -1110,11 +1110,11 @@ layout: "layouts/base.njk"
 			}{% else %}null{% endif %},
 			{#
 				wcs — full plate solution (CD matrix + reference pixel + reference
-				sky position). Stored in preview-WebP pixel coordinates (img_w/img_h).
+				sky position), in the pixels of the picture that was solved (img_w/img_h).
 				When present, detail.js uses this for precise mouse RA/Dec readout
 				and for the RA/Dec grid overlay (the Sky Grid button). When null, the simpler tangent-plane approximation
 				from sky.* is used instead — accurate for narrow FOVs, less so for
-				wide-field rotated images. Populated by the platesolve-all.js script.
+				wide-field rotated images. Written by the ingest tool.
 			#}
 			"wcs": {% if variant.wcs %}{
 				"raDeg":  {{ variant.wcs.ra_deg | dumpSafe }},

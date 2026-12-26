@@ -32,7 +32,7 @@ const execLib = require('./exec');
 const { jobEmit, isCancelled, CancelledError, withImagesMutex } = require('./jobs');
 const { raToStr, decToStr } = require('./coordinates');
 const platesolveLib = require('./platesolve');
-const { parseXisfWcs, isWcsDegenerate, skyToPixelFrac, buildAnnotations } = platesolveLib;
+const { parseXisfWcs, sameShape, fitWcs, wcsForSite, isWcsDegenerate, skyToPixelFrac, buildAnnotations } = platesolveLib;
 const { simbadSearch }      = require('./simbad');
 const { loadCatalog, lookupSize } = require('./catalog');
 const { SUN, parse: parseDistance, display: displayDistance } = require('../public/js/distance');
@@ -57,9 +57,10 @@ const validateBuildLib = require('./validateBuild');
 // file that was simply never plate-solved ("solve it in PixInsight first").
 const XISF_FAIL_REASONS = {
 	io_error:    'the file could not be read (missing or permission denied)',
-	no_solution: 'it was never plate-solved (no PLTSOLVD / TAN marker)',
+	no_solution: 'it was never plate-solved',
 	no_wcs:      'it is marked solved but carries no CD/CDELT scale keywords',
-	invalid_wcs: 'its WCS keywords were present but not finite numbers',
+	invalid_wcs: 'it is marked solved, but its numbers could not be read',
+	other_frame: 'its shape is unknown or differs from the JPG, as when one of them is cropped',
 };
 
 // ─── paths ──────────────────────────────────────────────────────────────────
@@ -464,9 +465,14 @@ async function runPipeline(jobId, files, body, deps) {
 					// always-truthy wrapper object that would make `if (wcs)` fire on a
 					// failed read and then dereference an undefined ra_deg. `xisfReason`
 					// feeds the human failure message in the else branch below.
-					const { wcs: xisfWcs, reason: xisfReason } = parseXisfWcs(xisfFile.path);
-					wcs = xisfWcs;
+					const { wcs: xisfWcs, reason, size } = parseXisfWcs(xisfFile.path);
+					// The solution counts in the XISF's pixels, everything below in the JPG's.
+					wcs = xisfWcs && imgW && imgH ? fitWcs(xisfWcs, size, imgW, imgH) : xisfWcs;
+					const xisfReason = xisfWcs && !wcs ? 'other_frame' : reason;
 
+					if (wcs && size && imgW && size.width !== imgW) {
+						step(`The JPG is ${(100 * imgW / size.width).toFixed(1)}% as wide as the XISF. It is taken as the same picture resized, not cropped.`);
+					}
 					if (wcs) {
 						ok(`XISF plate-solve: RA=${wcs.ra_deg.toFixed(4)}° Dec=${wcs.dec_deg.toFixed(4)}° scale=${wcs.pixScaleArcsec.toFixed(2)}"/px`);
 					} else {
@@ -780,6 +786,17 @@ async function runPipeline(jobId, files, body, deps) {
 			};
 		}
 
+		// For the sky grid, the coordinates under the pointer and the sky atlas.
+		const storedWcs = wcsForSite(wcs, imgW, imgH);
+		if (storedWcs && dziUrl) {
+			// The grid is drawn on the tiles, which come from the TIF. The page checks
+			// this too and leaves the grid out; here it can still be put right.
+			const tif = await getImageDimensions(tifFile.path);
+			if (tif.width && !sameShape(tif.width, tif.height, imgW, imgH)) {
+				warn(`The TIF (${tif.width} x ${tif.height}) and the JPG (${imgW} x ${imgH}) are cropped differently, so the page shows no sky grid. Labels may be off. Export both from the same picture.`);
+			}
+		}
+
 		// ── 9. build and write the entry ─────────────────────────────────────
 		step('Writing images.json entry...');
 
@@ -883,6 +900,7 @@ async function runPipeline(jobId, files, body, deps) {
 					equipment,
 					acquisition: filters.length ? { filters } : { filters: [] },
 					sky:         skyData,
+					...(storedWcs && { wcs: storedWcs }),
 					revisions:   [],
 				}],
 			};
@@ -910,6 +928,7 @@ async function runPipeline(jobId, files, body, deps) {
 				equipment,
 				acquisition: filters.length ? { filters } : { filters: [] },
 				sky:         skyData,
+				...(storedWcs && { wcs: storedWcs }),
 				revisions:   [],
 			};
 			await addVariant(slug, newVariant, commitWebp, rollbackWebp);

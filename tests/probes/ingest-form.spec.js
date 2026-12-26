@@ -165,7 +165,7 @@ test('@ci ingest form: what belonged to the last picture gives way to the next',
 	await late;
 	await page.waitForTimeout(150);
 	await expect(page.locator('#f-ra')).toHaveValue('');
-	await expect(page.locator('#tif-note')).toContainText('Not read in time');
+	await expect(page.locator('#tif-note')).toHaveText('');
 });
 
 test('@ci ingest form: a revision leaves the coordinates typed for a new picture alone', async ({ page }) => {
@@ -234,6 +234,41 @@ test('@ci ingest form: while a job runs, the next picture can be prepared', asyn
 	await expect(ra).toHaveValue('10.0000');
 	await expect(dec).toHaveValue('3');
 	await expect(page.locator('#f-fov-manual')).toHaveValue('1.5');
+});
+
+test('@ci ingest form: the files of a published picture do not stay for the next', async ({ page }) => {
+	let finish;
+	const posted = await open(page, new Promise((r) => { finish = r; }));
+	const chosen = () => page.evaluate(() => ['jpg', 'tif', 'xisf'].map((type) => [document.getElementById(`input-${type}`).files[0]?.name || '', document.getElementById(`${type}-name`).textContent, document.getElementById(`${type}-drop`).classList.contains('has-file')]));
+	await page.locator('#f-title').fill('Test');
+	await page.locator('#f-distance').fill('11 million');
+	for (const type of ['jpg', 'tif', 'xisf']) await page.locator(`[name="${type}"]`).setInputFiles(file(`a.${type}`));
+	await expect(page.locator('#tif-note')).toContainText('applied');
+	await page.locator('button[type="submit"]').first().click();
+	await expect.poll(() => posted.length).toBe(1);
+	expect((await chosen())[2]).toEqual(['a.xisf', 'a.xisf', true]);      // the job may still fail
+	finish();
+	await expect(page.locator('#publish-status')).toContainText('Published');
+	expect(await chosen()).toEqual([['', '', false], ['', '', false], ['', '', false]]);
+	await expect(page.locator('#tif-note')).toHaveText('');
+});
+
+test('@ci ingest form: a new JPG drops the files sent with the last one, not those chosen since', async ({ page }) => {
+	const posted = await open(page);
+	const names = () => page.evaluate(() => ['jpg', 'tif', 'xisf'].map((type) => document.getElementById(`${type}-name`).textContent));
+	const choose = (name) => page.locator(`[name="${name.split('.')[1]}"]`).setInputFiles(file(name));
+	await page.route('**/api/progress/job-1', (route) => route.fulfill({ contentType: 'text/event-stream', body: 'data: {"type":"done","slug":null,"error":"made-up"}\n\n' }));
+	await page.locator('#f-title').fill('Test');
+	await page.locator('#f-distance').fill('11 million');
+	for (const name of ['a.xisf', 'a.jpg', 'a.tif']) await choose(name);
+	expect(await names()).toEqual(['a.jpg', 'a.tif', 'a.xisf']);          // in any order before sending
+	await page.locator('button[type="submit"]').first().click();
+	await expect(page.locator('#publish-status')).toContainText('error');
+	expect(posted.length).toBe(1);
+	expect(await names()).toEqual(['a.jpg', 'a.tif', 'a.xisf']);          // for another try
+	await choose('b.tif');
+	await choose('b.jpg');
+	expect(await names()).toEqual(['b.jpg', 'b.tif', '']);
 });
 
 test('@ci ingest form: after a job that published nothing, typed numbers are still typed', async ({ page }) => {

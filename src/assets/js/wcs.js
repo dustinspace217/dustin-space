@@ -247,7 +247,18 @@
 		return fovW > 0 ? MOON_WIDTH_DEG / fovW : null;
 	}
 
+	/**
+	 * sameShape — whether two sizes can be the same picture, one of them resized.
+	 * That rounds to whole pixels, which changes the shape by less than a real crop
+	 * does. ingest/lib/platesolve.js has the same function for the ingest tool.
+	 * @returns {boolean} false also when a size is missing
+	 */
+	function sameShape(w1, h1, w2, h2) {
+		return Math.abs(Math.log((w1 / h1) / (w2 / h2))) < 0.005;
+	}
+
 	return {
+		sameShape:      sameShape,
 		precomputeWcs:  precomputeWcs,
 		skyToPixelFrac: skyToPixelFrac,
 		pixelFracToSky: pixelFracToSky,

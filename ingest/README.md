@@ -9,7 +9,7 @@ Local pipeline for adding new astrophotography images to the site. Runs on your 
 When you submit an image, the server runs these steps in order:
 
 1. **Read metadata** — extracts FITS/EXIF fields from the TIF (telescope, camera, RA/Dec, filter, exposure time). Auto-fills the form where possible. Requires `exiftool`.
-2. **Plate-solve** — extracts a WCS solution (RA/Dec center, pixel scale, rotation) using a two-tier approach: first checks for a companion `.xisf` file next to the uploaded TIF (PixInsight embeds plate solutions in the XISF XML header); if none is found, falls back to the [astrometry.net](https://nova.astrometry.net) blind-solve API. Required for Simbad lookup and the Aladin FOV rectangle.
+2. **Plate-solve** — extracts a WCS solution (RA/Dec center, pixel scale, rotation) using a two-tier approach: first reads the XISF chosen in the form (PixInsight embeds its plate solution in the file's header), which must show the same frame as the JPG and the TIF, at any size but not cropped or turned; without one, falls back to the [astrometry.net](https://nova.astrometry.net) blind-solve API. Required for Simbad lookup, the sky grid and the Aladin FOV rectangle.
 3. **Simbad lookup** — queries the Simbad astronomical database for non-stellar objects within the image field of view. Results become the annotation overlay on the detail page.
 4. **Preview WebP** — converts the JPG to a 2400px-wide WebP at Q=82, saved to `src/assets/img/gallery/`. This is the hero image on the detail page and the OG image for sharing.
 5. **Thumbnail WebP** — converts the JPG to a 600px-wide WebP at Q=80, saved to the same folder. Used in the gallery grid.
@@ -110,7 +110,7 @@ The server does not need to be restarted between jobs. It handles one job at a t
 | **AstroBin ID** | The numeric ID from your AstroBin URL (e.g. `1234567`). Enables the "View on AstroBin" link and pulls the AstroBin thumbnail for the OG image. |
 | **Description** | Markdown-supported text shown on the detail page. |
 | **Acquisition data** | Telescope, camera, mount, guider, filters, frames, and minutes per filter. Shown in the detail page sidebar and used to compute total exposure time. |
-| **Plate-solve** | Check to plate-solve. Tries companion XISF first (instant); falls back to astrometry.net blind-solve (requires `astrometry_api_key` in `config.json`). Produces RA/Dec, pixel scale, and the Aladin FOV rectangle. |
+| **Plate-solve** | Check to plate-solve. Tries companion XISF first (instant); falls back to astrometry.net blind-solve (requires `astrometry_api_key` in `config.json`). Produces RA/Dec, pixel scale, the sky grid over the deep zoom, and the Aladin FOV rectangle. Skipped for revisions, which keep the variant's; the page leaves the grid out where a revision is cropped differently. |
 | **Simbad lookup** | Check to query Simbad for in-frame objects. Requires plate-solve to succeed first. Results populate the annotation overlay. |
 | **Generate DZI + upload** | Check to generate and upload deep-zoom tiles. Requires a TIF file and R2 credentials filled in. |
 | **Git push** | Check to commit and push to GitHub after the job completes. The live site is built from `main` only, so the project folder should be on `main`. |
@@ -131,7 +131,7 @@ If any required step fails, the pipeline stops and the error is shown in red. Im
 
 **"Slug already exists"** — the slug you entered is already in `images.json`. Pick a different slug or check if the image was already ingested.
 
-**"No XISF companion found"** — no `.xisf` file was found next to the uploaded TIF. The pipeline falls back to astrometry.net. If you plate-solved in PixInsight, make sure the XISF is in the same directory as the TIF and has the same base name (e.g. `horsehead.tif` + `horsehead.xisf`).
+**"XISF uploaded but no usable plate solution"** — the message says why. The usual reasons: the file was saved from a copy that lost its solution (crops and exports can), so solve it again in PixInsight (Script > Astrometry > ImageSolver) and save; or the XISF and the JPG are cropped differently, so export both from the same picture. The pipeline then falls back to astrometry.net, if an API key is set.
 
 **"Astrometry.net solve failed"** — the blind-solve API returned an error or timed out. Common causes: `astrometry_api_key` is missing or invalid in `config.json`, the image is too blurry/noisy for blind solving, or the astrometry.net service is temporarily down. The pipeline continues without WCS — Simbad lookup and the Aladin FOV rectangle will be skipped.
 

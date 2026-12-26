@@ -388,6 +388,7 @@ test('@ci ingest: Publish replaces only the saved settings that are filled in', 
 	// A variant of another picture, with this title left over in its field.
 	await page.evaluate(() => { document.getElementById('f-mode').value = 'add-variant'; enablePictureFields(false, true); });
 	await page.locator('#f-telescope').fill('Third');
+	await page.locator('[name="jpg"]').setInputFiles({ name: 'b.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpg') });
 	await page.locator('#btn-publish').click();
 	await expect.poll(() => posts).toBe(2);
 	expect((await stored(page, 'Test Nebula')).telescope).toBe('Planewave');

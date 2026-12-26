@@ -52,6 +52,17 @@ function isPlainObject(v) {
 	return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
+const WCS_NUMBERS = ['ra_deg', 'dec_deg', 'crpix1', 'crpix2', 'cd11', 'cd12', 'cd21', 'cd22', 'img_w', 'img_h', 'pix_scale_arcsec'];
+
+/**
+ * isWcs — whether a stored plate solution is complete and has a real size.
+ * @param {*} wcs — variant.wcs from images.json
+ * @returns {boolean}
+ */
+function isWcs(wcs) {
+	return isPlainObject(wcs) && WCS_NUMBERS.every(key => Number.isFinite(wcs[key])) && wcs.img_w > 0 && wcs.img_h > 0;
+}
+
 /**
  * validateVariant — validate one variant object, pushing any problems onto
  * the shared errors array with a path prefix for locateability.
@@ -95,6 +106,10 @@ function validateVariant(variant, where, errors) {
 			`${where}: variant.annotations_status "${variant.annotations_status}" ` +
 			`is not one of ${ANNOTATIONS_STATUS_VALUES.join(', ')}`
 		);
+	}
+	// The plate solution draws the sky grid; one missing number would break it.
+	if (variant.wcs != null && !isWcs(variant.wcs)) {
+		errors.push(`${where}: variant.wcs must have these as numbers: ${WCS_NUMBERS.join(', ')}`);
 	}
 	// W6 rendition fields — when the ingest pipeline / backfill has populated
 	// them, they must be the right type so the template's srcset/dimension math

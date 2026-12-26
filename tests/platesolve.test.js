@@ -10,7 +10,13 @@
 
 const { test } = require('node:test');
 const assert   = require('node:assert/strict');
+const fs   = require('node:fs');
+const os   = require('node:os');
+const path = require('node:path');
 const {
+	parseXisfWcs,
+	fitWcs,
+	wcsForSite,
 	nameMatchesAllowlist,
 	skyToPixelFrac,
 	buildAnnotations,
@@ -125,4 +131,86 @@ test('#79 regression: buildAnnotations warns on degenerate WCS', () => {
 	} finally {
 		console.warn = origWarn;
 	}
+});
+
+// ── plate solutions in XISF files (issue #225) ───────────────────────────────
+
+// Writes a file with the start of a real XISF: signature, header length, header.
+// Returns its path. `filler` pads the header, as a long processing history does.
+function xisf(t, inner, { filler = 0, geometry = '5752:3676:3' } = {}) {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xisf-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const header = Buffer.from(`<?xml version="1.0"?><xisf><Image geometry="${geometry}" sampleFormat="Float32">${' '.repeat(filler)}${inner}</Image></xisf>`);
+	const start = Buffer.alloc(16);
+	start.write('XISF0100', 'latin1');
+	start.writeUInt32LE(header.length, 8);
+	const file = path.join(dir, 'a.xisf');
+	fs.writeFileSync(file, Buffer.concat([start, header, Buffer.from('pixels')]));
+	return file;
+}
+const property = (name, type, values) => {
+	const bytes = Buffer.alloc(values.length * 8);
+	values.forEach((value, k) => bytes.writeDoubleLE(value, k * 8));
+	return `<Property id="PCL:AstrometricSolution:${name}" type="${type}" location="inline:base64">${bytes.toString('base64')}</Property>`;
+};
+// The numbers in NGC 6914's finished file.
+const SKY = [306.1938528847947, 42.44672004798361], MIDDLE = [2875.9459400548994, 1837.9123551308503];
+const MATRIX = [0.0004986695853523735, -0.0003585476174210762, 0.0003585471913511201, 0.0004986848783754385];
+const pcl = (matrix = MATRIX) => property('ReferenceCelestialCoordinates', 'F64Vector', SKY) + property('ReferenceImageCoordinates', 'F64Vector', MIDDLE) + property('LinearTransformationMatrix', 'F64Matrix', matrix);
+const keywords = '<FITSKeyword name="CTYPE1" value="\'RA---TAN\'"/><FITSKeyword name="CRVAL1" value="10"/><FITSKeyword name="CRVAL2" value="20"/><FITSKeyword name="CRPIX1" value="100"/><FITSKeyword name="CRPIX2" value="50"/><FITSKeyword name="CD1_1" value="-0.001"/><FITSKeyword name="CD1_2" value="0"/><FITSKeyword name="CD2_1" value="0"/><FITSKeyword name="CD2_2" value="-0.001"/>';
+
+test('parseXisfWcs reads the solution PixInsight stores as properties', t => {
+	const { wcs, reason, size } = parseXisfWcs(xisf(t, keywords + pcl(), { filler: 300000 }));
+	assert.equal(reason, null);
+	assert.deepEqual(size, { width: 5752, height: 3676 });
+	// What the site shows for that picture; an independent ASTAP solve agreed.
+	assert.deepEqual(wcsForSite(wcs, 5752, 3676), {
+		ra_deg: 306.1938528847947, dec_deg: 42.44672004798361, crpix1: 2876.4459400548994, crpix2: 1838.4123551308503,
+		cd11: 0.0004986695853523735, cd12: -0.0003585476174210762, cd21: 0.0003585471913511201, cd22: 0.0004986848783754385,
+		img_w: 5752, img_h: 3676, pix_scale_arcsec: 2.211078395581091,
+	});
+});
+
+test('parseXisfWcs still reads older files, and says what is wrong with others', t => {
+	const old = parseXisfWcs(xisf(t, keywords));
+	assert.deepEqual([old.wcs.ra_deg, old.wcs.crpix2, old.wcs.cd22, old.reason], [10, 50, -0.001, null]);
+	assert.equal(parseXisfWcs(xisf(t, '')).reason, 'no_solution');
+	assert.equal(parseXisfWcs(xisf(t, pcl([1, 2, 3]))).reason, 'invalid_wcs');
+	assert.equal(parseXisfWcs(xisf(t, pcl([NaN, 0, 0, 1]))).reason, 'invalid_wcs');
+	assert.equal(parseXisfWcs(xisf(t, keywords.replace(/<FITSKeyword name="CD1_2"[^>]*>/, '<FITSKeyword name="CD1_2" value="x"/>'))).reason, 'invalid_wcs');
+	assert.equal(parseXisfWcs('/nowhere/a.xisf').reason, 'io_error');
+	// A second picture in the file, a rejection map for example, has its own.
+	const second = parseXisfWcs(xisf(t, `</Image><Image geometry="10:10:1">${pcl()}`));
+	assert.deepEqual([second.reason, second.size.width], ['no_solution', 5752]);
+	const empty = xisf(t, '');
+	const start = fs.readFileSync(empty).subarray(0, 8);
+	const header = Buffer.from(`<xisf><Image geometry="4201:3000:1"/><Image geometry="10:10:1">${pcl()}</Image></xisf>`);
+	const length = Buffer.alloc(8); length.writeUInt32LE(header.length, 0);
+	fs.writeFileSync(empty, Buffer.concat([start, length, header]));
+	assert.deepEqual([parseXisfWcs(empty).reason, parseXisfWcs(empty).size.width], ['no_solution', 4201], 'the first one closes itself');
+	const withCd = (name, value) => parseXisfWcs(xisf(t, keywords.replace(new RegExp(`(name="${name}" value=")[^"]*`), `$1${value}`)));
+	assert.equal(withCd('CD1_1', '-1.0D-03').wcs.cd11, -0.001);
+	for (const value of ['2garbage', '', ' ']) assert.equal(withCd('CD1_2', value).reason, 'invalid_wcs', JSON.stringify(value));
+});
+
+test('fitWcs: a smaller export shows the same sky at the same place, a crop is refused', t => {
+	const { wcs, size } = parseXisfWcs(xisf(t, pcl()));
+	assert.deepEqual(fitWcs(wcs, size, 5752, 3676), wcs);
+	assert.equal(fitWcs(wcs, null, 5752, 3676), null, 'of unknown size');
+	const half = fitWcs(wcs, size, 2400, 1534);
+	for (const [ra, dec] of [[306.19, 42.45], [304.5, 41.6], [307.9, 43.2]]) {
+		const [a, b] = [skyToPixelFrac(ra, dec, wcs, 5752, 3676), skyToPixelFrac(ra, dec, half, 2400, 1534)];
+		// A pixel's middle is half a pixel in, which weighs more in the smaller one.
+		assert.ok(Math.abs((a.x + 0.5 / 5752) - (b.x + 0.5 / 2400)) < 1e-9 && Math.abs((a.y + 0.5 / 3676) - (b.y + 0.5 / 1534)) < 1e-9);
+	}
+	assert.ok(Math.abs(half.pixScaleArcsec * 2400 / (wcs.pixScaleArcsec * 5752) - 1) < 1e-6);
+	assert.equal(fitWcs(wcs, size, 3352, 3176), null);
+	assert.equal(fitWcs(wcs, size, 5752, 3600), null);
+});
+
+test('wcsForSite stores nothing it could not draw with', t => {
+	const { wcs } = parseXisfWcs(xisf(t, pcl()));
+	assert.equal(wcsForSite(null, 10, 10), null);
+	assert.equal(wcsForSite(wcs, null, 10), null);
+	assert.equal(wcsForSite({ ...wcs, cd11: 0, cd12: 0 }, 10, 10), null);
 });

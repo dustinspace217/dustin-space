@@ -174,7 +174,7 @@ function connectToJob(jobId, rejoining) {
 	btnCancel.classList.add('visible');
 
 	if (rejoining) {
-		recallSent();
+		recallPictureFields();
 		// Fresh page: the submit handler's UI setup never ran this session. Recreate
 		// it so the replayed init/step events rebuild the progress bar correctly.
 		// We deliberately do NOT startElapsedTimer() — the true start time was lost
@@ -184,6 +184,8 @@ function connectToJob(jobId, rejoining) {
 		logEl.innerHTML = '';
 		resetProgress();
 		statusEl.textContent = 'Reconnecting to job in progress...';
+	} else {
+		storePictureFields();
 	}
 
 	// Connect to the SSE progress stream for this job.
@@ -294,13 +296,6 @@ function connectToJob(jobId, rejoining) {
 					: event.otherBranch
 						? `Done! Image "${event.title}" was pushed to the branch "${event.otherBranch}". The live site does not show it until that branch is merged into main.`
 						: `Done! Image "${event.title}" published as ${page}`);
-				// Save the settings this job was sent, so that the same setup can be
-				// restored next time.
-				// Runs after the "Done" line because a failed save fills the notice under
-				// the title and adds a warning here; announced first, either could read as
-				// the publish having failed.
-				const saveError = sent.settings ? saveFormToLocalStorage(sent.title, sent.settings) : '';
-				if (saveError) appendLog('warn', saveError);
 				clearPictureFields();
 				statusEl.textContent = unsure ? 'Saved, push not confirmed'
 					: !online ? 'Saved, not pushed'
@@ -377,7 +372,7 @@ form.addEventListener('submit', async e => {
 	// --- encode toggles as string "true"/"false" (FormData booleans are tricky) ---
 	// Checkboxes only appear in FormData when checked, but the server expects "true"/"false".
 	const fd = new FormData(form);
-	rememberSent();
+	rememberPictureFields();
 
 	// Encode toggle fields explicitly so unchecked = "false".
 	['platesolve','simbad','dzi','gitpush','featured'].forEach(name => {
@@ -398,6 +393,11 @@ form.addEventListener('submit', async e => {
 	logEl.innerHTML = '';
 	resetProgress();
 	startElapsedTimer();
+
+	// Keep the equipment for next time. A variant or revision has no title of its
+	// own: what is in that field then belongs to another picture.
+	const saveError = mode === 'new-target' ? saveFormToLocalStorage(title) : '';
+	if (saveError) appendLog('warn', saveError);
 
 	// abortPublish — restore the pre-submit UI and surface a reason when the POST
 	// fails before the job starts. Without this, a rejected upload left the publish

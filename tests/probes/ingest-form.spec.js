@@ -108,6 +108,29 @@ test('@ci ingest form: the next picture, typed while a job runs, is left alone',
 	await expect(page.locator('#f-date')).toHaveValue('2026-12-10');
 });
 
+test('@ci ingest form: a rejected upload does not pass for the job that still runs', async ({ page }) => {
+	let finish;
+	const posted = await open(page, new Promise((r) => { finish = r; }));
+	const publish = page.locator('button[type="submit"]').first();
+	await page.locator('#f-title').fill('Test');
+	await page.locator('[name="jpg"]').setInputFiles(file('a.jpg'));
+	await page.locator('#f-distance').fill('11 million');
+	await publish.click();
+	await expect.poll(() => posted.length).toBe(1);
+	await expect(page.locator('#btn-cancel')).toBeVisible();
+	// As after a lost connection: the job runs on, and Publish can be used again.
+	await page.evaluate(() => { document.getElementById('btn-publish').disabled = false; });
+	await page.route('**/api/process', (route) => route.fulfill({ status: 413, json: { error: 'too large' } }));
+	await page.locator('#f-distance').fill('6,000');
+	await publish.click();
+	await expect(page.locator('#progress-log')).toContainText('too large');
+	await page.reload();
+	await page.locator('#f-distance').fill('6,000');
+	finish();
+	await expect(page.locator('#publish-status')).toContainText('Published');
+	await expect(page.locator('#f-distance')).toHaveValue('6,000');
+});
+
 test('@ci ingest form: after a reload during a job, only what was sent is emptied', async ({ page }) => {
 	let finish;
 	const posted = await open(page, new Promise((r) => { finish = r; }));

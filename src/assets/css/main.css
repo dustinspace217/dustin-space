@@ -1818,8 +1818,25 @@ p + p {
    element in image units, so it grows and shrinks with the zoom.
    Picture: NASA/GSFC/Arizona State University, PIA14011. */
 .osd-moon {
-	background: url('/assets/img/moon.webp') center / 100% 100% no-repeat;
 	pointer-events: none;
+}
+
+/* The disc is its own layer so that only it is see-through, not the label.
+   The mask fades its edge: a soft Moon over the picture, not a sticker. */
+.osd-moon::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: url('/assets/img/moon.webp') center / 100% 100% no-repeat;
+	opacity: 0.5;
+	-webkit-mask-image: radial-gradient(closest-side, #000 86%, transparent 100%);
+	mask-image: radial-gradient(closest-side, #000 86%, transparent 100%);
+}
+
+/* Larger than the picture, it covers all of it: fainter, or a small galaxy
+   disappears behind it. */
+.osd-moon--large::before {
+	opacity: 0.28;
 }
 
 .osd-moon-label {
@@ -1833,8 +1850,10 @@ p + p {
 	font-size: 0.8125rem;
 	line-height: 1.35;
 	color: rgba(255, 255, 255, 0.9);
-	/* Wider than a small Moon, so it can reach over the picture's edge. */
-	background: rgba(0, 0, 0, 0.8);
+	/* It sits on the picture, which can be bright. */
+	background: rgba(0, 0, 0, 0.6);
+	border-radius: var(--radius-sm);
+	text-shadow: 0 1px 3px #000;
 }
 
 .osd-moon-label small {

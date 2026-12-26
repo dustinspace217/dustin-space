@@ -60,6 +60,9 @@ const SCREENS = [
 	{ width: 390, height: 844 },
 	{ width: 667, height: 331 },     // small phone on its side: the least height for the label
 ];
+/** percent — the viewer's zoom readout as a number; 100 is the fitted picture. */
+const percent = async (page) => parseInt(await page.locator('#osd-coords-zoom').textContent(), 10);
+
 for (const viewport of SCREENS) {
 	for (const { slug, want } of CASES) {
 		test(`${slug} at ${viewport.width}x${viewport.height}: right size, whole Moon in view, clean off`, async ({ page }, info) => {
@@ -77,23 +80,46 @@ for (const viewport of SCREENS) {
 			expect(ratio, 'Moon size against the picture').toBeGreaterThan(0.98);
 			expect(ratio, 'Moon size against the picture').toBeLessThan(1.02);
 
-			// Scrolling out must not spring the view back in past the Moon.
-			await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
-			await page.mouse.wheel(0, 100);
-			await page.waitForTimeout(1000);
-			const later = await page.locator('.osd-moon').boundingBox();
-			expect(later.width).toBeLessThanOrEqual(moon.width * 1.02);
+			if (want < 1) {
+				// It fits: the picture must not move, and the Moon is in its middle.
+				expect(await percent(page)).toBe(100);
+				expect(Math.abs(moon.x + moon.width / 2 - view.x - view.width / 2)).toBeLessThan(2);
+				expect(Math.abs(moon.y + moon.height / 2 - view.y - view.height / 2)).toBeLessThan(2);
+			} else {
+				expect(await percent(page)).toBeLessThan(60);
+				// Scrolling out must not spring the view back in past the Moon.
+				await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
+				await page.mouse.wheel(0, 100);
+				await page.waitForTimeout(1000);
+				const later = await page.locator('.osd-moon').boundingBox();
+				expect(later.width).toBeLessThanOrEqual(moon.width * 1.02);
+			}
 
-			// The readout follows the view out, and back.
-			const percent = async () => parseInt(await page.locator('#osd-coords-zoom').textContent(), 10);
-			expect(await percent()).toBeLessThan(97);
 			await button.click();
 			await expect(page.locator('.osd-moon')).toHaveCount(0);
 			await expect(button).toHaveAttribute('aria-pressed', 'false');
-			expect(await percent()).toBe(100);
+			expect(await percent(page)).toBe(100);
 		});
 	}
 }
+
+test('zoomed in: the Moon appears where the visitor is looking, and the view stays', async ({ page }) => {
+	const button = await open(page, 'veil-nebula');
+	await page.waitForTimeout(800);
+	const view = await page.locator('#osd-viewer').boundingBox();
+	await page.mouse.move(view.x + view.width * 0.3, view.y + view.height * 0.4);
+	for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -100);
+	await page.waitForTimeout(1200);
+	const before = await percent(page);
+	expect(before).toBeGreaterThan(150);
+	await button.click();
+	const { moon } = await settled(page);
+	expect(await percent(page)).toBe(before);
+	expect(Math.abs(moon.x + moon.width / 2 - view.x - view.width / 2)).toBeLessThan(2);
+	await button.click();
+	await page.waitForTimeout(800);
+	expect(await percent(page)).toBe(before);
+});
 
 test('keyboard: Enter toggles; after closing and reopening, one press shows it again', async ({ page }) => {
 	const button = await open(page, 'veil-nebula');
@@ -137,9 +163,9 @@ test('Objects on: the filter chips leave the Moon button free', async ({ page })
 	await expect(page.locator('.osd-moon')).toHaveCount(1);
 });
 
-test('turning the phone moves the Moon to the other side; Home takes it away', async ({ page }) => {
+test('a Moon larger than the picture: refitted when the phone turns, gone with Home', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
-	const button = await open(page, 'veil-nebula');
+	const button = await open(page, 'whirlpool-galaxy');
 	await button.click();
 	for (const size of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
 		await page.setViewportSize(size);
@@ -153,18 +179,29 @@ test('turning the phone moves the Moon to the other side; Home takes it away', a
 	await expect(button).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('turning the phone keeps the view of a visitor who has zoomed in', async ({ page }) => {
+test('a Moon that fits stays put through Home and a turn of the phone', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	const button = await open(page, 'veil-nebula');
+	await button.click();
+	await page.setViewportSize({ width: 844, height: 390 });
+	await page.waitForTimeout(800);
+	await page.getByTitle('Go home').first().click();
+	const { moon, view } = await settled(page);
+	expect(inside(moon, view)).toBe(true);
+	await expect(button).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('turning the phone keeps the view of a visitor who has zoomed in', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const button = await open(page, 'whirlpool-galaxy');
 	await button.click();
 	await page.waitForTimeout(1500);
 	for (let i = 0; i < 6; i++) await page.getByTitle('Zoom in').first().click();
 	await page.waitForTimeout(1000);
-	const percent = async () => parseInt(await page.locator('#osd-coords-zoom').textContent(), 10);
-	expect(await percent()).toBeGreaterThan(300);
+	expect(await percent(page)).toBeGreaterThan(200);
 	await page.setViewportSize({ width: 844, height: 390 });
 	await page.waitForTimeout(1500);
-	expect(await percent()).toBeGreaterThan(200);
+	expect(await percent(page)).toBeGreaterThan(120);
 	await expect(page.locator('.osd-moon')).toHaveCount(1);
 });
 

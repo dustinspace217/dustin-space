@@ -32,7 +32,8 @@ See `VARIANT-REVISION-PLAN.md` for the full design rationale and migration histo
 | id                | string         | yes      | Unique within the target (e.g. "default", "ha-oiii") |
 | label             | string or null | no       | Human-readable label (e.g. "Narrowband HOO"); null for single-variant targets |
 | primary           | boolean        | no       | If true, this variant's data appears on gallery cards and the feed. Exactly one per target. |
-| date              | string         | yes      | ISO date "YYYY-MM-DD" — date of acquisition |
+| date              | string         | yes      | ISO date "YYYY-MM-DD" — see date_acquired |
+| date_acquired     | boolean        | no       | true: `date` is the local date of the last night of exposures, and the page says "Acquired". Leave it out when `date` is when the picture was finished |
 | thumbnail         | string         | yes      | Path or URL to 600px WebP thumbnail |
 | preview_url       | string or null | no       | Path or URL to 2400px WebP detail page hero |
 | full_url          | string or null | no       | Path or URL to full-size JPG (fallback for non-DZI) |

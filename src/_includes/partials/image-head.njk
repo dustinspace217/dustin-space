@@ -43,7 +43,7 @@
 	"description": {{ (image.description or "") | dumpSafe }},
 	"contentUrl": {{ (heroSrcForLD or "") | dumpSafe }},
 	"thumbnailUrl": {{ (pv.thumbnail or "") | dumpSafe }},
-	"datePublished": {{ pv.date | dumpSafe }},
+	"{{ "dateCreated" if pv.date_acquired else "datePublished" }}": {{ pv.date | dumpSafe }},
 	"url": "{{ site.url }}/gallery/{{ image.slug }}/",
 	"author": {
 		"@type": "Person",

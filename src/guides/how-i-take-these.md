@@ -1,60 +1,58 @@
 ---
 title: "How I Take These"
 date: 2026-12-26
-summary: "One picture, followed from a single five-minute exposure that looks like nothing to the finished image. No telescope needed to read it."
+summary: "How one of my pictures goes from a single raw frame to the finished image, explained for people who don't own a telescope."
 ---
 
+People sometimes ask how these pictures are made, so here's the process, using the Veil Nebula as the example.
+
 <figure class="guide-figure">
-<img src="/assets/img/gallery/veil-nebula-preview-1200.webp" alt="The finished Veil Nebula image: red and steel-blue filaments arcing across a field of stars" width="1200" height="794">
-<figcaption>The Veil Nebula, finished. The rest of this page is how it got here.</figcaption>
+<img src="/assets/img/gallery/veil-nebula-preview-1200.webp" alt="The finished Veil Nebula image: red and steel-blue filaments across a field of stars" width="1200" height="794">
+<figcaption>The finished picture of the Veil Nebula.</figcaption>
 </figure>
 
-This is what is left of a star that blew up about 10,000 years ago. The picture covers a patch of sky more than seven full Moons wide, and you could stand under it all night without knowing any of this was there. It is that faint.
+The Veil is the remains of a star that exploded about 10,000 years ago. It takes up a lot of sky, and this picture is about seven full Moons wide, but it's much too faint to see with your eyes alone. I photographed it with a small one, with a 70 mm (2.8 inch) lens. For something this faint, the total exposure time matters more than the size of the telescope.
 
-The telescope that took it is small. Its front lens is 70 millimeters across, a little under three inches. What makes the picture is time.
+## 1. Taking the frames
 
-## 1. Point at the right spot and wait
+The sky appears to turn because the Earth is turning, so the telescope sits on a motorized mount that turns with it. A second, smaller camera watches the stars and corrects the mount when it drifts. That keeps everything lined up well enough to leave the shutter open for five minutes at a time.
 
-The Earth turns, so the sky drifts. The telescope sits on a motorized mount that turns the other way at exactly the same speed, and a second small camera watches the stars and corrects the mount whenever they start to wander. That holds the telescope still against the sky for as long as I need.
-
-Then the camera opens for five minutes. Here is one of those five-minute frames, just as the camera recorded it:
+This is one of those five-minute frames, the way the camera saved it:
 
 <figure class="guide-figure">
 <img src="/assets/img/guides/veil-one-frame-as-recorded.webp" alt="An almost completely black frame with a few faint dots" width="1600" height="1069" loading="lazy">
-<figcaption>One five-minute exposure, August 1, 2024, just after two in the morning. This is the real frame. Nothing is wrong with it.</figcaption>
+<figcaption>A single five-minute exposure from August 1, 2024, with no adjustments.</figcaption>
 </figure>
 
-## 2. Find the picture hiding in the dark
+## 2. Brightening
 
-It isn't empty. The nebula is in there, squeezed into the darkest sliver of what the camera can record. Spread that sliver out across the whole range from black to white and this appears:
+The frame looks black because the nebula only takes up the darkest part of the range the camera can record. If I brighten that part, the nebula shows up. This is usually called stretching.
 
 <figure class="guide-figure">
 <img src="/assets/img/guides/veil-one-frame-brightened.webp" alt="The same frame brightened: the nebula's arcs are visible in gray, upside down" width="1600" height="1069" loading="lazy">
-<figcaption>The same frame, brightened. It is upside down because of how the telescope was turned at that hour. Software straightens it later.</figcaption>
+<figcaption>The same frame after stretching. It's upside down because of the way the telescope was pointing at that hour. The software turns it around later.</figcaption>
 </figure>
 
-Astrophotographers call this stretching. It adds nothing to the frame. It only makes visible what was already recorded.
+## 3. Stacking
 
-## 3. Do it again, dozens of times
-
-Up close, a single frame is grainy. The grain is random and lands differently every time. The nebula is in the same place every time. So I take the same picture over and over, line the frames up on the stars, and average them. The grain fades with every frame I add, and the nebula stays.
+A single frame has a lot of grain, which is random and different in every frame. To reduce it, I take many frames of the same thing, line them up on the stars, and average them. The grain gets weaker with each frame I add, and the faint parts of the nebula become easier to see.
 
 <div class="guide-pair">
 <figure class="guide-figure">
 <img src="/assets/img/guides/veil-closeup-one-frame.webp" alt="Close-up of one frame: filaments seen through heavy grain" width="1200" height="800" loading="lazy">
-<figcaption>One hydrogen frame. Five minutes.</figcaption>
+<figcaption>One frame, five minutes.</figcaption>
 </figure>
 <figure class="guide-figure">
 <img src="/assets/img/guides/veil-closeup-38-frames.webp" alt="The same close-up from 38 averaged frames: smooth, with a faint patch of cloud now clear at the right" width="1200" height="800" loading="lazy">
-<figcaption>Thirty-eight hydrogen frames, averaged. Three hours and ten minutes.</figcaption>
+<figcaption>38 frames averaged, three hours and ten minutes in total.</figcaption>
 </figure>
 </div>
 
-Both are brightened the same way. Look at the right side of the second one: that faint patch of cloud is in the first frame too, but the grain nearly buries it.
+Both of these are brightened the same way. There's a faint patch of cloud on the right side that is hard to make out in the first one and easy to see in the second.
 
-## 4. Take it in black and white, on purpose
+## 4. Filters
 
-My camera doesn't see color. Instead I put a filter in front of it that lets through the glow of one gas and blocks almost everything else, including most light pollution. Then I change the filter and start over.
+The camera is monochrome, so it only records brightness. To get color, I shoot through filters. For a nebula like this I mostly use three, and each one lets through the light of a single gas and blocks nearly everything else. That also blocks most light pollution.
 
 <div class="guide-trio">
 <figure class="guide-figure">
@@ -71,23 +69,21 @@ My camera doesn't see color. Instead I put a filter in front of it that lets thr
 </figure>
 </div>
 
-They are the same place, but not the same picture. The oxygen is mostly thin, sharp threads. The hydrogen has much more soft cloud. In one ordinary color photo those differences would blur together.
+The three look similar at first, but the oxygen is mostly thin threads and the hydrogen has more soft cloud around it. I also take a small number of frames through ordinary color filters, so the stars come out in their natural colors.
 
-I add a shorter set through ordinary filters, red, green and blue among them, which gives the stars their natural colors.
+## 5. Combining and processing
 
-## 5. Put the color back
+Each gas gets its own color, and then I combine them. Here the hydrogen is red, the sulfur is a slightly different red, and the oxygen is a steel blue. Hydrogen and sulfur really do glow red. The blue is a bit cooler than most versions of the Veil you'll see, because I liked it that way.
 
-Now the gases get their colors and the layers go on top of each other. In this picture hydrogen is red and oxygen is a cool steel blue. The red is close to the truth: hydrogen really does glow red. The exact blue is my choice, because I wanted this version to look like mine.
-
-This is also the hard part. I bring up the faint red haze between the arcs without washing out the blue threads, and I stop before the bright edges burn out to white.
+Most of the remaining work is balance. The hard part with this one was bringing out the faint red dust in the background without washing out the blue or overexposing the brighter areas.
 
 <figure class="guide-figure">
 <img src="/assets/img/gallery/veil-nebula-preview-1200.webp" alt="The finished Veil Nebula image again, now in color" width="1200" height="794" loading="lazy">
-<figcaption>More than eleven hours of light, collected over seven nights in July and August 2024. <a href="/gallery/veil-nebula/">See it full size</a>.</figcaption>
+<figcaption>The finished picture uses a little over 11 hours of exposures, taken over seven nights in July and August 2024. You can <a href="/gallery/veil-nebula/">see it full size in the gallery</a>.</figcaption>
 </figure>
 
-## So is it real?
+## Is this what it really looks like?
 
-Yes, though it isn't what your eyes would see, even from a spaceship parked beside it. The gas is far too thin and dim. The shapes are real and the light is real. How bright it is and which blue I used are decisions, the same kind a photographer makes in a darkroom.
+The shapes and the light are real, but you wouldn't see it like this in person, even up close. The gas is too thin and dim for our eyes. The brightness and the exact colors are choices I make while processing.
 
-If you want the technical side, [my basic PixInsight workflow](/guides/basic-workflow/) goes through the processing step by step.
+If you'd like the technical side, my [basic PixInsight workflow](/guides/basic-workflow/) goes through the processing step by step.

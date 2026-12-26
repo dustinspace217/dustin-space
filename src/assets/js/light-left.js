@@ -31,10 +31,10 @@
 		if (first > done) return ages[0] * Math.max(0, (start - first) / (start - done));
 
 		// The reading line: a picture counts once its top has passed it.
-		// In a very tall window the line sits higher, or it would already be past
-		// the first picture's text when the counter arrives there.
+		// In a very tall window the line sits higher, inside the first picture's
+		// text: else its date would show for a moment only.
 		var tall = stops[0].getBoundingClientRect().height - parseFloat(getComputedStyle(stops[0]).paddingBottom);
-		var line = Math.min(window.innerHeight * 0.62, done + tall);
+		var line = Math.min(window.innerHeight * 0.62, done + 0.6 * tall);
 		var k = 0;
 		while (k + 1 < stops.length && stops[k + 1].getBoundingClientRect().top + 60 <= line) k++;
 		if (k === stops.length - 1) return ages[k];

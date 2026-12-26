@@ -297,7 +297,7 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 			assert.ok(sections[k].includes(`arrived in ${(v.acquired || v.date).slice(0, 4)}.`), `when-this-light-left/: ${t.slug}: year of arrival`);
 			const src = sections[k].match(/<img src="([^"]+)" alt="[^"]+"/);
 			assert.ok(src && fs.existsSync(path.join(siteDir, src[1])), `when-this-light-left/: ${t.slug}: its picture`);
-			if (w) assert.ok(sections[k].includes(`<p>${w.earth}</p>`) && sections[k].includes(`<p>${w.sky}</p>`), `when-this-light-left/: ${t.slug}: its words`);
+			if (w) assert.ok(sections[k].includes(`<p>${w.earth}</p>`) && sections[k].includes(`<p>${w.sky}</p>`), `when-this-light-left/: ${t.slug}: its words (in lightLeft.json write ’, not ')`);
 		});
 
 		// 5. Currently-imaging section ships on the homepage, HIDDEN, with its

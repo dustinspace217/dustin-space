@@ -66,8 +66,12 @@ test('@ci light left: a very tall window also starts today', async ({ page }) =>
 	await page.goto('/when-this-light-left/');
 	const clock = page.locator('#ll-clock');
 	await expect(clock).toContainText('today');
-	await page.evaluate(() => window.scrollTo({ top: 200, behavior: 'instant' }));
-	await expect(clock.locator('b')).toHaveText(await page.locator('.ll-when').first().innerText().then((t) => t.match(/around (\d+)/)[1]));
+	// It holds the first date while that picture's text is being read.
+	const said = await page.locator('.ll-when').first().innerText();
+	for (const top of [200, 300, 400]) {
+		await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), top);
+		await expect(clock.locator('b')).toHaveText(said.match(/around (\d+)/)[1]);
+	}
 });
 
 test('@ci light left: without scripts every date is still in the text', async ({ browser }) => {
@@ -82,7 +86,8 @@ test('@ci light left: the phone counter stays one line high, and leaves a sidewa
 	await page.goto('/when-this-light-left/');
 	const clock = page.locator('#ll-clock');
 	const high = (await clock.boundingBox()).height;
-	await toHeading(page, 5);                      // "3,480 BCE, about 5,500 years ago", the longest
+	// "3480 BCE, about 5,500 years ago": as long as it gets.
+	await page.locator('.ll-stop h2 a[href="/gallery/omega-nebula/"]').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
 	await expect(clock).toContainText('BCE');
 	expect((await clock.boundingBox()).height).toBe(high);
 	await page.setViewportSize({ width: 844, height: 390 });

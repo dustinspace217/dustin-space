@@ -12,7 +12,7 @@
 	"flaming-star-nebula": {
 		"ly": 1500,
 		"earth": "The western Roman Empire has been gone for a little over forty years. In Constantinople, Justinian is about to become emperor, and he will soon build the Hagia Sophia.",
-		"sky": "That date belongs to the Flaming Star alone. The other two nebulae in the picture only appear to be its neighbors. They are far behind it, and their light left 10,000 to 12,000 years ago, around the time people were beginning to farm."
+		"sky": "The date above belongs to the Flaming Star alone. The other two nebulae in the picture only appear to be its neighbors. They are far behind it, and their light left 10,000 to 12,000 years ago, around the time people were beginning to farm."
 	},
 	"veil-nebula": {
 		"ly": 2400,
@@ -21,7 +21,7 @@
 	},
 	"rosette-nebula": {
 		"ly": 5200,
-		"earth": "Writing is new. In Egypt and Mesopotamia, people have begun to put marks on clay and stone, much of it to keep track of goods. Egypt is about to be united under one king, and work on Stonehenge won’t start for a century or two.",
+		"earth": "Writing is new. In Egypt and Mesopotamia, people have begun to put marks on clay and stone, mostly to keep track of goods. Egypt is about to be united under one king, and work on Stonehenge won’t start for a century or two.",
 		"sky": "The hollow in the middle of the Rosette was cleared by the stars that formed there. Their winds are still pushing the gas outward, so the nebula is a little larger now than it was when this light left."
 	},
 	"omega-nebula": {
@@ -47,7 +47,7 @@
 	"hidden-galaxy": {
 		"ly": 11000000,
 		"earth": "By most estimates, our ancestors and the ancestors of chimpanzees are still one species. Rhinoceroses and camels live in what is now Nebraska.",
-		"sky": "For almost the entire trip, this light crossed nearly empty space. Only in the last few thousand years did it reach the layer of dust in our own galaxy that dims this one and hides it from most observers."
+		"sky": "For almost the entire trip, this light crossed nearly empty space. Only in the last few thousand years did it reach the layer of dust in our own galaxy that dims our view of it and gives the Hidden Galaxy its name."
 	},
 	"m101-pinwheel-galaxy": {
 		"ly": 21000000,
@@ -57,6 +57,6 @@
 	"whirlpool-galaxy": {
 		"ly": 23000000,
 		"earth": "The period geologists call the Miocene is just beginning. Grasslands are starting to spread, and grazing animals will follow them.",
-		"sky": "The Whirlpool and its small companion have been pulling at each other for hundreds of millions of years, so even 23 million is a short part of their story. It works in both directions, too: anyone there looking toward us tonight would see light from the start of the Miocene."
+		"sky": "The Whirlpool and its small companion have been pulling at each other for hundreds of millions of years, so even 23 million is a short part of their story. The delay works in both directions, too: anyone there looking toward us tonight would see light from the start of the Miocene."
 	}
 }

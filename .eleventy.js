@@ -199,7 +199,7 @@ module.exports = function (eleventyConfig) {
 
 	// The pictures for "When This Light Left", nearest first. For each: the year
 	// its light left and arrived, the same as words, and the space in pixels to
-	// leave below it, which grows with the time to the next picture.
+	// leave below it, which grows with how many times farther the next one is.
 	eleventyConfig.addFilter("byDistance", function (images) {
 		// Less than a light-year is the Sun: its light left minutes ago.
 		const near = images.filter((i) => i.distance_ly >= 1).sort((a, b) => a.distance_ly - b.distance_ly);

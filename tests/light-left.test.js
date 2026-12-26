@@ -39,9 +39,9 @@ test('clock and phrase switch from a year to an age at the same distance', () =>
 });
 
 test('clock and phrase name the same year for every picture', () => {
-	for (const i of images) {
+	for (const i of images.filter((x) => x.distance_ly >= 1)) {
 		const v = i.variants[0], arrived = Number((v.acquired || v.date).slice(0, 4));
-		const [n, unit] = clock(2026 - (arrived - i.distance_ly), 2026);
+		const [n, unit] = clock(i.distance_ly + 2, arrived + 2);
 		const said = phrase(i.distance_ly, arrived);
 		assert.ok(said.includes(said.endsWith('ago') ? `${n} ${unit}` : n), `${i.slug}: ${said} / ${n} ${unit}`);
 	}
@@ -59,7 +59,7 @@ test('the words belong to a picture, and to the distance it still has', () => {
 
 test('the distance in words and in numbers agree', () => {
 	for (const i of images.filter((x) => x.distance_ly >= 1)) {
-		const m = i.distance_display.match(/^([\d.,]+)( million)? ly$/);
+		const m = (i.distance_display || '').match(/^([\d.,]+)( million)? ly$/);
 		assert.ok(m, `${i.slug}: distance_display "${i.distance_display}"`);
 		const n = Number(m[1].replace(/,/g, '')) * (m[2] ? 1e6 : 1);
 		assert.ok(Math.abs(n / i.distance_ly - 1) < 0.05, `${i.slug}: ${i.distance_display} against ${i.distance_ly}`);

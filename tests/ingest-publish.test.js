@@ -44,7 +44,8 @@ function fixture(t, initial = []) {
 	// Runs one job using the real writer, with optional failures at DI seams.
 	// Receives form fields and source bytes; returns the terminal event and trace.
 	async function run(body, bytes = 'image', overrides = {}) {
-		const id = `publish-${++sequence}`;
+		// Unique across test runs too: the job's temp folder is named after it.
+		const id = `${path.basename(root)}-${++sequence}`;
 		const input = path.join(root, `${id}.jpg`);
 		const tif = path.join(root, `${id}.tif`);
 		fs.writeFileSync(input, bytes);
@@ -957,4 +958,55 @@ test('ingest: a commit made by someone else is not taken for this image', async 
 	assert.doesNotMatch(said, /is committed on this computer/);
 	assert.match(said, /To remove it/);
 	assert.equal(git(f.root, ['diff', '--cached', '--name-only']).trim(), '');
+});
+
+test('ingest: a failed preview waits for the other pictures before cleaning up', async t => {
+	const f = fixture(t);
+	for (const method of ['warn', 'error']) t.mock.method(console, method, () => {});
+	let late;
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', dzi: 'false' }, 'image', {
+		generatePreviewWebp: async () => { throw new Error('made-up: preview failed'); },
+		generateThumbWebp: async (input, output) => {
+			await new Promise(resolve => setTimeout(resolve, 60));
+			fs.copyFileSync(input, late = output);
+		},
+	});
+	assert.match(result.error, /made-up: preview failed/);
+	assert.ok(late, 'the slower picture was finished before the job ended');
+	assert.equal(fs.existsSync(late), false, 'and cleaned up');
+	assert.deepEqual(fs.readdirSync(f.galleryDir), []);
+});
+
+test('ingest: a job looked up after half an hour still has its warnings', t => {
+	const f = fixture(t);
+	const { jobs, jobEmit, recordTombstone, getTombstone } = require(path.join(f.root, 'ingest/lib/jobs'));
+	jobs.set('old', { events: [], listeners: [], status: 'running', cancelled: false });
+	jobEmit('old', { type: 'warn', message: 'Git push failed' });
+	for (let i = 0; i < 600; i++) jobEmit('old', { type: 'progress', message: `tile ${i}` });
+	for (let i = 0; i < 60; i++) jobEmit('old', { type: 'warn', message: `warning ${i}` });
+	jobEmit('old', { type: 'error', message: 'It broke' });
+	jobEmit('old', { type: 'done', slug: 'nebula' });
+	recordTombstone('old', jobs.get('old'));
+	const read = id => getTombstone(id).trim().split('\n\n').map(line => JSON.parse(line.slice(6)));
+	const lines = read('old');
+	assert.equal(lines.length, 51, 'the newest 50, and the ending');
+	assert.deepEqual(lines.slice(-2), [{ type: 'error', message: 'It broke' }, { type: 'done', slug: 'nebula' }]);
+
+	jobs.set('few', { events: [], listeners: [], status: 'running', cancelled: false });
+	jobEmit('few', { type: 'warn', message: 'Git push failed' });
+	for (let i = 0; i < 600; i++) jobEmit('few', { type: 'progress', message: `tile ${i}` });
+	jobEmit('few', { type: 'done', slug: 'nebula' });
+	recordTombstone('few', jobs.get('few'));
+	assert.deepEqual(read('few').map(event => event.type), ['warn', 'done'], 'progress does not push a warning out');
+});
+
+test('ingest: a failed preview waits for the plate solving before the job ends', async t => {
+	const f = fixture(t);
+	for (const method of ['warn', 'error']) t.mock.method(console, method, () => {});
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', dzi: 'false', platesolve: 'true' }, 'image', {
+		generatePreviewWebp: async () => { throw new Error('made-up: preview failed'); },
+		getImageDimensions: async () => { await new Promise(resolve => setTimeout(resolve, 60)); return { width: 0, height: 0 }; },
+	});
+	assert.match(result.error, /made-up: preview failed/);
+	assert.ok(result.events.some(event => /Could not read image dimensions/.test(event.message)), 'its messages come before the ending');
 });

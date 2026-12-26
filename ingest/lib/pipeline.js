@@ -96,6 +96,22 @@ function isDay(text) {
 }
 
 /**
+ * allSettledOrThrow — like Promise.all, but a failure waits until the others have
+ * finished too. The job's clean-up runs right after: a branch still at work would
+ * leave a file behind it, and log lines after the job's last one.
+ *
+ * @param {Promise[]} branches
+ * @returns {Promise<Array>} their results in order; throws the first failure
+ */
+async function allSettledOrThrow(branches) {
+	let failure = null;
+	const results = await Promise.all(branches.map(branch =>
+		branch.catch(err => { failure = failure || { err }; })));
+	if (failure) throw failure.err;
+	return results;
+}
+
+/**
  * runPipeline — process one ingest job end-to-end.
  *
  * @param {string} jobId — UUID string from POST /api/process
@@ -400,6 +416,8 @@ async function runPipeline(jobId, files, body, deps) {
 		//   webpBranch: preview WebP + thumbnail WebP in parallel
 		// The branches are joined before DZI generation.
 
+		let webpFailed = false;
+
 		// --- sky branch (plate-solve + Simbad) ---
 		const skyBranch = (async () => {
 			let wcs = null;
@@ -465,7 +483,7 @@ async function runPipeline(jobId, files, body, deps) {
 									imgW, imgH,
 									fovHint,
 									msg => prog(msg),
-									() => isCancelled(jobId)
+									() => isCancelled(jobId) || webpFailed
 								);
 								if (wcs) {
 									ok(`astrometry.net solve: RA=${wcs.ra_deg.toFixed(4)}° Dec=${wcs.dec_deg.toFixed(4)}° scale=${wcs.pixScaleArcsec.toFixed(2)}"/px`);
@@ -603,7 +621,7 @@ async function runPipeline(jobId, files, body, deps) {
 			// three read the same JPG but write to different outputs. vips is safe here.
 			// The 1200px rendition (W6) is the small member of the detail-hero srcset
 			// so phones don't download the full 2400px hero.
-			await Promise.all([
+			await allSettledOrThrow([
 				generatePreviewWebp(jpgFile.path, previewTmpPath),
 				generatePreview1200Webp(jpgFile.path, preview1200TmpPath),
 				// Revisions don't need a new thumbnail — the variant's existing
@@ -627,7 +645,8 @@ async function runPipeline(jobId, files, body, deps) {
 		})();
 
 		// Join both branches.
-		const [skyResult, webpResult] = await Promise.all([skyBranch, webpBranch]);
+		webpBranch.catch(() => { webpFailed = true; }); // no need to go on solving
+		const [skyResult, webpResult] = await allSettledOrThrow([skyBranch, webpBranch]);
 		const { wcs, imgW, imgH, annotations, annotationsStatus } = skyResult;
 		const { previewPath, preview1200Path, thumbPath, previewWidth, previewHeight } = webpResult;
 

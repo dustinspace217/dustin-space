@@ -128,14 +128,15 @@ document.getElementById('f-date').value = today();
 // published. A job takes a while, and the next picture may already be typed in
 // by then: what was typed since, or reads otherwise than it was sent, stays.
 // Fields that are switched off for a variant or revision are not sent.
+const PICTURE_FIELDS = ['f-distance', 'f-date', 'f-acquired', 'f-ra', 'f-dec'];
 let sentFields = {};
-for (const id of ['f-distance', 'f-date', 'f-acquired']) {
+for (const id of PICTURE_FIELDS) {
 	// Typed again after sending: it is the next picture's, even if it reads the same.
 	document.getElementById(id).addEventListener('input', () => { delete sentFields[id]; });
 }
 function rememberPictureFields() {
 	sentFields = {};
-	for (const id of ['f-distance', 'f-date', 'f-acquired']) {
+	for (const id of PICTURE_FIELDS) {
 		const box = document.getElementById(id);
 		if (!box.disabled) sentFields[id] = box.value;
 	}
@@ -295,6 +296,19 @@ function showTifNote(message, isError) {
 	note.classList.add('visible');
 }
 
+// autofill — fills in a number that goes with the chosen TIF or preset. A second
+// TIF or preset may replace what the first one filled in, but never what was typed.
+// id — the input's id; value — the text to fill in. Returns whether it did.
+const autofilled = {};
+function autofill(id, value) {
+	const box = document.getElementById(id);
+	const typed = box.validity.badInput || (box.value !== '' && box.value !== autofilled[id]);
+	if (typed) return false;
+	box.value = autofilled[id] = value;
+	delete sentFields[id]; // it is the next picture's, even if it reads the same
+	return true;
+}
+
 // Auto-populate form fields from FITS/EXIF metadata extracted by the server.
 // Called after a TIF is dropped; the server extracts known fields via exiftool
 // and returns a flat object. Only fills fields that are currently empty —
@@ -318,8 +332,8 @@ function applyMetadata(data) {
 		document.getElementById('f-software').value = data.software;
 	// No dates: in a stacked file the time stamp is one frame's, in UTC, or simply
 	// wrong, and neither the finish date nor the last night of exposures (#215).
-	if (data.ra  !== undefined) document.getElementById('f-ra').value  = parseFloat(data.ra).toFixed(4);
-	if (data.dec !== undefined) document.getElementById('f-dec').value = parseFloat(data.dec).toFixed(4);
+	if (data.ra  !== undefined) autofill('f-ra',  parseFloat(data.ra).toFixed(4));
+	if (data.dec !== undefined) autofill('f-dec', parseFloat(data.dec).toFixed(4));
 	checkLocalStorageRestore(); // the title may have come from the file
 }
 
@@ -391,8 +405,7 @@ function applyPreset() {
 	// Store the FOV hint for plate-solving from the preset's field of view.
 	if (preset.fov_w_deg) {
 		const fov = Math.max(preset.fov_w_deg, preset.fov_h_deg || 0).toFixed(2);
-		document.getElementById('f-fov-hint').value  = fov;
-		document.getElementById('f-fov-manual').value = fov;
+		if (autofill('f-fov-manual', fov)) document.getElementById('f-fov-hint').value = fov;
 	}
 }
 

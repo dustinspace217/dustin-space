@@ -65,6 +65,41 @@ test('@ci ingest form: a slow answer about the first TIF does not fill in the se
 	await expect(page.locator('#f-ra')).toHaveValue('20.0000');
 });
 
+test('@ci ingest form: a TIF or a preset replaces its own numbers, never typed ones', async ({ page }) => {
+	await open(page);
+	let ra = '10';
+	await page.route('**/api/metadata', (route) => route.fulfill({ json: { ra, dec: '5' } }));
+	await page.getByRole('button', { name: /Sky Position/ }).click();
+	await page.locator('#f-dec').fill('-31.5');
+	await page.locator('[name="tif"]').setInputFiles(file('a.tif'));
+	await expect(page.locator('#f-ra')).toHaveValue('10.0000');
+	ra = '20';
+	await page.locator('[name="tif"]').setInputFiles(file('b.tif'));
+	await expect(page.locator('#f-ra')).toHaveValue('20.0000');
+	await expect(page.locator('#f-dec')).toHaveValue('-31.5');
+	// Half a number reads as an empty box, but is there on the screen.
+	await page.locator('#f-ra').fill('');
+	await page.locator('#f-ra').pressSequentially('1e');
+	await page.locator('[name="tif"]').setInputFiles(file('c.tif'));
+	await expect(page.locator('#tif-note')).toContainText('applied');
+	expect(await page.locator('#f-ra').evaluate((box) => box.validity.badInput)).toBe(true);
+
+	const preset = (width) => page.evaluate((fov_w_deg) => {
+		equipmentData = { personal: [{ id: 'p', fov_w_deg }], itelescope: [] };
+		const list = document.getElementById('equip-preset');
+		list.innerHTML = '<option value="p">p</option>';
+		list.value = 'p';
+		applyPreset();
+	}, width);
+	const both = async () => [await page.locator('#f-fov-manual').inputValue(), await page.locator('#f-fov-hint').inputValue()];
+	await preset(2);
+	await preset(3);
+	expect(await both()).toEqual(['3.00', '3.00']);
+	await page.locator('#f-fov-manual').fill('1.5');
+	await preset(2);
+	expect(await both()).toEqual(['1.5', '1.5']);
+});
+
 test('@ci ingest form: sends what was typed, then forgets it for the next picture', async ({ page }) => {
 	const posted = await open(page);
 	const alerts = [];
@@ -115,12 +150,21 @@ test('@ci ingest form: a value typed again for the next picture stays, even if i
 	await page.locator('[name="jpg"]').setInputFiles(file('a.jpg'));
 	await page.locator('#f-distance').fill('11 million');
 	await page.locator('#f-acquired').fill('2026-12-20');
+	await page.route('**/api/metadata', (route) => route.fulfill({ json: { ra: '10' } }));
+	await page.locator('[name="tif"]').setInputFiles(file('a.tif'));
+	await expect(page.locator('#f-ra')).toHaveValue('10.0000');
+	await page.getByRole('button', { name: /Sky Position/ }).click();
+	await page.locator('#f-dec').fill('-31.5');
 	await page.locator('button[type="submit"]').first().click();
 	await expect.poll(() => posted.length).toBe(1);
 	await page.locator('#f-acquired').fill('2026-12-19');
 	await page.locator('#f-acquired').fill('2026-12-20');
+	await page.locator('[name="tif"]').setInputFiles(file('b.tif')); // the same field again
+	await expect(page.locator('#tif-note')).toContainText('applied');
 	finish();
 	await expect(page.locator('#f-distance')).toHaveValue('');
+	await expect(page.locator('#f-dec')).toHaveValue('');
+	await expect(page.locator('#f-ra')).toHaveValue('10.0000');
 	await expect(page.locator('#f-acquired')).toHaveValue('2026-12-20');
 });
 

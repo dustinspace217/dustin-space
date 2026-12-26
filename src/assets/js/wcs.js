@@ -254,7 +254,7 @@
 	 * @returns {boolean} false also when a size is missing
 	 */
 	function sameShape(w1, h1, w2, h2) {
-		return Math.abs((w1 / h1) / (w2 / h2) - 1) < 0.005;
+		return Math.abs(Math.log((w1 / h1) / (w2 / h2))) < 0.005;
 	}
 
 	return {

@@ -810,6 +810,11 @@
 			// load so nothing from the previous variant lingers during the swap.
 			clearAnnotations();
 			placed = NOWHERE;
+			// The coordinates of the old picture would stay until the pointer moves.
+			['osd-coords-ra', 'osd-coords-dec'].forEach(function (id) {
+				var el = document.getElementById(id);
+				if (el) el.textContent = '';
+			});
 			lastDzi = dziUrl;
 			viewer.open(dziUrl);
 			viewer.addOnceHandler('open', function () {

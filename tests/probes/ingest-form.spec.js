@@ -246,12 +246,29 @@ test('@ci ingest form: the files of a published picture do not stay for the next
 	await expect(page.locator('#tif-note')).toContainText('applied');
 	await page.locator('button[type="submit"]').first().click();
 	await expect.poll(() => posted.length).toBe(1);
-	await page.locator('[name="jpg"]').setInputFiles(file('b.jpg'));      // the next picture's
 	expect((await chosen())[2]).toEqual(['a.xisf', 'a.xisf', true]);      // the job may still fail
 	finish();
 	await expect(page.locator('#publish-status')).toContainText('Published');
-	expect(await chosen()).toEqual([['b.jpg', 'b.jpg', true], ['', '', false], ['', '', false]]);
+	expect(await chosen()).toEqual([['', '', false], ['', '', false], ['', '', false]]);
 	await expect(page.locator('#tif-note')).toHaveText('');
+});
+
+test('@ci ingest form: a new JPG drops the files sent with the last one, not those chosen since', async ({ page }) => {
+	const posted = await open(page);
+	const names = () => page.evaluate(() => ['jpg', 'tif', 'xisf'].map((type) => document.getElementById(`${type}-name`).textContent));
+	const choose = (name) => page.locator(`[name="${name.split('.')[1]}"]`).setInputFiles(file(name));
+	await page.route('**/api/progress/job-1', (route) => route.fulfill({ contentType: 'text/event-stream', body: 'data: {"type":"done","slug":null,"error":"made-up"}\n\n' }));
+	await page.locator('#f-title').fill('Test');
+	await page.locator('#f-distance').fill('11 million');
+	for (const name of ['a.xisf', 'a.jpg', 'a.tif']) await choose(name);
+	expect(await names()).toEqual(['a.jpg', 'a.tif', 'a.xisf']);          // in any order before sending
+	await page.locator('button[type="submit"]').first().click();
+	await expect(page.locator('#publish-status')).toContainText('error');
+	expect(posted.length).toBe(1);
+	expect(await names()).toEqual(['a.jpg', 'a.tif', 'a.xisf']);          // for another try
+	await choose('b.tif');
+	await choose('b.jpg');
+	expect(await names()).toEqual(['b.jpg', 'b.tif', '']);
 });
 
 test('@ci ingest form: after a job that published nothing, typed numbers are still typed', async ({ page }) => {

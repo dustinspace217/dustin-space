@@ -88,7 +88,7 @@ function parsePclSolution(header) {
  * @returns {boolean} false also when a size is missing
  */
 function sameShape(w1, h1, w2, h2) {
-	return Math.abs((w1 / h1) / (w2 / h2) - 1) < 0.005;
+	return Math.abs(Math.log((w1 / h1) / (w2 / h2))) < 0.005;
 }
 
 /**
@@ -161,9 +161,10 @@ function parseXisfWcs(xisfPath) {
 		return { wcs: null, reason: 'io_error', size: null };
 	}
 	// The first picture in the file; masters carry rejection maps after it.
-	const begin = header.indexOf('<Image');
+	const [tag] = header.match(/<Image\b[^>]*>/) || [''];
+	const begin = header.indexOf(tag);
 	const end   = header.indexOf('</Image>', begin);
-	header = header.slice(Math.max(begin, 0), end < 0 ? undefined : end);
+	header = tag.endsWith('/>') ? tag : header.slice(begin, end < 0 ? undefined : end);
 	const geometry = header.match(/<Image\b[^>]*\bgeometry="(\d+):(\d+)/);
 	const size = geometry ? { width: Number(geometry[1]), height: Number(geometry[2]) } : null;
 
@@ -196,23 +197,27 @@ function parseXisfWcs(xisfPath) {
 		(kv.CTYPE1 && kv.CTYPE1.includes('TAN'));
 	if (!hasSolve) return { wcs: null, reason: 'no_solution', size };
 
+	// A whole number or nothing: parseFloat would take "-1.0D-03", which is how FITS
+	// may write -0.001, for -1.
+	const number = text => /\S/.test(text ?? '') ? Number(text.replace(/D/i, 'E')) : NaN;
+
 	// CD matrix: the four elements that map pixel offsets to sky offsets.
 	// If the full CD matrix isn't present, fall back to CDELT + CROTA2.
 	let cd11, cd12, cd21, cd22;
 
 	if (kv.CD1_1 != null) {
 		// Full CD matrix available — use it directly.
-		cd11 = parseFloat(kv.CD1_1);
-		cd12 = parseFloat(kv.CD1_2 || '0');
-		cd21 = parseFloat(kv.CD2_1 || '0');
-		cd22 = parseFloat(kv.CD2_2);
+		cd11 = number(kv.CD1_1);
+		cd12 = number(kv.CD1_2 ?? '0');
+		cd21 = number(kv.CD2_1 ?? '0');
+		cd22 = number(kv.CD2_2);
 	} else if (kv.CDELT1 != null) {
 		// CDELT + CROTA2 — construct the CD matrix from these.
 		// CD = [[CDELT1*cos(θ), -CDELT2*sin(θ)],
 		//       [CDELT1*sin(θ),  CDELT2*cos(θ)]]
-		const cdelt1 = parseFloat(kv.CDELT1);
-		const cdelt2 = parseFloat(kv.CDELT2 || kv.CDELT1);
-		const crota  = parseFloat(kv.CROTA2 || '0') * Math.PI / 180;
+		const cdelt1 = number(kv.CDELT1);
+		const cdelt2 = number(kv.CDELT2 ?? kv.CDELT1);
+		const crota  = number(kv.CROTA2 ?? '0') * Math.PI / 180;
 		cd11 = cdelt1 * Math.cos(crota);
 		cd12 = -cdelt2 * Math.sin(crota);
 		cd21 = cdelt1 * Math.sin(crota);
@@ -222,10 +227,10 @@ function parseXisfWcs(xisfPath) {
 		return { wcs: null, reason: 'no_wcs', size };
 	}
 
-	const ra_deg  = parseFloat(kv.CRVAL1);
-	const dec_deg = parseFloat(kv.CRVAL2);
-	const crpix1  = parseFloat(kv.CRPIX1);
-	const crpix2  = parseFloat(kv.CRPIX2);
+	const ra_deg  = number(kv.CRVAL1);
+	const dec_deg = number(kv.CRVAL2);
+	const crpix1  = number(kv.CRPIX1);
+	const crpix2  = number(kv.CRPIX2);
 
 	// All four critical WCS fields must be valid numbers.
 	if (!Number.isFinite(ra_deg) || !Number.isFinite(dec_deg) ||

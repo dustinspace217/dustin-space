@@ -182,6 +182,15 @@ test('parseXisfWcs still reads older files, and says what is wrong with others',
 	// A second picture in the file, a rejection map for example, has its own.
 	const second = parseXisfWcs(xisf(t, `</Image><Image geometry="10:10:1">${pcl()}`));
 	assert.deepEqual([second.reason, second.size.width], ['no_solution', 5752]);
+	const empty = xisf(t, '');
+	const start = fs.readFileSync(empty).subarray(0, 8);
+	const header = Buffer.from(`<xisf><Image geometry="4201:3000:1"/><Image geometry="10:10:1">${pcl()}</Image></xisf>`);
+	const length = Buffer.alloc(8); length.writeUInt32LE(header.length, 0);
+	fs.writeFileSync(empty, Buffer.concat([start, length, header]));
+	assert.deepEqual([parseXisfWcs(empty).reason, parseXisfWcs(empty).size.width], ['no_solution', 4201], 'the first one closes itself');
+	const withCd = (name, value) => parseXisfWcs(xisf(t, keywords.replace(new RegExp(`(name="${name}" value=")[^"]*`), `$1${value}`)));
+	assert.equal(withCd('CD1_1', '-1.0D-03').wcs.cd11, -0.001);
+	for (const value of ['2garbage', '', ' ']) assert.equal(withCd('CD1_2', value).reason, 'invalid_wcs', JSON.stringify(value));
 });
 
 test('fitWcs: a smaller export shows the same sky at the same place, a crop is refused', t => {

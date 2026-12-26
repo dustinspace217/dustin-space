@@ -247,3 +247,16 @@ test('tiles of another shape than the solved picture get no grid, Moon or coordi
 		await page.unrouteAll();
 	}
 });
+
+test('the coordinates of one version do not stay on the next', async ({ page }) => {
+	await page.goto('/gallery/tarantula-nebula/');
+	await page.locator('.zoom-trigger').first().click();
+	await expect(page.locator('.osd-grid-btn')).toBeVisible({ timeout: 15000 });
+	const box = await page.locator('#osd-viewer').boundingBox();
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2);
+	await expect(page.locator('#osd-coords-ra')).toHaveText(/RA \d/);
+	await page.locator('.revision-btn:not(.active)').first().press('Enter');   // the pointer stays where it is
+	await expect(page.locator('#osd-coords-ra')).toHaveText('');
+	await expect(page.locator('#osd-coords-dec')).toHaveText('');
+});

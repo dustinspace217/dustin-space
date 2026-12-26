@@ -258,6 +258,12 @@ function clearDropFile(type) {
 // For TIF: fires a /api/metadata POST to pre-populate equipment/WCS fields
 //          from FITS/EXIF data embedded in the TIF.
 function setDropFile(type, file, zone) {
+	// A new JPG starts another picture. What was already sent with the last one, for a
+	// job that failed or still runs, must not go out with it.
+	if (type === 'jpg') for (const other of ['tif', 'xisf']) {
+		if (sentFiles[other] && document.getElementById(`input-${other}`).files[0] === sentFiles[other]) clearDropFile(other);
+	}
+
 	zone.classList.add('has-file');
 	document.getElementById(`${type}-name`).textContent = file.name;
 

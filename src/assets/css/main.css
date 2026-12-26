@@ -1814,7 +1814,7 @@ p + p {
 	filter: sepia(1) saturate(2.5) hue-rotate(350deg) brightness(1.05);
 }
 
-/* The Moon at the picture's scale (detail.js, toggleMoon). OSD sizes this
+/* The Moon at the picture's scale (detail.js, showMoon). OSD sizes this
    element in image units, so it grows and shrinks with the zoom.
    Picture: NASA/GSFC/Arizona State University, PIA14011. */
 .osd-moon {
@@ -2042,13 +2042,13 @@ p + p {
 .osd-filter-chips {
 	position: absolute;
 	/* Anchored inside #osd-viewer (position:relative — detail.js appends
-	   the bar there). The button group renders at top-left 0,0, five
-	   buttons of 35px (zoom in, zoom out, home, Objects, Moon), 43px tall;
+	   the bar there). The button group renders at top-left 0,0: five
+	   buttons of 35px (zoom in, zoom out, home, Objects, Moon), 43px tall.
 	   left:183px starts the bar one gap after them. ADDING A BUTTON means
-	   moving this: the bar covers whatever it overlaps. And top:3px centers the 37px-tall bar
-	   against the 43px button row. max-width leaves the bar its remaining
-	   row width so overflow chips wrap below rather than clipping on
-	   narrow screens. */
+	   moving this, because the bar covers whatever it overlaps. top:3px
+	   centers the 37px-tall bar against the 43px button row. max-width
+	   leaves the bar its remaining row width, so overflow chips wrap below
+	   rather than clipping on narrow screens. */
 	top: 3px;
 	left: 183px;
 	max-width: calc(100% - 191px);

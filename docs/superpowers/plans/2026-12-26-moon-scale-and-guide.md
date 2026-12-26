@@ -1,9 +1,9 @@
 # Moon to scale, "How I take these", and three small repairs
 
 ## Status (updated 2026-12-26)
-Phase: 2 of 3 (review)
-Done: scope check (no dragging, Moon beside the picture), build, tests, browser probes
-Next: review findings, then a pull request with a preview link
+Phase: 3 of 3 (pull request)
+Done: build; review by three Claude seats, Astra and Kimi; two fix rounds; every fix has a test seen to fail without it
+Next: Dustin looks at the preview; the merge publishes
 Blocked: nothing; the merge to main (which publishes) waits for Dustin
 
 ## Goal (Dustin, 2026-12-26, quoted)
@@ -22,3 +22,8 @@ Blocked: nothing; the merge to main (which publishes) waits for Dustin
 ## Smallest candidates considered
 - Moon: a line of text ("8 Moons wide"). Rejected: he asked for an overlay with a button.
 - Guide: a text-only page. Rejected: the point is seeing one frame become the picture.
+
+## Changed from the plan
+- No dragging (scope check). The Moon is placed again when a phone turns, and Home takes it away.
+- Found on the way and fixed here, both older than this branch: a revision that failed to load left a blank viewer without a message, and reopening an image on a phone showed it at 155%.
+- The card also stays while someone has keyboard focus in it.

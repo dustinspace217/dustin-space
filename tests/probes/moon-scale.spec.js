@@ -58,7 +58,7 @@ async function settled(page) {
 const SCREENS = [
 	{ width: 1400, height: 850 },
 	{ width: 390, height: 844 },
-	{ width: 844, height: 390 },     // phone on its side: the least height for the label
+	{ width: 667, height: 331 },     // small phone on its side: the least height for the label
 ];
 for (const viewport of SCREENS) {
 	for (const { slug, want } of CASES) {
@@ -116,7 +116,9 @@ test('keyboard: the toolbar does not fade while the Moon button has focus', asyn
 	await page.locator('#osd-viewer').hover();
 	await page.mouse.move(700, 10);
 	await button.focus();
-	await page.waitForTimeout(4500);
+	// Pressing it moves the view, and OSD starts a fade after every move.
+	await page.keyboard.press('Enter');
+	await page.waitForTimeout(5500);
 	const opacity = await button.evaluate((el) => {
 		let o = 1;
 		for (let n = el; n; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity);
@@ -149,6 +151,31 @@ test('turning the phone moves the Moon to the other side; Home takes it away', a
 	await page.getByTitle('Go home').first().click();
 	await expect(page.locator('.osd-moon')).toHaveCount(0);
 	await expect(button).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('turning the phone keeps the view of a visitor who has zoomed in', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const button = await open(page, 'veil-nebula');
+	await button.click();
+	await page.waitForTimeout(1500);
+	for (let i = 0; i < 6; i++) await page.getByTitle('Zoom in').first().click();
+	await page.waitForTimeout(1000);
+	const percent = async () => parseInt(await page.locator('#osd-coords-zoom').textContent(), 10);
+	expect(await percent()).toBeGreaterThan(300);
+	await page.setViewportSize({ width: 844, height: 390 });
+	await page.waitForTimeout(1500);
+	expect(await percent()).toBeGreaterThan(200);
+	await expect(page.locator('.osd-moon')).toHaveCount(1);
+});
+
+test('closing and reopening on a phone fits the picture again', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await open(page, 'veil-nebula');
+	await page.keyboard.press('Escape');
+	await page.waitForTimeout(800);        // long enough for OSD to notice the hidden box
+	await page.locator('.zoom-trigger').first().click();
+	await page.waitForTimeout(1500);
+	await expect(page.locator('#osd-coords-zoom')).toHaveText('100%');
 });
 
 test('a revision that fails to load says so, and the viewer opens again', async ({ page }) => {

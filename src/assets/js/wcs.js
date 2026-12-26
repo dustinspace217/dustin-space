@@ -238,7 +238,8 @@
 	 *
 	 * @param {number} fovW - the picture's width on the sky in degrees: sky.fovW
 	 *                        from the page data, which the fieldOfView filter
-	 *                        (lib/filters.js) takes from the plate solution
+	 *                        (lib/filters.js) takes from the plate solution, or
+	 *                        from the stored width where there is none
 	 * @returns {number|null} 0.14 means about seven Moons fit across; null when
 	 *                        the width is unknown
 	 */

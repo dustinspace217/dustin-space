@@ -50,7 +50,7 @@ Up close, a single frame is grainy. The grain is random and lands differently ev
 </figure>
 </div>
 
-Both are brightened by the same amount. Look at the right side of the second one: that faint patch of cloud is in the first frame too, but the grain nearly buries it.
+Both are brightened the same way. Look at the right side of the second one: that faint patch of cloud is in the first frame too, but the grain nearly buries it.
 
 ## 4. Take it in black and white, on purpose
 

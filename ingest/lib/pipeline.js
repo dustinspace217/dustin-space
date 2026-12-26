@@ -34,7 +34,7 @@ const { raToStr, decToStr } = require('./coordinates');
 const { parseXisfWcs, isWcsDegenerate, solveWithAstrometry, skyToPixelFrac, buildAnnotations } = require('./platesolve');
 const { simbadSearch }      = require('./simbad');
 const { loadCatalog, lookupSize } = require('./catalog');
-const { SUN, parse: parseDistance, display: displayDistance } = require('./distance');
+const { SUN, parse: parseDistance, display: displayDistance } = require('../public/js/distance');
 // These three modules hold every side-effecting dependency the pipeline can be
 // run against a fake in tests (see the DI seam at the top of runPipeline). They
 // are required as NAMESPACES so runPipeline can bind function-local overridable
@@ -86,10 +86,13 @@ function normalizeAnnotationName(name) {
 		.toLowerCase();
 }
 
-/** isDay — is this a real day written YYYY-MM-DD? 2026-02-31 is not. */
+/**
+ * isDay — is this a real day of this century, written YYYY-MM-DD? 2026-02-31 is
+ * not, and neither is 0026-12-20, which a date box makes of "26".
+ */
 function isDay(text) {
 	const d = new Date(`${text}T12:00:00Z`);
-	return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text;
+	return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text && text >= '2000-01-01';
 }
 
 /**
@@ -210,10 +213,15 @@ async function runPipeline(jobId, files, body, deps) {
 
 		// The finish date orders the gallery. The last night of exposures is
 		// optional, and a version (revision) of a picture has none of its own.
-		const finished = body.date || new Date().toLocaleDateString('en-CA');   // local, YYYY-MM-DD
+		const today    = new Date().toLocaleDateString('en-CA');   // local, YYYY-MM-DD
+		const finished = body.date || today;
 		const acquired = mode === 'add-revision' ? '' : (body.acquired || '').trim();
 		for (const [what, day] of [['finish date', finished], ['last night of exposures', acquired]]) {
 			if (day && !isDay(day)) { fail(`The ${what} "${day}" is not a date (YYYY-MM-DD).`); return; }
+		}
+		if (finished > today) {
+			fail(`The finish date (${finished}) is in the future.`);
+			return;
 		}
 		if (acquired > finished) {
 			fail(`The last night of exposures (${acquired}) is after the finish date (${finished}).`);
@@ -224,12 +232,13 @@ async function runPipeline(jobId, files, body, deps) {
 			// Checked here, before any upload: "When This Light Left" needs it, and
 			// GitHub's tests refuse a published picture without one (issue #215).
 			const solar = (body.tags || '').split(',').some(t => t.trim() === 'solar');
-			distanceLy = parseDistance(body.distance);
-			distanceDisplay = distanceLy && displayDistance(distanceLy);
-			if (!distanceLy && solar && !(body.distance || '').trim()) {
-				distanceLy = SUN.ly;
-				distanceDisplay = SUN.display;
+			const typed = (body.distance || '').trim();
+			if (solar && typed) {
+				fail('Leave the distance empty for the Sun, or untick the tag "solar".');
+				return;
 			}
+			distanceLy      = solar ? SUN.ly : parseDistance(typed);
+			distanceDisplay = solar ? SUN.display : distanceLy && displayDistance(distanceLy);
 			if (!distanceLy) {
 				fail('Distance is missing or not a number. Type light-years, like 2,400 or 2.5 million.');
 				return;

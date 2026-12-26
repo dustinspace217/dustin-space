@@ -1,9 +1,8 @@
 /**
  * distance.js: a distance as typed in the form, as a number, and as shown.
  *
- * Loaded twice: by lib/pipeline.js in Node, and by the form in the browser
- * (server.js serves this file as /js/distance.js), so that the preview under the
- * field is exactly what will be stored.
+ * Loaded twice, by the form in the browser and by lib/pipeline.js in Node, so
+ * that the preview under the field is exactly what will be stored.
  */
 (function (root, factory) {
 	if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -17,15 +16,16 @@
 
 	/**
 	 * parse: "2,400", "161000 ly", "2.5 million", "1.2 billion light-years".
-	 * Commas only between groups of three, so that "2,5 million" is refused and
-	 * not read as 25 million.
+	 * Refused, because it would be stored wrong: "2,5 million" (commas only go
+	 * between groups of three), and decimals without million or billion ("2.5"
+	 * with the word forgotten, "2.400" for 2,400).
 	 * @param {string} text
 	 * @returns {number|null} light-years, or null when it is not a distance
 	 */
 	function parse(text) {
 		const m = String(text || '').trim()
 			.match(/^(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*(million|billion)?\s*(?:ly|light[- ]years?)?$/i);
-		if (!m) return null;
+		if (!m || (m[2] && !m[3])) return null;
 		const unit = { million: 1e6, billion: 1e9 }[(m[3] || '').toLowerCase()] || 1;
 		const ly = Math.round(Number(m[1].replace(/,/g, '') + (m[2] || '')) * unit);
 		return ly >= 1 && ly <= FARTHEST ? ly : null;

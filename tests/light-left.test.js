@@ -42,8 +42,11 @@ test('clock and phrase switch from a year to an age at the same distance', () =>
 test('clock and phrase name the same year for every picture', () => {
 	for (const i of images.filter((x) => x.distance_ly >= 1)) {
 		const v = i.variants[0], arrived = Number((v.acquired || v.date).slice(0, 4));
-		const [n, unit] = clock(i.distance_ly + 2, arrived + 2);
 		const said = phrase(i.distance_ly, arrived);
+		// Two years on, the counter must still show the same calendar year. An age
+		// is compared as it was: two years can tip it over a rounding step.
+		const later = said.endsWith('ago') ? 0 : 2;
+		const [n, unit] = clock(i.distance_ly + later, arrived + later);
 		assert.ok(said.includes(said.endsWith('ago') ? `${n} ${unit}` : n), `${i.slug}: ${said} / ${n} ${unit}`);
 	}
 });

@@ -24,6 +24,8 @@ function fixture(t, initial = []) {
 	const files = fs.readdirSync(source).filter(name => name.endsWith('.js'));
 	assert.ok(files.length <= 40, 'bound the copied library inventory');
 	for (const name of files) fs.copyFileSync(path.join(source, name), path.join(lib, name));
+	fs.mkdirSync(path.join(root, 'ingest/public/js'), { recursive: true });
+	fs.copyFileSync(path.join(source, '../public/js/distance.js'), path.join(root, 'ingest/public/js/distance.js'));
 	fs.symlinkSync(path.resolve(__dirname, '../ingest/node_modules'), path.join(root, 'ingest/node_modules'), 'dir');
 	const galleryDir = path.join(root, 'src/assets/img/gallery');
 	const imagesPath = path.join(root, 'src/_data/images.json');
@@ -341,15 +343,18 @@ test('ingest: a bad distance or date stops the job before anything is written or
 	for (const [name, fields, message] of [
 		['no distance', { distance: '' }, /Distance is missing/],
 		['not a number', { distance: 'far away' }, /Distance is missing/],
-		['Sun with a typo', { tags: 'solar', distance: 'x' }, /Distance is missing/],
 		['no such day', { acquired: '2026-02-31' }, /last night of exposures "2026-02-31" is not a date/],
 		['day and month swapped', { date: '2026-31-08' }, /finish date "2026-31-08" is not a date/],
+		['two-digit year', { acquired: '0026-12-20' }, /last night of exposures "0026-12-20" is not a date/],
+		['finished in the future', { date: '2062-09-04' }, /in the future/],
+		['distance for the Sun', { tags: 'solar', distance: '93 million' }, /empty for the Sun/],
 		['taken after it was finished', { acquired: '2026-09-05' }, /after the finish date/],
 	]) {
 		await t.test(name, async sub => {
 			const f = fixture(sub);
 			const result = await f.run({ mode: 'new-target', slug: 'nebula', ...fields });
 			assert.match(result.error || '', message);
+			assert.equal(result.events.some(e => e.type === 'step'), false, 'nothing was started');
 			assert.deepEqual(f.gallery.loadGallery(), []);
 			assert.equal(f.remote.size, 0);
 			assert.deepEqual(fs.readdirSync(f.galleryDir), []);
@@ -365,5 +370,7 @@ test('ingest: a variant has its own last night; a revision has none, and needs n
 	assert.equal(revision.error, undefined, revision.error);
 	const [hoo, wide] = f.gallery.loadGallery()[0].variants;
 	assert.equal(wide.acquired, '2026-08-30');
+	assert.equal(wide.date, '2026-09-04');
+	assert.equal(hoo.revisions[0].date, '2026-09-04');
 	assert.equal('acquired' in hoo.revisions[0], false);
 });

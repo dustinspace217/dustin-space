@@ -161,10 +161,10 @@
 				<input type="text" name="catalog" id="f-catalog" placeholder="NGC 1499 / Barnard 33">
 			</div>
 			<div class="field">
-				<label for="f-distance">Distance <span class="hint">in light-years</span></label>
+				<label for="f-distance">Distance <span class="hint">in light-years; empty for the Sun</span></label>
 				<!-- updateDistanceNote() shows how it will read on the site -->
 				<input type="text" name="distance" id="f-distance" placeholder="2,400 or 11 million"
-					oninput="updateDistanceNote()" aria-describedby="distance-note">
+					onchange="updateDistanceNote()" aria-describedby="distance-note">
 				<p class="inline-note" id="distance-note" aria-live="polite"></p>
 			</div>
 		</div>

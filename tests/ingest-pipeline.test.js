@@ -175,6 +175,7 @@ test('ingest pipeline: DZI upload failure aborts before writing images.json', as
 
 		const errEvt = events.find(e => e.type === 'error');
 		assert.ok(errEvt, 'an error event must be emitted on upload failure');
+		assert.match(errEvt.message, /upload/i, 'the job got as far as the upload');
 		const doneEvt = events.find(e => e.type === 'done');
 		assert.ok(doneEvt && (doneEvt.error || doneEvt.slug == null),
 			'the terminal done event must signal failure (error set / slug null)');

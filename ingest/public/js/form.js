@@ -119,7 +119,19 @@ document.getElementById('f-slug').addEventListener('input', () => {
 // ── default date to today ───────────────────────────────────────────────────
 // en-CA writes YYYY-MM-DD, and in local time: toISOString() gives the UTC date,
 // which is already tomorrow on a Seattle evening.
-document.getElementById('f-date').value = new Date().toLocaleDateString('en-CA');
+function resetDates() {
+	document.getElementById('f-date').value     = new Date().toLocaleDateString('en-CA');
+	document.getElementById('f-acquired').value = '';
+}
+resetDates();
+
+// After a picture is published: what belongs to that picture alone must not go
+// out with the next one. An old distance would pass every check.
+function clearPictureFields() {
+	resetDates();
+	document.getElementById('f-distance').value = '';
+	updateDistanceNote();
+}
 
 // ── distance ────────────────────────────────────────────────────────────────
 // Says under the field how the distance will read on the site, or what to type.
@@ -129,7 +141,7 @@ function updateDistanceNote() {
 	const ly   = Distance.parse(text);
 	document.getElementById('distance-note').textContent = !text ? ''
 		: ly ? 'Will show as ' + Distance.display(ly)
-		: 'Type a number, like 2,400 or 2.5 million.';
+		: 'Type light-years, like 2,400 or 2.5 million.';
 }
 
 // ── file drop zones ─────────────────────────────────────────────────────────
@@ -255,7 +267,7 @@ function showTifNote(message, isError) {
 // never overwrites anything the user has already typed.
 //
 // data — plain object returned by /api/metadata; keys include:
-//        object (target name), telescop, instrume, software, dateObs (not used),
+//        object (target name), telescop, instrume, software,
 //        ra, dec, imageDesc. Any key may be absent if exiftool didn't find it.
 function applyMetadata(data) {
 	if (!data || !Object.keys(data).length) return;
@@ -270,8 +282,8 @@ function applyMetadata(data) {
 		document.getElementById('f-camera').value = data.instrume;
 	if (data.software && !document.getElementById('f-software').value)
 		document.getElementById('f-software').value = data.software;
-	// data.dateObs is left alone: in a stacked file it is the time of one frame in
-	// UTC, or a wrong stamp, and neither the finish date nor the last night (#215).
+	// No dates: in a stacked file the time stamp is one frame's, in UTC, or simply
+	// wrong, and neither the finish date nor the last night of exposures (#215).
 	if (data.ra  !== undefined) document.getElementById('f-ra').value  = parseFloat(data.ra).toFixed(4);
 	if (data.dec !== undefined) document.getElementById('f-dec').value = parseFloat(data.dec).toFixed(4);
 }

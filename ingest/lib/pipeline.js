@@ -32,7 +32,7 @@ const execLib = require('./exec');
 const { jobEmit, isCancelled, CancelledError, withImagesMutex } = require('./jobs');
 const { raToStr, decToStr } = require('./coordinates');
 const platesolveLib = require('./platesolve');
-const { parseXisfWcs, isWcsDegenerate, skyToPixelFrac, buildAnnotations } = platesolveLib;
+const { parseXisfWcs, fitWcs, wcsForSite, isWcsDegenerate, skyToPixelFrac, buildAnnotations } = platesolveLib;
 const { simbadSearch }      = require('./simbad');
 const { loadCatalog, lookupSize } = require('./catalog');
 const { SUN, parse: parseDistance, display: displayDistance } = require('../public/js/distance');
@@ -57,9 +57,10 @@ const validateBuildLib = require('./validateBuild');
 // file that was simply never plate-solved ("solve it in PixInsight first").
 const XISF_FAIL_REASONS = {
 	io_error:    'the file could not be read (missing or permission denied)',
-	no_solution: 'it was never plate-solved (no PLTSOLVD / TAN marker)',
+	no_solution: 'it was never plate-solved',
 	no_wcs:      'it is marked solved but carries no CD/CDELT scale keywords',
-	invalid_wcs: 'its WCS keywords were present but not finite numbers',
+	invalid_wcs: 'it is marked solved, but its numbers could not be read',
+	other_frame: 'its shape differs from the JPG, so one of them is cropped',
 };
 
 // ─── paths ──────────────────────────────────────────────────────────────────
@@ -464,8 +465,10 @@ async function runPipeline(jobId, files, body, deps) {
 					// always-truthy wrapper object that would make `if (wcs)` fire on a
 					// failed read and then dereference an undefined ra_deg. `xisfReason`
 					// feeds the human failure message in the else branch below.
-					const { wcs: xisfWcs, reason: xisfReason } = parseXisfWcs(xisfFile.path);
-					wcs = xisfWcs;
+					const { wcs: xisfWcs, reason, size } = parseXisfWcs(xisfFile.path);
+					// The solution counts in the XISF's pixels, everything below in the JPG's.
+					wcs = xisfWcs && imgW && imgH ? fitWcs(xisfWcs, size, imgW, imgH) : xisfWcs;
+					const xisfReason = xisfWcs && !wcs ? 'other_frame' : reason;
 
 					if (wcs) {
 						ok(`XISF plate-solve: RA=${wcs.ra_deg.toFixed(4)}° Dec=${wcs.dec_deg.toFixed(4)}° scale=${wcs.pixScaleArcsec.toFixed(2)}"/px`);
@@ -780,6 +783,9 @@ async function runPipeline(jobId, files, body, deps) {
 			};
 		}
 
+		// For the sky grid, the coordinates under the pointer and the sky atlas.
+		const storedWcs = wcsForSite(wcs, imgW, imgH);
+
 		// ── 9. build and write the entry ─────────────────────────────────────
 		step('Writing images.json entry...');
 
@@ -883,6 +889,7 @@ async function runPipeline(jobId, files, body, deps) {
 					equipment,
 					acquisition: filters.length ? { filters } : { filters: [] },
 					sky:         skyData,
+					...(storedWcs && { wcs: storedWcs }),
 					revisions:   [],
 				}],
 			};
@@ -910,6 +917,7 @@ async function runPipeline(jobId, files, body, deps) {
 				equipment,
 				acquisition: filters.length ? { filters } : { filters: [] },
 				sky:         skyData,
+				...(storedWcs && { wcs: storedWcs }),
 				revisions:   [],
 			};
 			await addVariant(slug, newVariant, commitWebp, rollbackWebp);
@@ -936,7 +944,10 @@ async function runPipeline(jobId, files, body, deps) {
 				annotated_dzi_url: null,
 				note:              (body.revisionNote || '').trim() || null,
 			};
+			const solution = () => loadGallery().find(target => target.slug === slug)?.variants.find(variant => variant.id === parentVariantId)?.wcs;
+			const hadGrid = !!solution();
 			await addRevision(slug, parentVariantId, newRevision, commitWebp, rollbackWebp);
+			if (hadGrid && !solution()) warn('This version has another shape than the picture that was plate-solved, so the page no longer shows a sky grid. Labels placed on the earlier picture may be off too.');
 		}
 
 		ok('images.json updated');
@@ -949,7 +960,7 @@ async function runPipeline(jobId, files, body, deps) {
 			: mode === 'add-variant' ? `variant "${variantId}" of "${slug}"`
 			: `revision "${revisionId}" of variant "${variantId}" of "${slug}"`;
 		const alsoRestore = mode === 'add-revision' && body.isFinal === 'true'
-			? ` and put back that variant's earlier fields, which this final revision replaced (thumbnail, preview_url, preview_1200_url, preview_width, preview_height and, if it has a deep zoom, dzi_url), and set is_final back to true on the revision that had it, if any` : '';
+			? ` and put back that variant's earlier fields, which this final revision replaced (thumbnail, preview_url, preview_1200_url, preview_width, preview_height, wcs if there was one and, if it has a deep zoom, dzi_url), and set is_final back to true on the revision that had it, if any` : '';
 		savedEntryMsg = `The job stopped before the image was committed, so nothing was published. The image is still saved on this computer, and publishing any other image is refused until it is committed or removed. To remove it: `
 			+ `(1) delete ${savedEntry} from ${IMAGES_JSON}${alsoRestore}; if that file has no other uncommitted changes, "git -C ${PROJECT_ROOT} restore --staged --worktree src/_data/images.json" does this step. `
 			+ `(2) Delete these files: ${[previewPath, preview1200Path, thumbPath].join(', ')}.`

@@ -25,49 +25,144 @@ const path = require('path');
 
 // ─── XISF companion parser ──────────────────────────────────────────────────
 
+// The longest XISF header that is read. PixInsight writes the picture's history
+// into it, so a finished picture's header can take a few megabytes.
+const MAX_XISF_HEADER = 16 * 1024 * 1024;
+
+/**
+ * readXisfHeader — returns the XML header at the start of an XISF file as text.
+ * The file begins with "XISF0100" and the header's length in bytes (32 bits,
+ * little-endian); the pixel data after it can be hundreds of megabytes and is not
+ * read. Throws when the file can't be read.
+ *
+ * @param {string} xisfPath — absolute path to the .xisf file
+ * @returns {string}
+ */
+function readXisfHeader(xisfPath) {
+	const fd = fs.openSync(xisfPath, 'r');
+	try {
+		const start = Buffer.alloc(16);
+		const got = fs.readSync(fd, start, 0, 16, 0);
+		const isXisf = got === 16 && start.toString('latin1', 0, 8) === 'XISF0100';
+		const length = isXisf ? Math.min(16 + start.readUInt32LE(8), MAX_XISF_HEADER) : 65536;
+		const buf = Buffer.alloc(length);
+		return buf.toString('utf8', 0, fs.readSync(fd, buf, 0, length, 0));
+	} finally {
+		fs.closeSync(fd);
+	}
+}
+
+/**
+ * parsePclSolution — the plate solution as PixInsight has stored it since it
+ * stopped writing FITS keywords: properties named PCL:AstrometricSolution:*, whose
+ * numbers are 64-bit floats in base64.
+ *
+ * PixInsight counts from the picture's top left corner, with the middle of the first
+ * pixel at 0.5; `crpix` counts that pixel as 1, hence the half added below. Rows run
+ * from the top in both, which is also how the site counts.
+ *
+ * @param {string} header — the XML header of the file
+ * @returns {object|null|undefined} the solution (same shape as parseXisfWcs's wcs),
+ *   null when it is there but unusable, undefined when the file has none
+ */
+function parsePclSolution(header) {
+	const numbers = (name, count) => {
+		const m = header.match(new RegExp(`<Property\\b[^>]*\\bid="PCL:AstrometricSolution:${name}"[^>]*\\blocation="inline:base64"[^>]*>([^<]*)<`));
+		const bytes = Buffer.from(m ? m[1] : '', 'base64');
+		return bytes.length === count * 8 ? Array.from({ length: count }, (_, k) => bytes.readDoubleLE(k * 8)) : [];
+	};
+	if (!header.includes('id="PCL:AstrometricSolution:LinearTransformationMatrix"')) return undefined;
+	const [ra_deg, dec_deg]        = numbers('ReferenceCelestialCoordinates', 2);
+	const [x, y]                   = numbers('ReferenceImageCoordinates', 2);
+	const [cd11, cd12, cd21, cd22] = numbers('LinearTransformationMatrix', 4);
+	if (![ra_deg, dec_deg, x, y, cd11, cd12, cd21, cd22].every(Number.isFinite)) return null;
+	const pixScaleDeg = Math.hypot(cd11, cd21);
+	return { ra_deg, dec_deg, crpix1: x + 0.5, crpix2: y + 0.5, cd11, cd12, cd21, cd22, pixScaleDeg, pixScaleArcsec: pixScaleDeg * 3600 };
+}
+
+/**
+ * sameShape — whether two sizes can be the same picture, one of them resized. That
+ * rounds to whole pixels, which changes the shape by less than a real crop does.
+ * @returns {boolean} false also when a size is missing
+ */
+function sameShape(w1, h1, w2, h2) {
+	return Math.abs((w1 / h1) / (w2 / h2) - 1) < 0.003;
+}
+
+/**
+ * fitWcs — a solution made on one export of a picture, for another export of the
+ * same picture that may have a different size.
+ *
+ * @param {object} wcs — a solution as returned by parseXisfWcs
+ * @param {{width: number, height: number}|null} from — the size it was made on
+ * @param {number} width, @param {number} height — the size it is wanted for
+ * @returns {object|null} null when the shapes differ, so that one must be cropped
+ */
+function fitWcs(wcs, from, width, height) {
+	if (!from || (from.width === width && from.height === height)) return wcs;
+	if (!sameShape(from.width, from.height, width, height)) return null;
+	const sx = width / from.width, sy = height / from.height;
+	const cd11 = wcs.cd11 / sx, cd21 = wcs.cd21 / sx;
+	const pixScaleDeg = Math.hypot(cd11, cd21);
+	return {
+		...wcs, cd11, cd21, cd12: wcs.cd12 / sy, cd22: wcs.cd22 / sy,
+		// In crpix the first pixel's edge is at 0.5, and that edge stays in place.
+		crpix1: (wcs.crpix1 - 0.5) * sx + 0.5, crpix2: (wcs.crpix2 - 0.5) * sy + 0.5,
+		pixScaleDeg, pixScaleArcsec: pixScaleDeg * 3600,
+	};
+}
+
+/**
+ * wcsForSite — what images.json stores of a solution for the sky grid.
+ *
+ * @param {object|null} wcs — the solution for a picture of this size
+ * @param {number|null} width, @param {number|null} height — that size in pixels
+ * @returns {object|null} null without a usable solution or size
+ */
+function wcsForSite(wcs, width, height) {
+	if (!wcs || !width || !height || isWcsDegenerate(wcs)) return null;
+	const { ra_deg, dec_deg, crpix1, crpix2, cd11, cd12, cd21, cd22 } = wcs;
+	return { ra_deg, dec_deg, crpix1, crpix2, cd11, cd12, cd21, cd22, img_w: width, img_h: height, pix_scale_arcsec: wcs.pixScaleArcsec };
+}
+
 /**
  * parseXisfWcs — extract a WCS plate solution from a PixInsight XISF file.
  *
- * XISF files start with an XML header containing metadata, including plate
- * solutions stored as <FITSKeyword> elements. We only read the first 64KB —
- * that's more than enough for all metadata, and avoids loading the full
- * multi-hundred-megabyte image data.
- *
- * The FITSKeyword elements look like:
+ * The solution is in the file's XML header, in one of two forms: PixInsight's own
+ * properties (see parsePclSolution), or in older files <FITSKeyword> elements like:
  *   <FITSKeyword name="CRVAL1" value="312.876" comment="..."/>
+ * Both count rows from the top (the keywords checked 2026-12-26 on three files
+ * against independent ASTAP solves). The properties win when a file has both.
  *
  * @param {string} xisfPath — absolute path to the .xisf file
- * @returns {{ wcs: object|null, reason: string|null }} On success, wcs is the
- *   WCS solution object (same shape as parseAstapIni) and reason is null. On
+ * @returns {{ wcs: object|null, reason: string|null, size: object|null }} On success,
+ *   wcs is the WCS solution object (same shape as parseAstapIni), reason is null and
+ *   size is the { width, height } it belongs to (null if the header doesn't say). On
  *   failure, wcs is null and reason names WHY so the caller can tell an I/O
  *   problem apart from a file that simply carries no plate solution:
  *     'io_error'    — the file couldn't be opened/read (missing, permissions)
- *     'no_solution' — readable, but no PLTSOLVD / TAN CTYPE marker
+ *     'no_solution' — readable, but no solution in either form
  *     'no_wcs'      — solved marker present, but no CD/CDELT scale keywords
- *     'invalid_wcs' — scale present, but a critical field wasn't a finite number
+ *     'invalid_wcs' — a solution is there, but a critical number is missing
  *   Distinguishing these matters because "you uploaded an XISF that failed to
  *   read" deserves a different message than "this XISF was never plate-solved"
  *   (W8). Previously every failure collapsed to a bare null.
  */
 function parseXisfWcs(xisfPath) {
-	// Read only the first 64KB — the XML header lives at the start of the file.
-	// The image pixel data follows and can be hundreds of megabytes.
-	// Wrapped in try-catch so permission errors, missing files, and I/O failures
-	// return an io_error reason (not a throw) — consistent with the contract.
+	// Permission errors, missing files, and I/O failures return an io_error reason
+	// (not a throw) — consistent with the contract.
 	let header;
 	try {
-		const fd = fs.openSync(xisfPath, 'r');
-		try {
-			const buf = Buffer.alloc(65536);
-			const bytesRead = fs.readSync(fd, buf, 0, 65536, 0);
-			header = buf.toString('utf8', 0, bytesRead);
-		} finally {
-			fs.closeSync(fd);
-		}
+		header = readXisfHeader(xisfPath);
 	} catch (err) {
 		// ENOENT (missing), EACCES (permission denied), EMFILE (too many fds), etc.
-		return { wcs: null, reason: 'io_error' };
+		return { wcs: null, reason: 'io_error', size: null };
 	}
+	const geometry = header.match(/<Image\b[^>]*\bgeometry="(\d+):(\d+)/);
+	const size = geometry ? { width: Number(geometry[1]), height: Number(geometry[2]) } : null;
+
+	const solution = parsePclSolution(header);
+	if (solution !== undefined) return { wcs: solution, reason: solution ? null : 'invalid_wcs', size };
 
 	// Extract all FITSKeyword elements into a key-value map.
 	// Regex matches: <FITSKeyword name="KEY" value="VALUE" ... />
@@ -93,7 +188,7 @@ function parseXisfWcs(xisfPath) {
 	// Some versions use CTYPE1/CTYPE2 instead — check both.
 	const hasSolve = kv.PLTSOLVD === 'T' ||
 		(kv.CTYPE1 && kv.CTYPE1.includes('TAN'));
-	if (!hasSolve) return { wcs: null, reason: 'no_solution' };
+	if (!hasSolve) return { wcs: null, reason: 'no_solution', size };
 
 	// CD matrix: the four elements that map pixel offsets to sky offsets.
 	// If the full CD matrix isn't present, fall back to CDELT + CROTA2.
@@ -118,7 +213,7 @@ function parseXisfWcs(xisfPath) {
 		cd22 = cdelt2 * Math.cos(crota);
 	} else {
 		// No WCS scale information at all — can't use this solution.
-		return { wcs: null, reason: 'no_wcs' };
+		return { wcs: null, reason: 'no_wcs', size };
 	}
 
 	const ra_deg  = parseFloat(kv.CRVAL1);
@@ -130,7 +225,7 @@ function parseXisfWcs(xisfPath) {
 	if (!Number.isFinite(ra_deg) || !Number.isFinite(dec_deg) ||
 		!Number.isFinite(crpix1) || !Number.isFinite(crpix2) ||
 		!Number.isFinite(cd11) || !Number.isFinite(cd22)) {
-		return { wcs: null, reason: 'invalid_wcs' };
+		return { wcs: null, reason: 'invalid_wcs', size };
 	}
 
 	const pixScaleDeg = Math.sqrt(cd11 * cd11 + cd21 * cd21);
@@ -144,6 +239,7 @@ function parseXisfWcs(xisfPath) {
 			crota2:         parseFloat(kv.CROTA2 || '0'),
 		},
 		reason: null,
+		size,
 	};
 }
 
@@ -771,6 +867,9 @@ function buildAnnotations(simbadResults, wcs, imgW, imgH, fovWDeg, options) {
 
 module.exports = {
 	parseXisfWcs,
+	sameShape,
+	fitWcs,
+	wcsForSite,
 	isWcsDegenerate,
 	solveWithAstrometry,
 	parseAstapIni,

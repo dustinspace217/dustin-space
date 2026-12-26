@@ -51,7 +51,7 @@ function fixture(t, initial = []) {
 		fs.writeFileSync(input, bytes);
 		fs.writeFileSync(tif, bytes);
 		jobs.set(id, { events: [], listeners: [], status: 'running', cancelled: false });
-		await pipeline.runPipeline(id, { jpg: [{ path: input }], tif: [{ path: tif }] }, {
+		await pipeline.runPipeline(id, { jpg: [{ path: input }], tif: [{ path: tif }], ...(overrides.xisf && { xisf: [{ path: overrides.xisf }] }) }, {
 			title: 'Nebula', date: '2026-09-04', distance: '2,400', platesolve: 'false', simbad: 'false',
 			dzi: 'true', gitpush: 'false', ...body,
 		}, {
@@ -1067,4 +1067,53 @@ test('ingest: a preview whose size cannot be read stops the plate solving too', 
 	assert.match(result.error, /Could not read preview dimensions/);
 	assert.equal(told, true);
 	assert.ok(!result.events.some(event => /Querying Simbad/.test(event.message)), 'and nothing more is looked up');
+});
+
+// ── plate solutions (issue #225) ─────────────────────────────────────────────
+
+test('ingest: a solved picture is stored with its solution, until a final revision has another shape', async t => {
+	const f = fixture(t);
+	for (const method of ['warn', 'error']) t.mock.method(console, method, () => {});
+	fs.writeFileSync(path.join(f.root, 'ingest/config.json'), JSON.stringify({ astrometry_api_key: 'made-up' }));
+	require(path.join(f.root, 'ingest/lib/config')).loadConfig();
+	const solved = { ra_deg: 10, dec_deg: 20, crpix1: 1200.5, crpix2: 800.5, cd11: -1e-4, cd12: 0, cd21: 0, cd22: -1e-4, pixScaleDeg: 1e-4, pixScaleArcsec: 0.36 };
+	const solve = (wcs, height = 1600) => ({ solveWithAstrometry: async () => wcs, getImageDimensions: async () => ({ width: 2400, height }) });
+	const stored = (slug = 'nebula', id = 'default') => f.gallery.loadGallery().find(target => target.slug === slug).variants.find(variant => variant.id === id);
+	const revise = (revisionId, isFinal, how) => f.run({ mode: 'add-revision', parentSlug: 'nebula', parentVariantId: 'default', revisionId, isFinal, platesolve: 'true' }, revisionId, how);
+
+	assert.equal((await f.run({ mode: 'new-target', slug: 'nebula', platesolve: 'true' }, 'a', solve(solved))).error, undefined);
+	const first = { ra_deg: 10, dec_deg: 20, crpix1: 1200.5, crpix2: 800.5, cd11: -1e-4, cd12: 0, cd21: 0, cd22: -1e-4, img_w: 2400, img_h: 1600, pix_scale_arcsec: 0.36 };
+	assert.deepEqual(stored().wcs, first);
+	const wide = await f.run({ mode: 'add-variant', parentSlug: 'nebula', variantId: 'wide', platesolve: 'true' }, 'b', solve({ ...solved, ra_deg: 11 }));
+	assert.equal(wide.error, undefined);
+	assert.equal(stored('nebula', 'wide').wcs.ra_deg, 11);
+	await f.run({ mode: 'new-target', slug: 'unsolved', platesolve: 'true' }, 'c', solve(null));
+	assert.equal('wcs' in stored('unsolved'), false);
+
+	const removed = result => result.events.some(event => event.type === 'warn' && /no longer shows a sky grid/.test(event.message));
+	assert.equal(removed(await revise('v2', 'false', solve(null, 1000))), false);
+	assert.deepEqual(stored().wcs, first, 'not the final one');
+	assert.equal(removed(await revise('v3', 'true', solve(null))), false);
+	assert.deepEqual(stored().wcs, first, 'same shape: it still fits');
+	assert.equal(removed(await revise('v4', 'true', solve(null, 1000))), true);
+	assert.equal('wcs' in stored(), false);
+});
+
+test('ingest: an XISF of another shape than the JPG is not used', async t => {
+	const f = fixture(t);
+	for (const method of ['warn', 'error']) t.mock.method(console, method, () => {});
+	fs.writeFileSync(path.join(f.root, 'ingest/config.json'), '{}');
+	require(path.join(f.root, 'ingest/lib/config')).loadConfig();
+	const file = path.join(f.root, 'a.xisf');
+	const header = Buffer.from('<Image geometry="4000:4000:3"><FITSKeyword name="CTYPE1" value="\'RA---TAN\'"/><FITSKeyword name="CRVAL1" value="10"/><FITSKeyword name="CRVAL2" value="20"/><FITSKeyword name="CRPIX1" value="2000"/><FITSKeyword name="CRPIX2" value="2000"/><FITSKeyword name="CDELT1" value="-0.001"/></Image>');
+	const start = Buffer.alloc(16); start.write('XISF0100', 'latin1'); start.writeUInt32LE(header.length, 8);
+	const upload = () => { fs.writeFileSync(file, Buffer.concat([start, header])); return file; }; // each job removes its own
+	const form = { mode: 'new-target', dzi: 'false', platesolve: 'true' };
+	const cropped = await f.run({ ...form, slug: 'cropped' }, 'a', { xisf: upload() });
+	assert.ok(cropped.events.some(event => event.type === 'warn' && /its shape differs from the JPG/.test(event.message)));
+	const smaller = await f.run({ ...form, slug: 'smaller' }, 'b', { xisf: upload(), getImageDimensions: async () => ({ width: 2000, height: 2000 }) });
+	assert.equal(smaller.error, undefined);
+	const [second, firstOne] = ['smaller', 'cropped'].map(slug => f.gallery.loadGallery().find(target => target.slug === slug));
+	assert.equal('wcs' in firstOne.variants[0], false);
+	assert.deepEqual([second.variants[0].wcs.cd11, second.variants[0].wcs.crpix1, second.variants[0].sky.fov_w], [-0.002, 1000.25, 4]);
 });

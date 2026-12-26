@@ -284,6 +284,22 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 		assert.equal(listed.length, published.length, 'gallery/: one card per published picture');
 		assert.deepEqual(listed, [...listed].sort().reverse(), 'gallery/: cards are not in finish-date order');
 
+		// "When This Light Left" shows every published picture once, nearest first.
+		const light = fs.readFileSync(path.join(siteDir, 'when-this-light-left', 'index.html'), 'utf8');
+		for (const t of published) assert.ok(t.distance_ly > 0, `${t.slug}: add distance_ly and distance_display in images.json`);
+		const far = published.filter((t) => t.distance_ly >= 1).sort((x, y) => x.distance_ly - y.distance_ly);
+		const sections = light.split('<section class="ll-stop"').slice(1);
+		assert.deepEqual(sections.map((s) => s.match(/<h2><a href="\/gallery\/([^"/]+)\/">/)[1]), far.map((t) => t.slug),
+			'when-this-light-left/: pictures missing or out of order');
+		const lightWords = require('../src/_data/lightLeft.json');
+		far.forEach((t, k) => {
+			const v = t.variants.find((x) => x.primary) || t.variants[0], w = lightWords[t.slug];
+			assert.ok(sections[k].includes(`arrived in ${(v.acquired || v.date).slice(0, 4)}.`), `when-this-light-left/: ${t.slug}: year of arrival`);
+			const src = sections[k].match(/<img src="([^"]+)" alt="[^"]+"/);
+			assert.ok(src && fs.existsSync(path.join(siteDir, src[1])), `when-this-light-left/: ${t.slug}: its picture`);
+			if (w) assert.ok(sections[k].includes(`<p>${w.earth}</p>`) && sections[k].includes(`<p>${w.sky}</p>`), `when-this-light-left/: ${t.slug}: its words (in lightLeft.json write ’, not ')`);
+		});
+
 		// 5. Currently-imaging section ships on the homepage, HIDDEN, with its
 		//    dialog — and does NOT appear on the projects page (spec §6.1). The
 		//    `hidden` attribute is the no-JS/no-status contract: if a future edit

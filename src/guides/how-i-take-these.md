@@ -42,11 +42,11 @@ Up close, a single frame is grainy. The grain is random and lands differently ev
 <div class="guide-pair">
 <figure class="guide-figure">
 <img src="/assets/img/guides/veil-closeup-one-frame.webp" alt="Close-up of one frame: filaments seen through heavy grain" width="1200" height="800" loading="lazy">
-<figcaption>One frame. Five minutes.</figcaption>
+<figcaption>One hydrogen frame. Five minutes.</figcaption>
 </figure>
 <figure class="guide-figure">
 <img src="/assets/img/guides/veil-closeup-38-frames.webp" alt="The same close-up from 38 averaged frames: smooth, with a faint patch of cloud now clear at the right" width="1200" height="800" loading="lazy">
-<figcaption>Thirty-eight frames, averaged. Three hours and ten minutes.</figcaption>
+<figcaption>Thirty-eight hydrogen frames, averaged. Three hours and ten minutes.</figcaption>
 </figure>
 </div>
 

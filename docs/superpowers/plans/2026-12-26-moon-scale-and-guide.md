@@ -26,4 +26,7 @@ Blocked: nothing; the merge to main (which publishes) waits for Dustin
 ## Changed from the plan
 - No dragging (scope check). The Moon is placed again when a phone turns, and Home takes it away.
 - Found on the way and fixed here, both older than this branch: a revision that failed to load left a blank viewer without a message, and reopening an image on a phone showed it at 155%.
+- The zoom readout shows the target zoom, and the toolbar does not fade under keyboard focus: the Moon button made both visible.
+- Links inside guide text are underlined; the guides index points beginners to the new guide.
+- The home page's longest exposure is M101's now (almost 31 hours).
 - The card also stays while someone has keyboard focus in it.

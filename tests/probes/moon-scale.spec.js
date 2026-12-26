@@ -168,15 +168,19 @@ test('turning the phone keeps the view of a visitor who has zoomed in', async ({
 	await expect(page.locator('.osd-moon')).toHaveCount(1);
 });
 
-test('closing and reopening on a phone fits the picture again', async ({ page }) => {
-	await page.setViewportSize({ width: 390, height: 844 });
-	await open(page, 'veil-nebula');
-	await page.keyboard.press('Escape');
-	await page.waitForTimeout(800);        // long enough for OSD to notice the hidden box
-	await page.locator('.zoom-trigger').first().click();
-	await page.waitForTimeout(1500);
-	await expect(page.locator('#osd-coords-zoom')).toHaveText('100%');
-});
+for (const turned of [false, true]) {
+	test(`closing and reopening on a phone fits the picture again${turned ? ', turned in between' : ''}`, async ({ page }) => {
+		await page.setViewportSize(turned ? { width: 844, height: 390 } : { width: 390, height: 844 });
+		await open(page, 'veil-nebula');
+		await page.keyboard.press('Escape');
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.waitForTimeout(800);        // long enough for OSD to notice the hidden box
+		await page.locator('.zoom-trigger').first().click();
+		await expect(page.locator('.osd-moon-btn')).toHaveCount(1);
+		await page.waitForTimeout(1500);
+		await expect(page.locator('#osd-coords-zoom')).toHaveText('100%');
+	});
+}
 
 test('a revision that fails to load says so, and the viewer opens again', async ({ page }) => {
 	await page.route('**/tarantula-nebula-v1.dzi', (route) => route.abort());
@@ -184,6 +188,10 @@ test('a revision that fails to load says so, and the viewer opens again', async 
 	await page.waitForTimeout(1000);
 	await page.locator('.revision-btn', { hasText: 'v1' }).click();
 	await expect(page.locator('.osd-error')).toBeVisible();
+	// The other revision still works from here.
+	await page.locator('.revision-btn', { hasText: 'v2' }).click();
+	await expect(page.locator('.osd-moon-btn')).toBeVisible({ timeout: 15000 });
+	await expect(page.locator('.osd-error')).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await page.locator('.zoom-trigger').first().click();
 	await expect(page.locator('.osd-moon-btn')).toBeVisible({ timeout: 15000 });

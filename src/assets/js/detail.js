@@ -484,7 +484,6 @@
 			activeVariant = variant;
 			lastTrigger   = triggerEl;
 			lightbox.hidden = false;
-			if (viewer) viewer.autoResize = true;     // off since closeLightbox
 
 			// Lock page scroll so the user can't accidentally scroll
 			// the page while panning inside the lightbox
@@ -652,10 +651,12 @@
 					maxImageCacheCount: 150,
 				});
 
-				// Block right-click save on the canvas
-				document.getElementById('osd-viewer').addEventListener('contextmenu', function (e) {
+				// Block right-click save on the canvas. A property and not
+				// addEventListener: this box outlives the viewers, and listeners
+				// would pile up on it with every opening.
+				document.getElementById('osd-viewer').oncontextmenu = function (e) {
 					e.preventDefault();
-				});
+				};
 
 				// ── Coordinate readout + zoom indicator ─────────────────────
 				// Shows RA/Dec of the cursor position and zoom percentage in a
@@ -1462,6 +1463,9 @@
 		 */
 		function removeToolbarButton(button) {
 			if (!button) return;
+			// If it goes while focused, not every browser fires the blur that
+			// would turn the toolbar's fade back on.
+			if (viewer) viewer.autoHideControls = true;
 			// Remove from the OSD ButtonGroup's internal list so grouphover
 			// state tracking doesn't reference a destroyed button.
 			var btnGroup = viewer && (viewer.buttonGroup || viewer.buttons);
@@ -1801,12 +1805,13 @@
 				updateZoom();
 			});
 
-			// Hide when mouse leaves the OSD container
-			osdContainer.addEventListener('mouseleave', function () {
+			// Hide when mouse leaves the OSD container. A property, for the same
+			// reason as oncontextmenu above.
+			osdContainer.onmouseleave = function () {
 				// Keep showing zoom only — clear RA/Dec
 				raEl.textContent = '';
 				decEl.textContent = '';
-			});
+			};
 		}
 
 		/**
@@ -2329,7 +2334,10 @@
 		 * @param {Object} revision - The revision to switch to
 		 */
 		function switchRevision(variant, revision) {
-			if (!viewer || !revision) return;
+			if (!revision) return;
+			// No viewer: the last revision failed to load and took it down. Start
+			// again with this one, or the strip's buttons would do nothing.
+			if (!viewer) { openLightbox(variant.id, lastTrigger, revision.id); return; }
 
 			activeRevision = revision;
 
@@ -2424,10 +2432,11 @@
 
 		// ── Close lightbox ───────────────────────────────────────────────────
 		function closeLightbox() {
-			// Hidden, the viewer's box measures 1x1. OSD would resize to that, and
-			// on reopening scale back up to the wrong zoom (155% on a phone).
-			// openLightbox turns this on again.
-			if (viewer) viewer.autoResize = false;
+			// Build a new viewer for every opening. A viewer kept while hidden
+			// resizes to 1x1, or misses a turn of the phone, and either way shows
+			// the picture at the wrong zoom when it comes back (155% on a phone).
+			// Little is lost: OSD drops its tiles on every open() anyway.
+			destroyViewer();
 			lightbox.hidden = true;
 			document.body.style.overflow = '';
 

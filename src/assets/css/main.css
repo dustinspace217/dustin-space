@@ -61,6 +61,11 @@
 	/* Transitions */
 	--transition-fast: 150ms ease;
 	--transition-med:  250ms ease;
+	/* Labels in the viewer: a faint box, so that the picture shows through, and
+	   a dark outline on the letters to keep them readable. */
+	--label-backing:   rgba(0, 0, 0, 0.3);
+	--label-outline:   0 0 2px #000, 0 0 2px #000, 0 0 3px #000, 0 0 5px rgba(0, 0, 0, 0.8);
+	--overlay-fade:    700ms;   /* viewer overlays; OVERLAY_FADE in detail.js is the same */
 
 	/* Max page width */
 	--max-width: 1400px;
@@ -1734,31 +1739,14 @@ p + p {
 	user-select: none;
 }
 
-/* Hidden state for annotations — uses a class instead of inline display:none
-   because OpenSeadragon's addOverlay() clears inline display styles when
-   positioning overlays. The class-based approach survives OSD's render cycle. */
-.osd-annotation--hidden .osd-annotation-dot,
-.osd-annotation--hidden .osd-annotation-label {
-	display: none;
-}
-
-/* Fade-out transition for the annotation flash (plays once on first open).
-   Transitions opacity over 0.6s, then JS hides them fully after the transition. */
-.osd-annotation--fade-out .osd-annotation-dot,
-.osd-annotation--fade-out .osd-annotation-label {
-	opacity: 0;
-	transition: opacity 0.6s ease-out;
-}
-
 /* ── RA/Dec gridline canvas ──────────────────────────────────────────────
    A transparent <canvas> overlaid on the OSD viewer to render the sky
-   coordinate grid. Coupled to the same Objects (annotations) button —
-   shows when annotations show, hides when they hide, flashes on first
-   open with them. detail.js manages the pixel buffer (DPR-aware) and
+   coordinate grid. It has its own toolbar button, and flashes on first
+   open together with the annotations. detail.js manages the pixel buffer (DPR-aware) and
    redraws on every OSD pan/zoom 'animation' event.
 
-   Stacking: inserted as the FIRST child of #osd-viewer so OSD's own
-   canvas + DOM overlays end up above it. pointer-events:none so the
+   Stacking: the last child of #osd-viewer, above everything but the filter
+   chips. pointer-events:none so the
    canvas never intercepts mouse drags / scroll-zoom on the viewer.
    ────────────────────────────────────────────────────────────────────── */
 .osd-grid-canvas {
@@ -1766,26 +1754,12 @@ p + p {
 	top: 0;
 	left: 0;
 	pointer-events: none;
-	opacity: 1;
-	transition: opacity 0.4s ease-out;
 	/* Stacking: above OSD's main canvas (which renders at z-index 0/auto)
 	   and above its navigator minimap, but below the .osd-annotation
 	   overlay divs OSD positions per-image (those use absolute positioning
 	   added after the canvas in DOM order, so they render on top of us
 	   without needing an explicit z-index). 50 is plenty of headroom. */
 	z-index: 50;
-}
-
-/* Reuse the same hidden / fade-out class names that annotations use, so
-   detail.js can toggle both with the same DOM operations. The display
-   property is left visible — opacity does the work, which keeps the
-   transition smooth (display:none would skip the animation). */
-.osd-grid-canvas.osd-annotation--hidden {
-	opacity: 0;
-}
-.osd-grid-canvas.osd-annotation--fade-out {
-	opacity: 0;
-	transition: opacity 0.6s ease-out;
 }
 
 /* ── OSD toolbar "Objects" button ──────────────────────────────────────
@@ -1800,6 +1774,7 @@ p + p {
    The wrapper is appended to viewer.buttons.element (the native
    ButtonGroup) so it sits inline with zoom-in / zoom-out / home. */
 .osd-objects-btn,
+.osd-grid-btn,
 .osd-moon-btn {
 	/* OSD sets display:inline-block and position:relative on its
 	   Button wrappers — no need to override those. */
@@ -1809,8 +1784,7 @@ p + p {
 /* Active state: warm-orange tint matching OSD's native hover palette.
    Sepia converts the grayscale sphere to warm tones; saturate boosts
    the colour; slight negative hue-rotate keeps it orange (not amber). */
-.osd-objects-btn--active,
-.osd-moon-btn--active {
+.osd-toggle--active {
 	filter: sepia(1) saturate(2.5) hue-rotate(350deg) brightness(1.05);
 }
 
@@ -1851,16 +1825,30 @@ p + p {
 	font-size: 0.8125rem;
 	line-height: 1.35;
 	color: rgba(255, 255, 255, 0.9);
-	/* It sits on the picture, which can be bright. */
-	background: rgba(0, 0, 0, 0.6);
+	background: var(--label-backing);
 	border-radius: var(--radius-sm);
-	text-shadow: 0 1px 3px #000;
+	text-shadow: var(--label-outline);
 }
 
 .osd-moon-label small {
 	display: block;
 	font-size: 0.6875rem;
 	color: rgba(255, 255, 255, 0.85);
+}
+
+/* Annotations, grid and Moon all fade in and out at one speed. Hidden is a
+   class, not display:none: OpenSeadragon's addOverlay() clears an inline
+   display, and display cannot fade. visibility changes at the end of the fade
+   out, so that the browser stops painting what can't be seen. */
+.osd-annotation,
+.osd-grid-canvas,
+.osd-moon {
+	transition: opacity var(--overlay-fade) ease-in-out;
+}
+.osd-overlay--hidden {
+	opacity: 0;
+	visibility: hidden;
+	transition: opacity var(--overlay-fade) ease-in-out, visibility 0s var(--overlay-fade);
 }
 
 /* Small circle marking the annotation point */
@@ -1887,16 +1875,15 @@ p + p {
 	white-space: nowrap;
 	font-family: var(--font-heading);
 	/* Issue #86: bumped from 0.625rem (10px) to 0.75rem (12px) so labels
-	   meet WCAG 1.4.4 reflow / small-text thresholds; backing opacity
-	   raised from 0.45 to 0.8 so contrast stays above 4.5:1 even when
-	   composited over bright nebulosity (~L=0.9 backgrounds). */
+	   meet WCAG 1.4.4 reflow / small-text thresholds. Contrast over
+	   bright nebulosity comes from --label-outline. */
 	font-size: 0.75rem;
 	font-weight: 600;
 	letter-spacing: 0.07em;
 	text-transform: uppercase;
 	color: rgba(200, 240, 242, 0.95);
-	text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
-	background: rgba(0, 0, 0, 0.8);
+	text-shadow: var(--label-outline);
+	background: var(--label-backing);
 	padding: 2px 5px;
 	border-radius: 2px;
 }
@@ -1935,25 +1922,6 @@ p + p {
 	left: 50%;
 	transform: translateX(-50%);
 	top: -20px;
-	text-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
-}
-
-/* Circle border is on the parent div itself, not a child element.
-   The --hidden class only hides children (dot + label) by default,
-   so circles need to hide the border too. We use visibility:hidden
-   + border-color:transparent instead of display:none because OSD
-   sets inline display styles that override CSS class rules. */
-.osd-annotation--hidden.osd-annotation-circle {
-	visibility: hidden;
-	border-color: transparent;
-}
-
-/* Fade-out transition for circle annotations (matches point dot behavior).
-   Transitions both opacity (for the label) and border-color (for the circle). */
-.osd-annotation--fade-out.osd-annotation-circle {
-	opacity: 0;
-	border-color: transparent;
-	transition: opacity 0.6s ease-out, border-color 0.6s ease-out;
 }
 
 /* Override the standalone .image-viewer height when inside the lightbox.
@@ -2062,17 +2030,17 @@ p + p {
 .osd-filter-chips {
 	position: absolute;
 	/* Anchored inside #osd-viewer (position:relative — detail.js appends
-	   the bar there). The button group renders at top-left 0,0: five
-	   buttons of 35px (zoom in, zoom out, home, Objects, Moon), 43px tall.
-	   left:183px starts the bar one gap after them. ADDING A BUTTON means
+	   the bar there). The button group renders at top-left 0,0: six
+	   buttons of 35px (zoom in, zoom out, home, Objects, Sky Grid, Moon),
+	   43px tall. left:218px starts the bar one gap after them. ADDING A BUTTON means
 	   moving this, because the bar covers whatever it overlaps. top:3px
 	   centers the 37px-tall bar against the 43px button row. max-width
 	   leaves the bar its remaining row width, so overflow chips wrap below
 	   rather than clipping on narrow screens. */
 	top: 3px;
-	left: 183px;
-	max-width: calc(100% - 191px);
-	z-index: 10;
+	left: 218px;
+	max-width: calc(100% - 226px);
+	z-index: 51;                     /* above the grid canvas, whose labels are opaque */
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
@@ -2096,6 +2064,10 @@ p + p {
    (QA 2026-08-07, CR-1≡AA-1 — a class-hidden bar broke Tab in both
    directions). */
 .osd-filter-chips[hidden] { display: none; }
+/* Too little room beside the buttons on a phone: a row of its own below them. */
+@media (max-width: 600px) {
+	.osd-filter-chips { top: 46px; left: 4px; max-width: calc(100% - 8px); }
+}
 
 .osd-filter-chip {
 	appearance: none;
@@ -2132,10 +2104,6 @@ p + p {
 	color: rgba(255, 255, 255, 0.75);
 }
 .osd-filter-chip--off .osd-filter-chip-count { color: rgba(255, 255, 255, 0.6); }
-
-/* Narrow screens need no special-casing since the top-left move: the bar
-   already wraps against max-width:92vw and no longer shares a shelf with
-   the coord readout. */
 
 /* Keyboard shortcut hint bar — sits at the bottom of the lightbox */
 .osd-keyboard-hint {

@@ -156,6 +156,7 @@
 		// than the fitted picture: it is OSD's zoom-out floor, to restore
 		// afterwards. moonFitZoom, read only then, is the zoom that fits the Moon.
 		var osdMoonButton  = null;
+		var moonPicture    = null;   // loaded with the first viewer, so that the disc can fade in
 		var moonEl         = null;
 		var moonFitZoom    = null;
 		var moonOldMinZoom = null;
@@ -287,6 +288,7 @@
 		// positioned by OSD at the annotation's image coordinates.
 		var annotationEls    = [];
 		var showingObjects   = false;
+		var lastDzi          = null;   // what the viewer was last told to open
 		var showingAnnotated = false;
 
 		// ── Annotation type filters (issue #148) ─────────────────────────────
@@ -347,14 +349,15 @@
 		var filterChipBar = null;
 
 		// RA/Dec gridline canvas overlay. Created once per OSD viewer (lazy on
-		// first variant with WCS), reused across variants. Visibility is bound
-		// to showingObjects — the grid toggles together with the annotations
-		// via the same Objects button. drawGrid is rebound to the active
+		// first variant with WCS), reused across variants. Shown and hidden by its
+		// own toolbar button (showingGrid). drawGrid is rebound to the active
 		// variant's WCS each time addAnnotations runs.
 		var gridCanvas      = null;
 		var gridCtx         = null;
 		var gridDrawHandler = null; // OSD event handler ref for cleanup
 		var gridResizeHandler = null;
+		var showingGrid     = false;
+		var osdGridButton   = null;
 		// One-shot tracker: variants for which we've already warned about an
 		// unusable WCS (every corner projects non-finite). Prevents flooding
 		// console.warn during 60fps OSD animation events. Issue #90.
@@ -365,10 +368,11 @@
 		// overlays (2 seconds) then fade them out so users know they exist.
 		// Only fires once per page session; does NOT touch the button state.
 		var hasFlashedAnnotations = false;
-		// Timer IDs for the flash timeout chain. Stored so clearAnnotations
-		// can cancel them if the user switches variants mid-flash.
-		var flashTimerA = null;
-		var flashTimerB = null;
+		// Set only while the flash is showing. endFlash and clearAnnotations stop it.
+		var flashTimer = null;
+		// How long an overlay takes to fade, in milliseconds. The fade itself is
+		// CSS: keep it equal to --overlay-fade in main.css.
+		var OVERLAY_FADE = 700;
 
 		// Flag to ensure annotBtn/objectsBtn listeners are registered only once.
 		// Without this guard, an open-failed → viewer=null → reopen cycle re-runs
@@ -595,6 +599,7 @@
 				var staleErr = viewerBox.querySelector('.osd-error');
 				if (staleErr) viewerBox.removeChild(staleErr);
 
+				lastDzi = dziToOpen;
 				viewer = OpenSeadragon({
 					id: 'osd-viewer',
 					prefixUrl: 'https://cdn.jsdelivr.net/npm/openseadragon@6.0.2/build/openseadragon/images/',
@@ -678,6 +683,14 @@
 				// reinitialises OSD. Also reset annotation/toggle state so the
 				// buttons don't appear stuck in their last state after recovery.
 				viewer.addHandler('open-failed', function (event) {
+					// A version the visitor has already left: the one on screen is fine.
+					// OSD's source is a TileSource holding the address, or the address itself.
+					var failed = event && event.source && (event.source.url || event.source);
+					// open() empties the world, so a picture in it is the wanted one.
+					if (viewer.world.getItemCount() > 0 || (typeof failed === 'string' && failed !== lastDzi)) {
+						viewer._hideMessage();   // OSD has already written its own error over the picture
+						return;
+					}
 					// Developer-facing detail (which DZI failed and why) goes to the
 					// console — OSD's open-failed event carries .message/.source. The
 					// on-screen text below stays visitor-facing (no R2/upload jargon).
@@ -711,6 +724,7 @@
 					if (firstOpenToken !== openToken || !viewer) return;
 					addAnnotations(variant);
 					setupObjectsButton(variant);
+					setupGridButton(variant);
 					setupMoonButton(variant);
 					flashAnnotations(variant);
 				});
@@ -757,7 +771,8 @@
 						// labels, so no overlay re-add is wanted here. (W4)
 						++openToken;
 						clearMoon();   // OSD drops overlays on open(); keep our state in step
-						viewer.open(showingAnnotated ? annotDzi : cleanDzi);
+						lastDzi = showingAnnotated ? annotDzi : cleanDzi;
+						viewer.open(lastDzi);
 						annotBtn.textContent = showingAnnotated ? 'Hide Annotations' : 'Show Annotations';
 						annotBtn.setAttribute('aria-pressed', showingAnnotated ? 'true' : 'false');
 					});
@@ -793,6 +808,7 @@
 			// Clear the outgoing variant's overlays + grid before the new tiles
 			// load so nothing from the previous variant lingers during the swap.
 			clearAnnotations();
+			lastDzi = dziUrl;
 			viewer.open(dziUrl);
 			viewer.addOnceHandler('open', function () {
 				// Bail if a newer swap superseded this one, or the viewer was torn
@@ -800,6 +816,7 @@
 				if (token !== openToken || !viewer) return;
 				addAnnotations(variant);
 				setupObjectsButton(variant);
+				setupGridButton(variant);
 				setupMoonButton(variant);
 				if (flash) flashAnnotations(variant);
 			});
@@ -854,6 +871,8 @@
 			removeToolbarButton(osdObjectsButton);
 			osdObjectsButton = null;
 			objectsBtn = null;
+			removeToolbarButton(osdGridButton);
+			osdGridButton = null;
 			removeToolbarButton(osdMoonButton);
 			osdMoonButton = null;
 			// Finally the viewer itself.
@@ -885,8 +904,8 @@
 
 		// ── Gridline canvas overlay ─────────────────────────────────────────
 		// Renders RA/Dec grid lines onto a transparent canvas overlaid on the
-		// OSD viewer. Visibility is coupled to the Annotations toggle: same
-		// button shows/hides both, both flash together on first lightbox open.
+		// OSD viewer. It has its own toolbar button, and flashes together with
+		// the annotations on the first lightbox open.
 		//
 		// Lines are sampled at 20 points each (drawn as polylines) so any
 		// curvature from the tangent-plane projection at wide FOVs renders
@@ -910,7 +929,7 @@
 			if (!osdEl) return;
 
 			gridCanvas = document.createElement('canvas');
-			gridCanvas.className = 'osd-grid-canvas osd-annotation--hidden';
+			gridCanvas.className = 'osd-grid-canvas osd-overlay--hidden';
 			gridCanvas.setAttribute('aria-hidden', 'true');
 			// Append as the LAST child of #osd-viewer so the grid sits above
 			// OSD's own .openseadragon-container in both DOM order and paint
@@ -1056,9 +1075,9 @@
 
 		/**
 		 * drawLabelAtEdge — AstroBin-style axis label: short tick mark at the
-		 * grid-line/edge intersection, plus a semi-transparent dark box with
-		 * the RA or Dec value. The dark box is essential — at 12px the cyan
-		 * text vanishes against bright nebulosity without a solid backing.
+		 * grid-line/edge intersection, plus a faint dark box with the
+		 * RA or Dec value. The letters have a dark outline: at 12px the cyan
+		 * text would vanish against bright nebulosity without one.
 		 *
 		 * anchorX / anchorY is the point ON the grid line inside the image,
 		 * NOT on the clip edge — the tick is drawn from there toward the edge
@@ -1070,6 +1089,7 @@
 		 * @param {number} anchorY    y of the point on the line we're labeling
 		 * @param {{x:number,y:number,w:number,h:number}} clip
 		 * @param {'top'|'left'} edge  which edge to label on
+		 * @returns {boolean} false when left out, because the toolbar is there
 		 */
 		function drawLabelAtEdge(text, anchorX, anchorY, clip, edge) {
 			var metrics = gridCtx.measureText(text);
@@ -1099,6 +1119,11 @@
 				if (by < minBy) by = anchorY + 3; // fall below the tick near top corner
 			}
 
+			// Never over the toolbar, which holds the button that turns this off.
+			// The canvas and the toolbar share the viewer's top left corner.
+			var bar = (viewer.buttonGroup || viewer.buttons || {}).element;
+			if (bar && bx < bar.offsetWidth && by < bar.offsetHeight) return false;
+
 			// Tick mark (drawn first so the label box overlaps its base cleanly)
 			gridCtx.strokeStyle = 'rgba(180, 230, 235, 0.85)';
 			gridCtx.lineWidth = 1.2;
@@ -1107,16 +1132,20 @@
 			gridCtx.lineTo(tx2, ty2);
 			gridCtx.stroke();
 
-			// Dark backing box for guaranteed legibility over bright nebulosity.
-			// Issue #86: bumped from 0.55 to 0.8 alpha so contrast stays
-			// above WCAG 1.4.3 AA (4.5:1) when composited over bright
-			// regions like Veil O3 wisps or galaxy cores.
-			gridCtx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+			// A light backing, so that the picture shows through (Dustin,
+			// 2026-12-26). The letters' own dark outline keeps them readable over
+			// bright nebulosity (issue #86). Same look as --label-* in main.css.
+			gridCtx.fillStyle = 'rgba(0, 0, 0, 0.3)';
 			gridCtx.fillRect(bx, by, tw + padX * 2, th + padY * 2);
+			gridCtx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+			gridCtx.lineWidth = 3;
+			gridCtx.lineJoin = 'round';
+			gridCtx.strokeText(text, bx + padX, by + padY);
 
 			// Cyan label
 			gridCtx.fillStyle = 'rgba(180, 230, 235, 0.95)';
 			gridCtx.fillText(text, bx + padX, by + padY);
+			return true;
 		}
 
 		/**
@@ -1203,8 +1232,8 @@
 
 			// Detect malformed WCS: every corner returns non-finite RA/Dec
 			// means the CD matrix can't be inverted. drawGrid would then
-			// silently paint nothing, with the user just seeing an empty
-			// "Show Objects" button. One-shot console.warn so the failure
+			// silently paint nothing, with the user just seeing a
+			// Sky Grid button that does nothing. One-shot console.warn so the failure
 			// surfaces in DevTools without flooding the 60fps redraw loop.
 			// Issue #90.
 			var allNonFinite = corners.every(function (c) {
@@ -1352,8 +1381,7 @@
 				for (var k = 0; k < placedRaX.length; k++) {
 					if (Math.abs(a.x - placedRaX[k]) < raMinSep) return;
 				}
-				drawLabelAtEdge(DSWcs.formatRaShort(l.value), a.x, a.y, clip, 'top');
-				placedRaX.push(a.x);
+				if (drawLabelAtEdge(DSWcs.formatRaShort(l.value), a.x, a.y, clip, 'top')) placedRaX.push(a.x);
 			});
 			decLines.forEach(function (l) {
 				var a = findEdgeAnchor(l.points, clip, 'left');
@@ -1361,26 +1389,20 @@
 				for (var k = 0; k < placedDecY.length; k++) {
 					if (Math.abs(a.y - placedDecY[k]) < decMinSep) return;
 				}
-				drawLabelAtEdge(DSWcs.formatDecShort(l.value), a.x, a.y, clip, 'left');
-				placedDecY.push(a.y);
+				if (drawLabelAtEdge(DSWcs.formatDecShort(l.value), a.x, a.y, clip, 'left')) placedDecY.push(a.y);
 			});
 
 			gridCtx.restore(); // pop the clip
 		}
 
-		/**
-		 * showGrid / hideGrid — visibility toggles for the grid canvas.
-		 * Coupled to showingObjects state in toggleObjects/flashAnnotations.
-		 */
-		function showGrid() {
+		/** applyGridVisibility — show or hide the grid as its button says. */
+		function applyGridVisibility() {
 			if (!gridCanvas) return;
-			gridCanvas.classList.remove('osd-annotation--hidden');
-			gridCanvas.classList.remove('osd-annotation--fade-out');
-			drawGrid();
-		}
-		function hideGrid() {
-			if (!gridCanvas) return;
-			gridCanvas.classList.add('osd-annotation--hidden');
+			// While tiles load there is nothing to draw on yet, and an empty canvas
+			// would use up the fade. addAnnotations comes back here once they are open.
+			var on = showingGrid && !!viewer.world.getItemAt(0);
+			if (on) drawGrid();
+			gridCanvas.classList.toggle('osd-overlay--hidden', !on);
 		}
 
 		/**
@@ -1393,14 +1415,20 @@
 				var dpr = window.devicePixelRatio || 1;
 				gridCtx.clearRect(0, 0, gridCanvas.width / dpr, gridCanvas.height / dpr);
 			}
-			hideGrid();
+			if (!gridCanvas) return;
+			// At once, without a fade: the next picture redraws the grid as soon as
+			// it moves, and a canvas still fading out would show it again.
+			gridCanvas.style.transition = 'none';
+			gridCanvas.classList.add('osd-overlay--hidden');
+			void gridCanvas.offsetWidth;
+			gridCanvas.style.transition = '';
 		}
 
 		// ── OSD toolbar "Objects" button ────────────────────────────────────
 
 		/**
 		 * addToolbarButton — put one of our own toggles into OSD's toolbar, in
-		 * line with zoom-in / zoom-out / home. Used by the Objects and Moon
+		 * line with zoom-in / zoom-out / home. Used by the Objects, Grid and Moon
 		 * buttons. Needs a live viewer.
 		 *
 		 * The look comes from self-hosted PNG sprites, <sprite>_rest.png and so
@@ -1516,27 +1544,42 @@
 		 */
 		function setupObjectsButton(variant) {
 			var hasAnnotations = variant.annotations && variant.annotations.length > 0;
-			// Variants with WCS but zero in-frame Simbad hits still get the
-			// button — it controls the RA/Dec gridline overlay too.
-			var hasWcs = !!variant.wcs;
-
 			removeToolbarButton(osdObjectsButton);
 			osdObjectsButton = null;
 			objectsBtn = null;
 
-			if ((!hasAnnotations && !hasWcs) || !viewer) return;
+			if (!hasAnnotations || !viewer) return;
 
-			// Tooltip describes whichever overlay set this variant has — most
-			// have both annotations + grid, but a wcs-only variant gets a
-			// grid-focused tooltip so the button's purpose is obvious.
-			var tooltip = hasAnnotations
-				? 'Show Objects (' + variant.annotations.length + ')'
-				: 'Show Sky Grid';
-			osdObjectsButton = addToolbarButton('objects', tooltip, 'Show identified objects', toggleObjects);
+			osdObjectsButton = addToolbarButton('objects', 'Show Objects (' + variant.annotations.length + ')', 'Show Objects', toggleObjects);
 			// objectsBtn points to the wrapper element so toggleObjects()
 			// can manipulate ARIA attributes and the active-state CSS class.
 			objectsBtn = osdObjectsButton.element;
 			objectsBtn.classList.add('osd-objects-btn');
+			// Pressed while the tiles were still loading: the new button says so.
+			if (showingObjects) syncToggle(objectsBtn, 'Objects', true);
+		}
+
+		/** setupGridButton — the same for the RA/Dec grid, which needs a plate solution. */
+		function setupGridButton(variant) {
+			removeToolbarButton(osdGridButton);
+			osdGridButton = null;
+			if (!variant.wcs || !viewer) return;
+			osdGridButton = addToolbarButton('grid', 'Show Sky Grid', 'Show Sky Grid', toggleGrid);
+			osdGridButton.element.classList.add('osd-grid-btn');
+			if (showingGrid) syncToggle(osdGridButton.element, 'Sky Grid', true);
+		}
+
+		/**
+		 * syncToggle — make a toolbar toggle say what it will do next.
+		 * @param {Element} el   - the button's wrapper element
+		 * @param {string}  what - 'Objects' or 'Sky Grid'
+		 * @param {boolean} on   - is the overlay showing?
+		 */
+		function syncToggle(el, what, on) {
+			el.setAttribute('aria-pressed', on ? 'true' : 'false');
+			el.title = (on ? 'Hide ' : 'Show ') + what;
+			el.setAttribute('aria-label', el.title);
+			el.classList.toggle('osd-toggle--active', on);
 		}
 
 		// ── The Moon, to scale ──────────────────────────────────────────────
@@ -1559,13 +1602,17 @@
 				: 'The Moon is ' + width.toFixed(1) + ' times as wide as this picture';
 			osdMoonButton = addToolbarButton('moon', 'Show the Moon to scale', 'Show the Moon to scale. ' + fact, toggleMoon);
 			osdMoonButton.element.classList.add('osd-moon-btn');
+			if (!moonPicture) {
+				moonPicture = new Image();
+				moonPicture.src = '/assets/img/moon.webp';   // the same file as in main.css
+			}
 		}
 
 		/** toggleMoon — the Moon button's action. */
 		function toggleMoon() {
-			if (!moonEl) { showMoon(false); return; }
+			if (!moonEl) { showMoon(); return; }
 			var zoomedOut = moonOldMinZoom !== null && viewer.viewport.getZoom() < viewer.viewport.getHomeZoom();
-			clearMoon();
+			clearMoon(true);
 			// Back to the picture, if the Moon had moved the view out.
 			if (zoomedOut) viewer.viewport.goHome();
 		}
@@ -1581,9 +1628,10 @@
 		 *
 		 * All numbers are OSD viewport units: the picture is 1 wide.
 		 *
+		 * @param {boolean} [refit]    - it was showing already: no fade
 		 * @param {boolean} [keepView] - never move the view
 		 */
-		function showMoon(keepView) {
+		function showMoon(refit, keepView) {
 			var item = viewer && viewer.world.getItemAt(0);
 			if (!item || !activeVariant) return;             // tiles are still opening
 
@@ -1612,9 +1660,19 @@
 			credit.textContent = 'NASA/GSFC/ASU';
 			label.appendChild(credit);
 			moonEl.appendChild(label);
+			if (!refit) moonEl.classList.add('osd-overlay--hidden');
 			viewer.addOverlay({ element: moonEl, location: place });
+			if (!refit) {
+				// Fade in once the picture is there, or the disc would pop in
+				// halfway. If it can't be loaded, the label still shows the size.
+				var el = moonEl;
+				var reveal = function () {
+					if (el === moonEl) el.classList.remove('osd-overlay--hidden');
+				};
+				moonPicture.decode().then(reveal, reveal);
+			}
 			osdMoonButton.element.setAttribute('aria-pressed', 'true');
-			osdMoonButton.element.classList.add('osd-moon-btn--active');
+			osdMoonButton.element.classList.add('osd-toggle--active');
 
 			// The label hangs under the Moon at a fixed size, about 43 screen
 			// pixels, whatever the zoom.
@@ -1654,7 +1712,7 @@
 			// OSD's Home button fits the picture, which would leave the visitor
 			// looking at a small patch of the Moon, so the Moon goes.
 			viewer.addHandler('home', function () {
-				if (moonOldMinZoom !== null) clearMoon();
+				if (moonOldMinZoom !== null) clearMoon(true);
 			});
 			// Turning a phone changes how far out the view must go. OSD raises
 			// 'resize' before it applies its own zoom: the zoom read here is
@@ -1665,8 +1723,10 @@
 				var zoomedIn = viewer.viewport.getZoom() > 1.05 * moonFitZoom;
 				requestAnimationFrame(function () {
 					if (moonOldMinZoom === null) return;     // closed in the meantime
+					// Still waiting for its picture: then the new one waits too.
+					var shown = !moonEl.classList.contains('osd-overlay--hidden');
 					clearMoon();
-					showMoon(zoomedIn);
+					showMoon(shown, zoomedIn);
 				});
 			});
 		}
@@ -1675,19 +1735,32 @@
 		 * clearMoon — take the Moon away and give OSD its zoom floor back. Does
 		 * nothing when it is not showing. Runs from clearAnnotations, so every
 		 * variant switch, revision switch and teardown passes through here.
+		 *
+		 * @param {boolean} [fade] - let it fade out. Our state is cleared at once all
+		 *   the same: only the element stays, until it can no longer be seen.
 		 */
-		function clearMoon() {
+		function clearMoon(fade) {
 			if (!moonEl) return;
 			if (viewer) {
-				viewer.removeOverlay(moonEl);
+				if (fade) fadeAway(moonEl); else viewer.removeOverlay(moonEl);
 				if (moonOldMinZoom !== null) viewer.viewport.minZoomImageRatio = moonOldMinZoom;
 			}
 			moonEl = null;
 			moonOldMinZoom = null;
 			if (osdMoonButton) {
 				osdMoonButton.element.setAttribute('aria-pressed', 'false');
-				osdMoonButton.element.classList.remove('osd-moon-btn--active');
+				osdMoonButton.element.classList.remove('osd-toggle--active');
 			}
+		}
+
+		/** fadeAway — fade an overlay out, then remove it, unless its viewer is gone by then. */
+		function fadeAway(el) {
+			var from = viewer;
+			el.classList.add('osd-overlay--hidden');
+			el.setAttribute('aria-hidden', 'true');   // a new one may already be there
+			setTimeout(function () {
+				if (viewer === from) from.removeOverlay(el);
+			}, OVERLAY_FADE + 50);
 		}
 
 		// ── Coordinate readout + zoom indicator ────────────────────────────
@@ -1857,13 +1930,7 @@
 		 * Called by the OSD toolbar "Objects" button click handler.
 		 */
 		function toggleObjects() {
-			// Explicit input takes over from the introductory flash. A queued
-			// fade completion must not hide the objects the visitor just enabled.
-			if (flashTimerA !== null) { clearTimeout(flashTimerA); flashTimerA = null; }
-			if (flashTimerB !== null) { clearTimeout(flashTimerB); flashTimerB = null; }
-			annotationEls.forEach(function (el) {
-				el.classList.remove('osd-annotation--fade-out');
-			});
+			endFlash();   // the visitor takes over from the introductory flash
 			showingObjects = !showingObjects;
 			// Visibility routes through the shared predicate so active category
 			// filters survive an off/on cycle of the Objects button (#148).
@@ -1877,16 +1944,24 @@
 			if (filterChipBar) {
 				filterChipBar.hidden = !showingObjects;
 			}
-			// Grid lines toggle alongside annotations — single button controls
-			// both per the design intent (one mental model: "show me what's
-			// out there"). Variants without WCS just no-op the grid call.
-			if (showingObjects) showGrid(); else hideGrid();
-			if (objectsBtn) {
-				objectsBtn.setAttribute('aria-pressed', showingObjects ? 'true' : 'false');
-				objectsBtn.title = (showingObjects ? 'Hide' : 'Show') + ' Objects';
-				objectsBtn.setAttribute('aria-label', (showingObjects ? 'Hide' : 'Show') + ' Objects');
-				objectsBtn.classList.toggle('osd-objects-btn--active', showingObjects);
-			}
+			if (objectsBtn) syncToggle(objectsBtn, 'Objects', showingObjects);
+		}
+
+		/** toggleGrid — the Sky Grid button's action. */
+		function toggleGrid() {
+			endFlash();
+			showingGrid = !showingGrid;
+			applyGridVisibility();
+			if (osdGridButton) syncToggle(osdGridButton.element, 'Sky Grid', showingGrid);
+		}
+
+		/** endFlash — stop the introductory flash, if it is showing: back to what the buttons say. */
+		function endFlash() {
+			if (flashTimer === null) return;
+			clearTimeout(flashTimer);
+			flashTimer = null;
+			applyAnnotationVisibility();
+			applyGridVisibility();
 		}
 
 		/**
@@ -1902,9 +1977,8 @@
 		 */
 		function flashAnnotations(variant) {
 			if (hasFlashedAnnotations) return;
-			// Flash if the variant has annotations OR a grid — both share the
-			// same toggle, so even a no-annotations / wcs-only variant should
-			// reveal its grid briefly to advertise the Objects button's purpose.
+			// Flash if the variant has annotations OR a grid: it shows what the two
+			// buttons are for.
 			var hasAnyOverlay = (variant.annotations && variant.annotations.length) || variant.wcs;
 			if (!hasAnyOverlay) return;
 
@@ -1921,39 +1995,14 @@
 
 			// Show annotation overlays + grid directly (no button state change)
 			annotationEls.forEach(function (el) {
-				el.classList.remove('osd-annotation--hidden');
+				el.classList.remove('osd-overlay--hidden');
 			});
-			if (variant.wcs) showGrid();
-
-			// After 2 seconds, fade out and re-hide.
-			// Store timer IDs so clearAnnotations can cancel if the user
-			// switches variants mid-flash.
-			flashTimerA = setTimeout(function () {
-				flashTimerA = null;
-				// If the user manually toggled objects on during the flash,
-				// don't interfere — they own the state now.
-				if (showingObjects) return;
-
-				// Add fade-out class for smooth transition (annotations + grid)
-				annotationEls.forEach(function (el) {
-					el.classList.add('osd-annotation--fade-out');
-				});
-				if (gridCanvas) gridCanvas.classList.add('osd-annotation--fade-out');
-				// After the CSS transition finishes, fully hide
-				flashTimerB = setTimeout(function () {
-					flashTimerB = null;
-					if (!showingObjects) {
-						annotationEls.forEach(function (el) {
-							el.classList.add('osd-annotation--hidden');
-							el.classList.remove('osd-annotation--fade-out');
-						});
-						if (gridCanvas) {
-							gridCanvas.classList.add('osd-annotation--hidden');
-							gridCanvas.classList.remove('osd-annotation--fade-out');
-						}
-					}
-				}, 600);
-			}, 2000);
+			if (variant.wcs && gridCanvas) {
+				drawGrid();
+				gridCanvas.classList.remove('osd-overlay--hidden');
+			}
+			// Two seconds in full view, after the fade in. Hiding them fades them out.
+			flashTimer = setTimeout(endFlash, OVERLAY_FADE + 2000);
 		}
 
 		// ── Annotation overlay helpers ───────────────────────────────────────
@@ -2023,7 +2072,7 @@
 			// which the caller (openLightbox) sets before invoking us.
 			if (variant.wcs) {
 				setupGridCanvas();
-				drawGrid();
+				applyGridVisibility();   // its button may have been pressed while tiles loaded
 			}
 
 			// ── Visually-hidden catalog list for assistive tech (issue #83) ──
@@ -2062,7 +2111,7 @@
 					// ann.radius is a fraction of image WIDTH.
 					// Convert to pixels, build a square bounding box (OSD + border-radius:50% = circle).
 					var el = document.createElement('div');
-					el.className = 'osd-annotation osd-annotation--hidden osd-annotation-circle';
+					el.className = 'osd-annotation osd-overlay--hidden osd-annotation-circle';
 					el.setAttribute('data-annotation-type', 'circle');
 					// Source tag lets CSS/future code differentiate DSO circles
 					// from stars (once stars ever grow to have radius — none do today).
@@ -2098,7 +2147,7 @@
 					// from generic DSO points (e.g. smaller, diamond marker,
 					// gold tint) without touching the JS structure.
 					var el = document.createElement('div');
-					el.className = 'osd-annotation osd-annotation--hidden';
+					el.className = 'osd-annotation osd-overlay--hidden';
 					el.setAttribute('data-annotation-type', 'point');
 					el.setAttribute('data-annotation-source', ann.source || 'simbad');
 					el.setAttribute('aria-hidden', 'true');
@@ -2267,7 +2316,7 @@
 			annotationEls.forEach(function (el) {
 				var cat = el.getAttribute('data-object-category');
 				var visible = showingObjects && activeCategories[cat] !== false;
-				el.classList.toggle('osd-annotation--hidden', !visible);
+				el.classList.toggle('osd-overlay--hidden', !visible);
 			});
 		}
 
@@ -2278,8 +2327,8 @@
 		function clearAnnotations() {
 			// Cancel any pending flash timers so they don't fire against
 			// the next variant's annotation elements after a switch.
-			if (flashTimerA) { clearTimeout(flashTimerA); flashTimerA = null; }
-			if (flashTimerB) { clearTimeout(flashTimerB); flashTimerB = null; }
+			clearTimeout(flashTimer);
+			flashTimer = null;
 
 			annotationEls.forEach(function (el) {
 				if (viewer) viewer.removeOverlay(el);
@@ -2287,6 +2336,9 @@
 			});
 			annotationEls = [];
 			showingObjects = false;
+			showingGrid = false;
+			if (objectsBtn) syncToggle(objectsBtn, 'Objects', false);
+			if (osdGridButton) syncToggle(osdGridButton.element, 'Sky Grid', false);
 			clearMoon();
 			// Chip bar is per-variant — drop it with the annotations it
 			// filtered; addAnnotations builds the next variant's bar (#148).

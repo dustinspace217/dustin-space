@@ -1741,8 +1741,8 @@ p + p {
    open together with the annotations. detail.js manages the pixel buffer (DPR-aware) and
    redraws on every OSD pan/zoom 'animation' event.
 
-   Stacking: inserted as the FIRST child of #osd-viewer so OSD's own
-   canvas + DOM overlays end up above it. pointer-events:none so the
+   Stacking: the last child of #osd-viewer, above everything but the filter
+   chips. pointer-events:none so the
    canvas never intercepts mouse drags / scroll-zoom on the viewer.
    ────────────────────────────────────────────────────────────────────── */
 .osd-grid-canvas {
@@ -1836,7 +1836,7 @@ p + p {
 /* Annotations, grid and Moon all fade in and out at one speed. Hidden is a
    class, not display:none: OpenSeadragon's addOverlay() clears an inline
    display, and display cannot fade. visibility changes at the end of the fade
-   out, so that nothing hidden is left for a screen reader to find. */
+   out, so that the browser stops painting what can't be seen. */
 .osd-annotation,
 .osd-grid-canvas,
 .osd-moon {
@@ -2039,7 +2039,7 @@ p + p {
 	top: 3px;
 	left: 218px;
 	max-width: calc(100% - 226px);
-	z-index: 10;
+	z-index: 51;                     /* above the grid canvas, whose labels are opaque */
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
@@ -2103,10 +2103,6 @@ p + p {
 	color: rgba(255, 255, 255, 0.75);
 }
 .osd-filter-chip--off .osd-filter-chip-count { color: rgba(255, 255, 255, 0.6); }
-
-/* Narrow screens need no special-casing since the top-left move: the bar
-   already wraps against max-width:92vw and no longer shares a shelf with
-   the coord readout. */
 
 /* Keyboard shortcut hint bar — sits at the bottom of the lightbox */
 .osd-keyboard-hint {

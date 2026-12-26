@@ -11,8 +11,8 @@ const OVERLAYS = {
 };
 
 /** open: load the page, open the viewer, wait until the introductory flash is over. */
-async function open(page) {
-	await page.goto('/gallery/veil-nebula/');
+async function open(page, slug = 'veil-nebula') {
+	await page.goto(`/gallery/${slug}/`);
 	await page.locator('.zoom-trigger').first().click();
 	await expect(page.locator('.osd-moon-btn')).toBeVisible({ timeout: 15000 });
 	await expect(page.locator('.osd-grid-canvas')).toHaveCSS('opacity', '1', { timeout: 8000 });
@@ -49,6 +49,13 @@ test('each overlay has its own button, and shows and hides alone', async ({ page
 		expect(await opacity(page, one.shown)).toBe(0);
 	}
 	await expect(page.locator('.osd-moon')).toHaveCount(0);      // removed once faded
+	// And all three together, taken away one by one.
+	for (const one of Object.values(OVERLAYS)) await press(page, one);
+	const left = Object.entries(OVERLAYS);
+	while (left.length) {
+		for (const [name, o] of left) expect(await opacity(page, o.shown), name).toBe(1);
+		await press(page, left.shift()[1]);
+	}
 });
 
 for (const [name, one] of Object.entries(OVERLAYS)) {
@@ -61,6 +68,9 @@ for (const [name, one] of Object.entries(OVERLAYS)) {
 			expect(half[0], `${way}: half way`).toBeGreaterThan(200);
 			expect(half[0], `${way}: half way`).toBeLessThan(650);      // a busy machine starts late
 			expect(full[0], `${way}: all the way`).toBeGreaterThan(550);
+			// A slope, not a late jump.
+			expect(full[0] - half[0], `${way}: second half`).toBeGreaterThan(200);
+			expect(frames.filter(([, o]) => o > 0.05 && o < 0.95).length, `${way}: steps`).toBeGreaterThan(5);
 		}
 	});
 }
@@ -84,10 +94,13 @@ test('closing the viewer in the middle of a fade leaves nothing behind', async (
 	await page.waitForTimeout(900);
 	await page.locator('.osd-moon-btn').press('Enter');
 	await page.keyboard.press('Escape');
-	await page.waitForTimeout(900);
+	// At once: the old viewer's removal is still to come, and must not touch the new one.
 	await page.locator('.zoom-trigger').first().click();
 	await expect(page.locator('.osd-grid-btn')).toHaveAttribute('aria-pressed', 'false', { timeout: 15000 });
 	await expect(page.locator('.osd-moon')).toHaveCount(0);
+	await page.locator('.osd-moon-btn').press('Enter');
+	await page.waitForTimeout(1500);
+	expect(await opacity(page, '.osd-moon')).toBe(1);
 	expect(errors).toEqual([]);
 });
 
@@ -104,4 +117,55 @@ test('the grid writes nothing over the toolbar', async ({ page }) => {
 	});
 	expect(paint.beside).toBeGreaterThan(100);        // control: there are labels to find
 	expect(paint.toolbar).toBe(0);
+});
+
+test('a slow Moon picture: nothing shows until it is there, then it fades', async ({ page }) => {
+	let release;
+	const wait = new Promise((r) => { release = r; });
+	await page.route('**/moon.webp', async (route) => { await wait; await route.continue(); });
+	await open(page);
+	await page.locator('.osd-moon-btn').press('Enter');
+	await page.waitForTimeout(1200);
+	expect(await opacity(page, '.osd-moon')).toBe(0);
+	release();
+	await expect(page.locator('.osd-moon')).toHaveCSS('opacity', '1', { timeout: 5000 });
+});
+
+/** The one picture with versions: hold back the tiles of the first one. */
+async function switchVersion(page, answer) {
+	await open(page, 'tarantula-nebula');
+	const strip = page.locator('.revision-btn');
+	await press(page, OVERLAYS.grid);
+	await page.route('**/*.dzi', answer);
+	await strip.filter({ hasText: /v1/ }).first().click();
+	return strip;
+}
+
+test('switching versions: the buttons say off at once, and a grid pressed meanwhile fades in later', async ({ page }) => {
+	let release;
+	const wait = new Promise((r) => { release = r; });
+	await switchVersion(page, async (route) => { await wait; await route.continue(); });
+	const grid = page.locator('.osd-grid-btn');
+	await expect(grid).toHaveAttribute('aria-pressed', 'false');
+	await grid.press('Enter');
+	await page.waitForTimeout(1000);
+	expect(await opacity(page, '.osd-grid-canvas')).toBe(0);
+	release();
+	await expect(page.locator('.osd-grid-canvas')).toHaveCSS('opacity', '1', { timeout: 10000 });
+	await expect(grid).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a version that fails after the visitor left it does not close the one on screen', async ({ page }) => {
+	let fail;
+	const wait = new Promise((r) => { fail = r; });
+	const strip = await switchVersion(page, async (route) => {
+		if (/v2/.test(route.request().url())) return route.continue();
+		await wait; return route.abort();
+	});
+	await strip.filter({ hasText: /v2/ }).first().click();
+	await expect(page.locator('.osd-moon-btn')).toBeVisible({ timeout: 15000 });
+	fail();
+	await page.waitForTimeout(1000);
+	await expect(page.locator('.osd-error')).toHaveCount(0);
+	await expect(page.locator('#osd-viewer canvas').first()).toBeVisible();
 });

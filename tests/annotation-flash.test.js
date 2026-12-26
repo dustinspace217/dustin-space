@@ -38,6 +38,7 @@ function harness() {
 		activeCategories: { stars: true }, filterChipBar: { hidden: true },
 		gridCanvas: { classList: classList(grid) }, objectsBtn: null, flashTimer: null, OVERLAY_FADE: 700,
 		showingGrid: false, osdGridButton: null, drawGrid: () => {},
+		viewer: { world: { getItemAt: () => (context.loading ? undefined : {}) } }, loading: false,
 		annotationEls: [{
 			getAttribute: () => 'stars',
 			classList: classList(classes),
@@ -106,3 +107,18 @@ for (const phase of ['reveal', 'finished']) {
 		assert.equal(grid.has(HIDDEN), true);
 	});
 }
+
+test('Sky Grid pressed while tiles load: hidden until there is a picture to draw on', () => {
+	const { context, grid } = harness();
+	context.loading = true;
+	context.toggleGrid();
+	assert.equal(grid.has(HIDDEN), true);
+	context.loading = false;
+	context.applyGridVisibility();        // what addAnnotations does once they are open
+	assert.equal(grid.has(HIDDEN), false);
+});
+
+test('the fade takes as long in detail.js as in main.css', () => {
+	const css = fs.readFileSync(path.join(__dirname, '../src/assets/css/main.css'), 'utf8');
+	assert.equal(source.match(/OVERLAY_FADE = (\d+)/)[1], css.match(/--overlay-fade:\s*(\d+)ms/)[1]);
+});

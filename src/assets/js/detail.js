@@ -156,6 +156,7 @@
 		// than the fitted picture: it is OSD's zoom-out floor, to restore
 		// afterwards. moonFitZoom, read only then, is the zoom that fits the Moon.
 		var osdMoonButton  = null;
+		var moonPicture    = null;   // loaded with the first viewer, so that the disc can fade in
 		var moonEl         = null;
 		var moonFitZoom    = null;
 		var moonOldMinZoom = null;
@@ -287,6 +288,7 @@
 		// positioned by OSD at the annotation's image coordinates.
 		var annotationEls    = [];
 		var showingObjects   = false;
+		var lastDzi          = null;   // what the viewer was last told to open
 		var showingAnnotated = false;
 
 		// ── Annotation type filters (issue #148) ─────────────────────────────
@@ -597,6 +599,7 @@
 				var staleErr = viewerBox.querySelector('.osd-error');
 				if (staleErr) viewerBox.removeChild(staleErr);
 
+				lastDzi = dziToOpen;
 				viewer = OpenSeadragon({
 					id: 'osd-viewer',
 					prefixUrl: 'https://cdn.jsdelivr.net/npm/openseadragon@6.0.2/build/openseadragon/images/',
@@ -680,6 +683,8 @@
 				// reinitialises OSD. Also reset annotation/toggle state so the
 				// buttons don't appear stuck in their last state after recovery.
 				viewer.addHandler('open-failed', function (event) {
+					// A version the visitor has already left: the one on screen is fine.
+					if (event && event.source && event.source !== lastDzi) return;
 					// Developer-facing detail (which DZI failed and why) goes to the
 					// console — OSD's open-failed event carries .message/.source. The
 					// on-screen text below stays visitor-facing (no R2/upload jargon).
@@ -760,7 +765,8 @@
 						// labels, so no overlay re-add is wanted here. (W4)
 						++openToken;
 						clearMoon();   // OSD drops overlays on open(); keep our state in step
-						viewer.open(showingAnnotated ? annotDzi : cleanDzi);
+						lastDzi = showingAnnotated ? annotDzi : cleanDzi;
+						viewer.open(lastDzi);
 						annotBtn.textContent = showingAnnotated ? 'Hide Annotations' : 'Show Annotations';
 						annotBtn.setAttribute('aria-pressed', showingAnnotated ? 'true' : 'false');
 					});
@@ -796,6 +802,7 @@
 			// Clear the outgoing variant's overlays + grid before the new tiles
 			// load so nothing from the previous variant lingers during the swap.
 			clearAnnotations();
+			lastDzi = dziUrl;
 			viewer.open(dziUrl);
 			viewer.addOnceHandler('open', function () {
 				// Bail if a newer swap superseded this one, or the viewer was torn
@@ -891,8 +898,8 @@
 
 		// ── Gridline canvas overlay ─────────────────────────────────────────
 		// Renders RA/Dec grid lines onto a transparent canvas overlaid on the
-		// OSD viewer. Visibility is coupled to the Annotations toggle: same
-		// button shows/hides both, both flash together on first lightbox open.
+		// OSD viewer. It has its own toolbar button, and flashes together with
+		// the annotations on the first lightbox open.
 		//
 		// Lines are sampled at 20 points each (drawn as polylines) so any
 		// curvature from the tangent-plane projection at wide FOVs renders
@@ -1076,6 +1083,7 @@
 		 * @param {number} anchorY    y of the point on the line we're labeling
 		 * @param {{x:number,y:number,w:number,h:number}} clip
 		 * @param {'top'|'left'} edge  which edge to label on
+		 * @returns {boolean} false when left out, because the toolbar is there
 		 */
 		function drawLabelAtEdge(text, anchorX, anchorY, clip, edge) {
 			var metrics = gridCtx.measureText(text);
@@ -1108,7 +1116,7 @@
 			// Never over the toolbar, which holds the button that turns this off.
 			// The canvas and the toolbar share the viewer's top left corner.
 			var bar = (viewer.buttonGroup || viewer.buttons || {}).element;
-			if (bar && bx < bar.offsetWidth && by < bar.offsetHeight) return;
+			if (bar && bx < bar.offsetWidth && by < bar.offsetHeight) return false;
 
 			// Tick mark (drawn first so the label box overlaps its base cleanly)
 			gridCtx.strokeStyle = 'rgba(180, 230, 235, 0.85)';
@@ -1128,6 +1136,7 @@
 			// Cyan label
 			gridCtx.fillStyle = 'rgba(180, 230, 235, 0.95)';
 			gridCtx.fillText(text, bx + padX, by + padY);
+			return true;
 		}
 
 		/**
@@ -1214,8 +1223,8 @@
 
 			// Detect malformed WCS: every corner returns non-finite RA/Dec
 			// means the CD matrix can't be inverted. drawGrid would then
-			// silently paint nothing, with the user just seeing an empty
-			// "Show Objects" button. One-shot console.warn so the failure
+			// silently paint nothing, with the user just seeing a
+			// Sky Grid button that does nothing. One-shot console.warn so the failure
 			// surfaces in DevTools without flooding the 60fps redraw loop.
 			// Issue #90.
 			var allNonFinite = corners.every(function (c) {
@@ -1363,8 +1372,7 @@
 				for (var k = 0; k < placedRaX.length; k++) {
 					if (Math.abs(a.x - placedRaX[k]) < raMinSep) return;
 				}
-				drawLabelAtEdge(DSWcs.formatRaShort(l.value), a.x, a.y, clip, 'top');
-				placedRaX.push(a.x);
+				if (drawLabelAtEdge(DSWcs.formatRaShort(l.value), a.x, a.y, clip, 'top')) placedRaX.push(a.x);
 			});
 			decLines.forEach(function (l) {
 				var a = findEdgeAnchor(l.points, clip, 'left');
@@ -1372,8 +1380,7 @@
 				for (var k = 0; k < placedDecY.length; k++) {
 					if (Math.abs(a.y - placedDecY[k]) < decMinSep) return;
 				}
-				drawLabelAtEdge(DSWcs.formatDecShort(l.value), a.x, a.y, clip, 'left');
-				placedDecY.push(a.y);
+				if (drawLabelAtEdge(DSWcs.formatDecShort(l.value), a.x, a.y, clip, 'left')) placedDecY.push(a.y);
 			});
 
 			gridCtx.restore(); // pop the clip
@@ -1382,8 +1389,11 @@
 		/** applyGridVisibility — show or hide the grid as its button says. */
 		function applyGridVisibility() {
 			if (!gridCanvas) return;
-			if (showingGrid) drawGrid();
-			gridCanvas.classList.toggle('osd-overlay--hidden', !showingGrid);
+			// While tiles load there is nothing to draw on yet, and an empty canvas
+			// would use up the fade. addAnnotations comes back here once they are open.
+			var on = showingGrid && !!viewer.world.getItemAt(0);
+			if (on) drawGrid();
+			gridCanvas.classList.toggle('osd-overlay--hidden', !on);
 		}
 
 		/**
@@ -1577,6 +1587,10 @@
 				: 'The Moon is ' + width.toFixed(1) + ' times as wide as this picture';
 			osdMoonButton = addToolbarButton('moon', 'Show the Moon to scale', 'Show the Moon to scale. ' + fact, toggleMoon);
 			osdMoonButton.element.classList.add('osd-moon-btn');
+			if (!moonPicture) {
+				moonPicture = new Image();
+				moonPicture.src = '/assets/img/moon.webp';   // the same file as in main.css
+			}
 		}
 
 		/** toggleMoon — the Moon button's action. */
@@ -1633,8 +1647,15 @@
 			moonEl.appendChild(label);
 			if (!refit) moonEl.classList.add('osd-overlay--hidden');
 			viewer.addOverlay({ element: moonEl, location: place });
-			void moonEl.offsetWidth;   // it must be laid out hidden once to fade in; OSD does that today, by chance
-			moonEl.classList.remove('osd-overlay--hidden');
+			if (!refit) {
+				// Fade in once the picture is there, or the disc would pop in
+				// halfway. If it can't be loaded, the label still shows the size.
+				var el = moonEl;
+				var reveal = function () {
+					if (el === moonEl) el.classList.remove('osd-overlay--hidden');
+				};
+				moonPicture.decode().then(reveal, reveal);
+			}
 			osdMoonButton.element.setAttribute('aria-pressed', 'true');
 			osdMoonButton.element.classList.add('osd-toggle--active');
 
@@ -1719,6 +1740,7 @@
 		function fadeAway(el) {
 			var from = viewer;
 			el.classList.add('osd-overlay--hidden');
+			el.setAttribute('aria-hidden', 'true');   // a new one may already be there
 			setTimeout(function () {
 				if (viewer === from) from.removeOverlay(el);
 			}, OVERLAY_FADE + 50);
@@ -2033,7 +2055,6 @@
 			// which the caller (openLightbox) sets before invoking us.
 			if (variant.wcs) {
 				setupGridCanvas();
-				drawGrid();
 				applyGridVisibility();   // its button may have been pressed while tiles loaded
 			}
 
@@ -2299,6 +2320,8 @@
 			annotationEls = [];
 			showingObjects = false;
 			showingGrid = false;
+			if (objectsBtn) syncToggle(objectsBtn, 'Objects', false);
+			if (osdGridButton) syncToggle(osdGridButton.element, 'Sky Grid', false);
 			clearMoon();
 			// Chip bar is per-variant — drop it with the annotations it
 			// filtered; addAnnotations builds the next variant's bar (#148).

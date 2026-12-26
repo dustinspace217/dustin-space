@@ -34,6 +34,7 @@ const { raToStr, decToStr } = require('./coordinates');
 const { parseXisfWcs, isWcsDegenerate, solveWithAstrometry, skyToPixelFrac, buildAnnotations } = require('./platesolve');
 const { simbadSearch }      = require('./simbad');
 const { loadCatalog, lookupSize } = require('./catalog');
+const { SUN, parse: parseDistance, display: displayDistance } = require('./distance');
 // These three modules hold every side-effecting dependency the pipeline can be
 // run against a fake in tests (see the DI seam at the top of runPipeline). They
 // are required as NAMESPACES so runPipeline can bind function-local overridable
@@ -85,6 +86,12 @@ function normalizeAnnotationName(name) {
 		.toLowerCase();
 }
 
+/** isDay — is this a real day written YYYY-MM-DD? 2026-02-31 is not. */
+function isDay(text) {
+	const d = new Date(`${text}T12:00:00Z`);
+	return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text;
+}
+
 /**
  * runPipeline — process one ingest job end-to-end.
  *
@@ -93,15 +100,16 @@ function normalizeAnnotationName(name) {
  * @param {object} body  — req.body form fields. Mode-specific fields:
  *
  *   All modes:
- *     slug, title, date, telescope, camera, mount, guider, filterList,
+ *     slug, title, date (finished), telescope, camera, mount, guider, filterList,
  *     location, software, filterName[], filterFrames[], filterMinutes[],
  *     platesolve, simbad, dzi, gitpush, fov_hint, annotations
  *
  *   new-target only:
- *     catalog, tags, catalogs, featured, description, astrobin_id, ra_deg, dec_deg
+ *     catalog, tags, catalogs, featured, description, astrobin_id, ra_deg, dec_deg,
+ *     distance (light-years, as typed), acquired
  *
  *   add-variant:
- *     mode='add-variant', parentSlug, variantId, variantLabel
+ *     mode='add-variant', parentSlug, variantId, variantLabel, acquired
  *
  *   add-revision:
  *     mode='add-revision', parentSlug, parentVariantId, revisionId,
@@ -198,9 +206,34 @@ async function runPipeline(jobId, files, body, deps) {
 		}
 
 		// Mode-specific IDs and validation.
-		let variantId, revisionId;
+		let variantId, revisionId, distanceLy, distanceDisplay;
+
+		// The finish date orders the gallery. The last night of exposures is
+		// optional, and a version (revision) of a picture has none of its own.
+		const finished = body.date || new Date().toLocaleDateString('en-CA');   // local, YYYY-MM-DD
+		const acquired = mode === 'add-revision' ? '' : (body.acquired || '').trim();
+		for (const [what, day] of [['finish date', finished], ['last night of exposures', acquired]]) {
+			if (day && !isDay(day)) { fail(`The ${what} "${day}" is not a date (YYYY-MM-DD).`); return; }
+		}
+		if (acquired > finished) {
+			fail(`The last night of exposures (${acquired}) is after the finish date (${finished}).`);
+			return;
+		}
 
 		if (mode === 'new-target') {
+			// Checked here, before any upload: "When This Light Left" needs it, and
+			// GitHub's tests refuse a published picture without one (issue #215).
+			const solar = (body.tags || '').split(',').some(t => t.trim() === 'solar');
+			distanceLy = parseDistance(body.distance);
+			distanceDisplay = distanceLy && displayDistance(distanceLy);
+			if (!distanceLy && solar && !(body.distance || '').trim()) {
+				distanceLy = SUN.ly;
+				distanceDisplay = SUN.display;
+			}
+			if (!distanceLy) {
+				fail('Distance is missing or not a number. Type light-years, like 2,400 or 2.5 million.');
+				return;
+			}
 			step(`Starting pipeline for "${title}" (${slug})`);
 			if (slugExists(slug)) {
 				fail(`Slug "${slug}" already exists in images.json. Choose a unique slug.`);
@@ -738,12 +771,15 @@ async function runPipeline(jobId, files, body, deps) {
 				catalogs:    catalogs.length ? catalogs : [],
 				featured:    body.featured === 'true',
 				astrobin_id: astrobinId,
+				distance_ly:      distanceLy,
+				distance_display: distanceDisplay,
 				description: (body.description || '').trim() || null,
 				variants: [{
 					id:                'default',
 					label:             null,
 					primary:           true,
-					date:              body.date || new Date().toISOString().slice(0, 10),
+					date:              finished,
+					...(acquired && { acquired }),
 					thumbnail:         `/assets/img/gallery/${filePrefix}-thumb.webp`,
 					preview_url:       `/assets/img/gallery/${filePrefix}-preview.webp`,
 					// W6 detail-hero srcset: the 1200px rendition + the 2400px
@@ -776,7 +812,8 @@ async function runPipeline(jobId, files, body, deps) {
 				id:                variantId,
 				label:             (body.variantLabel || '').trim() || null,
 				primary:           false,
-				date:              body.date || new Date().toISOString().slice(0, 10),
+				date:              finished,
+				...(acquired && { acquired }),
 				thumbnail:         `/assets/img/gallery/${filePrefix}-thumb.webp`,
 				preview_url:       `/assets/img/gallery/${filePrefix}-preview.webp`,
 				// W6 detail-hero srcset — see the new-target variant above.
@@ -801,7 +838,7 @@ async function runPipeline(jobId, files, body, deps) {
 			const newRevision = {
 				id:                revisionId,
 				label:             (body.revisionLabel || '').trim() || null,
-				date:              body.date || new Date().toISOString().slice(0, 10),
+				date:              finished,
 				is_final:          body.isFinal === 'true',
 				// thumbnail (W2): the pipeline always generates a thumb (thumbTmpPath)
 				// and commitWebp renames it into place, but the revision object never

@@ -68,6 +68,8 @@ const upload = multer({
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
+// The form shows a distance the way the pipeline will store it: same file.
+app.get('/js/distance.js', (req, res) => res.sendFile(path.join(__dirname, 'lib', 'distance.js')));
 
 // ─── pipeline orchestrator ───────────────────────────────────────────────────
 // The main ingest pipeline with targeting mode support. See lib/pipeline.js.

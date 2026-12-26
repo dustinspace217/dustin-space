@@ -321,6 +321,12 @@ form.addEventListener('submit', async e => {
 	if (mode === 'new-target') {
 		if (!title) return alert('Please enter a title.');
 		if (!slug)  return alert('Please enter a slug.');
+		// The Sun needs none. The server checks again.
+		const distance = document.getElementById('f-distance').value.trim();
+		const solar    = !!document.querySelector('[name="tags"][value="solar"]:checked');
+		if (!Distance.parse(distance) && !(solar && !distance)) {
+			return alert('Please enter the distance in light-years, like 2,400 or 2.5 million.');
+		}
 	}
 	if (!jpgInput.files.length) return alert('Please select a JPG file.');
 

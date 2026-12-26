@@ -15,6 +15,7 @@ test('phrase: a year, a year BCE, or an age', () => {
 	assert.equal(phrase(161000, 2024), 'about 161,000 years ago');
 	assert.equal(phrase(2537000, 2024), 'about 2.5 million years ago');
 	assert.equal(phrase(23000000, 2024), 'about 23 million years ago');
+	assert.equal(phrase(2.4e9, 2024), 'about 2.4 billion years ago');
 });
 
 test('phrase: never the year 0, which does not exist', () => {
@@ -59,9 +60,9 @@ test('the words belong to a picture, and to the distance it still has', () => {
 
 test('the distance in words and in numbers agree', () => {
 	for (const i of images.filter((x) => x.distance_ly >= 1)) {
-		const m = (i.distance_display || '').match(/^([\d.,]+)( million)? ly$/);
+		const m = (i.distance_display || '').match(/^([\d.,]+)( million| billion)? ly$/);
 		assert.ok(m, `${i.slug}: distance_display "${i.distance_display}"`);
-		const n = Number(m[1].replace(/,/g, '')) * (m[2] ? 1e6 : 1);
+		const n = Number(m[1].replace(/,/g, '')) * ({ ' million': 1e6, ' billion': 1e9 }[m[2]] || 1);
 		assert.ok(Math.abs(n / i.distance_ly - 1) < 0.05, `${i.slug}: ${i.distance_display} against ${i.distance_ly}`);
 	}
 });

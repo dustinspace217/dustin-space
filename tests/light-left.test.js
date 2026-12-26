@@ -40,7 +40,8 @@ test('clock and phrase switch from a year to an age at the same distance', () =>
 });
 
 test('clock and phrase name the same year for every picture', () => {
-	for (const i of images.filter((x) => x.distance_ly >= 1)) {
+	// Under 8 light-years the counter still says "today" two years on.
+	for (const i of images.filter((x) => x.distance_ly >= 8)) {
 		const v = i.variants[0], arrived = Number((v.acquired || v.date).slice(0, 4));
 		const said = phrase(i.distance_ly, arrived);
 		// Two years on, the counter must still show the same calendar year. An age

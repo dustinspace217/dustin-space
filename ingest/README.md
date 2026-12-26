@@ -96,7 +96,7 @@ The server does not need to be restarted between jobs. It handles one job at a t
 | **JPG file** | Your fully processed, exported JPEG. Used for the preview WebP, thumbnail WebP, and plate-solving. |
 | **Slug** | URL-safe identifier, e.g. `horsehead-nebula`. Must be unique — the pipeline fails immediately if the slug already exists in `images.json`. Lowercase letters, numbers, and hyphens only. |
 | **Title** | Display name, e.g. `Horsehead Nebula`. |
-| **Distance** | In light-years: `2,400`, `161000`, `2.5 million`. Shown on the gallery card, and orders [When This Light Left](https://dustin.space/when-this-light-left/). Leave it empty for the Sun (tag `solar`). Nothing else nearer than a light-year can be added with the form. |
+| **Distance** | In light-years: `2,400`, `161000`, `2.5 million`. Shown on the gallery card, and orders [When This Light Left](https://dustin.space/when-this-light-left/). Leave it empty for the Sun (tag `solar`, and no other tag). Nothing else nearer than a light-year can be added with the form. |
 | **Date Finished** | The day you finished the picture; starts at today. Orders the gallery, home page and feed. |
 | **Tags** | At least one subject tag (Galaxy, Emission Nebula, etc.). The first tag drives the badge color on the gallery card. |
 

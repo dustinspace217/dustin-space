@@ -14,13 +14,14 @@ const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascrip
 test.use({ timezoneId: 'America/Los_Angeles' });
 
 /** open: the form, with faked answers. Returns the bodies posted to /api/process. */
-async function open(page) {
+async function open(page, finished = Promise.resolve()) {
 	const posted = [];
 	await page.clock.setFixedTime(new Date('2026-12-27T04:00:00Z'));
 	await page.route('**/*', async (route) => {
 		const { origin, pathname } = new URL(route.request().url());
 		if (origin !== ORIGIN) return route.abort();
 		if (pathname === '/api/process') { posted.push(route.request().postDataBuffer().toString('latin1')); return route.fulfill({ json: { jobId: 'job-1' } }); }
+		if (pathname === '/api/progress/job-1') await finished;
 		if (pathname === '/api/progress/job-1') return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"type":"done","slug":"test","title":"Test","pushed":true}\n\n' });
 		if (pathname === '/api/metadata') return route.fulfill({ json: { telescop: 'Eon 70', dateObs: '2024-01-15T03:00:00' } });
 		if (pathname === '/api/check-slug') return route.fulfill({ json: { exists: false } });
@@ -67,6 +68,23 @@ test('@ci ingest form: sends what was typed, then forgets it for the next pictur
 	await expect(page.locator('#distance-note')).toHaveText('');
 	await expect(page.locator('#f-acquired')).toHaveValue('');
 	await expect(page.locator('#f-date')).toHaveValue('2026-12-26');
+});
+
+test('@ci ingest form: the next picture, typed while a job runs, is left alone', async ({ page }) => {
+	let finish;
+	const posted = await open(page, new Promise((r) => { finish = r; }));
+	await page.locator('#f-title').fill('Test');
+	await page.locator('[name="jpg"]').setInputFiles(file('a.jpg'));
+	await page.locator('#f-distance').fill('11 million');
+	await page.locator('#f-acquired').fill('2026-12-20');
+	await page.locator('button[type="submit"]').first().click();
+	await expect.poll(() => posted.length).toBe(1);
+	await page.locator('#f-distance').fill('6,000');
+	await page.locator('#f-date').fill('2026-12-10');
+	finish();
+	await expect(page.locator('#f-acquired')).toHaveValue('');           // still the old one: emptied
+	await expect(page.locator('#f-distance')).toHaveValue('6,000');
+	await expect(page.locator('#f-date')).toHaveValue('2026-12-10');
 });
 
 test('@ci ingest form: a half-typed date is not sent', async ({ page }) => {

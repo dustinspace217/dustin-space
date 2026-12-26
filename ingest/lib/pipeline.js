@@ -231,7 +231,7 @@ async function runPipeline(jobId, files, body, deps) {
 		if (mode === 'new-target') {
 			// Checked here, before any upload: "When This Light Left" needs it, and
 			// GitHub's tests refuse a published picture without one (issue #215).
-			const solar = (body.tags || '').split(',').some(t => t.trim() === 'solar');
+			const solar = (body.tags || '').trim() === 'solar';   // its only tag, as in the form
 			const typed = (body.distance || '').trim();
 			if (solar && typed) {
 				fail('Leave the distance empty for the Sun, or untick the tag "solar".');
@@ -240,7 +240,7 @@ async function runPipeline(jobId, files, body, deps) {
 			distanceLy      = solar ? SUN.ly : parseDistance(typed);
 			distanceDisplay = solar ? SUN.display : distanceLy && displayDistance(distanceLy);
 			if (!distanceLy) {
-				fail('Distance is missing or not a number. Type light-years, like 2,400 or 2.5 million.');
+				fail('Distance is missing or can\'t be read. Type whole light-years, like 2,400, or like 2.5 million.');
 				return;
 			}
 			step(`Starting pipeline for "${title}" (${slug})`);

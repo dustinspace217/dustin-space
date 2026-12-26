@@ -347,6 +347,7 @@ test('ingest: a bad distance or date stops the job before anything is written or
 		['day and month swapped', { date: '2026-31-08' }, /finish date "2026-31-08" is not a date/],
 		['two-digit year', { acquired: '0026-12-20' }, /last night of exposures "0026-12-20" is not a date/],
 		['finished in the future', { date: '2062-09-04' }, /in the future/],
+		['solar left ticked for a galaxy', { tags: 'galaxy,solar', distance: '' }, /Distance is missing/],
 		['distance for the Sun', { tags: 'solar', distance: '93 million' }, /empty for the Sun/],
 		['taken after it was finished', { acquired: '2026-09-05' }, /after the finish date/],
 	]) {

@@ -119,17 +119,22 @@ document.getElementById('f-slug').addEventListener('input', () => {
 // ── default date to today ───────────────────────────────────────────────────
 // en-CA writes YYYY-MM-DD, and in local time: toISOString() gives the UTC date,
 // which is already tomorrow on a Seattle evening.
-function resetDates() {
-	document.getElementById('f-date').value     = new Date().toLocaleDateString('en-CA');
-	document.getElementById('f-acquired').value = '';
-}
-resetDates();
+function today() { return new Date().toLocaleDateString('en-CA'); }
+document.getElementById('f-date').value = today();
 
-// After a picture is published: what belongs to that picture alone must not go
-// out with the next one. An old distance would pass every check.
+// What belongs to one picture alone must not go out with the next one: an old
+// distance would pass every check. So these fields are emptied once a picture is
+// published. A job takes a while, and the next picture may already be typed in
+// by then: only what still reads as it was sent is emptied.
+let sentFields = {};
+function rememberPictureFields() {
+	for (const id of ['f-distance', 'f-date', 'f-acquired']) sentFields[id] = document.getElementById(id).value;
+}
 function clearPictureFields() {
-	resetDates();
-	document.getElementById('f-distance').value = '';
+	for (const [id, sent] of Object.entries(sentFields)) {
+		const box = document.getElementById(id);
+		if (box.value === sent) box.value = id === 'f-date' ? today() : '';
+	}
 	updateDistanceNote();
 }
 
@@ -141,7 +146,7 @@ function updateDistanceNote() {
 	const ly   = Distance.parse(text);
 	document.getElementById('distance-note').textContent = !text ? ''
 		: ly ? 'Will show as ' + Distance.display(ly)
-		: 'Type light-years, like 2,400 or 2.5 million.';
+		: 'Type whole light-years, like 2,400, or 2.5 million.';
 }
 
 // ── file drop zones ─────────────────────────────────────────────────────────

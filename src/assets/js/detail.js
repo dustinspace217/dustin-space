@@ -1633,7 +1633,7 @@
 			moonEl.appendChild(label);
 			if (!refit) moonEl.classList.add('osd-overlay--hidden');
 			viewer.addOverlay({ element: moonEl, location: place });
-			void moonEl.offsetWidth;   // the browser must see it hidden once, or nothing fades
+			void moonEl.offsetWidth;   // it must be laid out hidden once to fade in; OSD does that today, by chance
 			moonEl.classList.remove('osd-overlay--hidden');
 			osdMoonButton.element.setAttribute('aria-pressed', 'true');
 			osdMoonButton.element.classList.add('osd-toggle--active');

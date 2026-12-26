@@ -201,7 +201,8 @@ test('keyboard: the toolbar does not fade while the Moon button has focus', asyn
 	expect(opacity).toBe(1);
 });
 
-test('Objects on: the filter chips leave the Moon button free', async ({ page }) => {
+for (const width of [1280, 610, 390]) test(`Objects on: the filter chips leave the other buttons free (${width} wide)`, async ({ page }) => {
+	await page.setViewportSize({ width, height: 800 });
 	const button = await open(page, 'veil-nebula');
 	await page.waitForTimeout(6000);       // past the first-open label flash
 	await page.locator('.osd-objects-btn').click();
@@ -209,6 +210,8 @@ test('Objects on: the filter chips leave the Moon button free', async ({ page })
 	// click() itself fails when another element would receive the click.
 	await button.click({ timeout: 3000 });
 	await expect(page.locator('.osd-moon')).toHaveCount(1);
+	await page.locator('.osd-grid-btn').click({ timeout: 3000 });
+	await expect(page.locator('.osd-grid-btn')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a Moon larger than the picture: refitted when the phone turns, gone with Home', async ({ page }) => {

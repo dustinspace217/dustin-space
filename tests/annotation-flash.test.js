@@ -24,59 +24,85 @@ function extract(name) {
 
 /** Build isolated DOM-class and clock state, returning the real toggle functions. */
 function harness() {
-	const classes = new Set(['osd-annotation--hidden']);
+	const classes = new Set(['osd-overlay--hidden']);
+	const grid = new Set(['osd-overlay--hidden']);
+	const classList = set => ({
+		add: name => { set.add(name); },
+		remove: name => { set.delete(name); },
+		toggle: (name, on) => { if (on) set.add(name); else set.delete(name); },
+	});
 	const timers = new Map();
 	let nextTimer = 0;
 	const context = {
 		hasFlashedAnnotations: false, showingObjects: false,
 		activeCategories: { stars: true }, filterChipBar: { hidden: true },
-		gridCanvas: null, objectsBtn: null, flashTimerA: null, flashTimerB: null,
+		gridCanvas: { classList: classList(grid) }, objectsBtn: null, flashTimer: null, OVERLAY_FADE: 700,
+		showingGrid: false, osdGridButton: null, drawGrid: () => {},
 		annotationEls: [{
 			getAttribute: () => 'stars',
-			classList: {
-				add: name => { classes.add(name); },
-				remove: name => { classes.delete(name); },
-				toggle: (name, on) => { if (on) classes.add(name); else classes.delete(name); },
-			},
+			classList: classList(classes),
 		}],
-		showGrid: () => {}, hideGrid: () => {},
 		window: { matchMedia: () => ({ matches: false }) },
 		setTimeout: (callback, delay) => {
-			assert.ok(timers.size < 2, 'flash may have at most two pending timers');
+			assert.ok(timers.size < 1, 'the flash has one timer');
 			timers.set(++nextTimer, { callback, delay });
 			return nextTimer;
 		},
 		clearTimeout: id => { timers.delete(id); },
 	};
 	vm.createContext(context);
-	vm.runInContext(['flashAnnotations', 'toggleObjects', 'applyAnnotationVisibility'].map(extract).join('\n'), context, { timeout: 1000 });
-	return { context, classes, timers };
+	vm.runInContext(['flashAnnotations', 'endFlash', 'toggleObjects', 'toggleGrid', 'applyAnnotationVisibility', 'applyGridVisibility'].map(extract).join('\n'), context, { timeout: 1000 });
+	return { context, classes, grid, timers };
 }
 
-for (const phase of ['reveal', 'fade', 'finished']) {
-	test(`Objects takes control during ${phase} and preserves category selection`, () => {
-		const { context, classes, timers } = harness();
-		context.flashAnnotations({ annotations: [{}] });
-		if (phase !== 'reveal') {
-			const first = timers.get(context.flashTimerA);
-			timers.delete(context.flashTimerA);
-			first.callback();
-		}
-		if (phase === 'finished') {
-			const second = timers.get(context.flashTimerB);
-			timers.delete(context.flashTimerB);
-			second.callback();
-		}
+const HIDDEN = 'osd-overlay--hidden';
+
+/** Let the flash's timer run out. */
+function finish(context, timers) {
+	const timer = timers.get(context.flashTimer);
+	timers.delete(context.flashTimer);
+	timer.callback();
+}
+
+test('the flash shows objects and grid, then hides both', () => {
+	const { context, classes, grid, timers } = harness();
+	context.flashAnnotations({ annotations: [{}], wcs: {} });
+	assert.equal(classes.has(HIDDEN), false);
+	assert.equal(grid.has(HIDDEN), false);
+	finish(context, timers);
+	assert.equal(classes.has(HIDDEN), true);
+	assert.equal(grid.has(HIDDEN), true);
+	assert.equal(context.showingObjects || context.showingGrid, false);
+});
+
+for (const phase of ['reveal', 'finished']) {
+	test(`Objects takes control (${phase}): the grid goes, category selection stays`, () => {
+		const { context, classes, grid, timers } = harness();
+		context.flashAnnotations({ annotations: [{}], wcs: {} });
+		if (phase === 'finished') finish(context, timers);
 		context.toggleObjects();
 		assert.equal(context.showingObjects, true);
 		assert.equal(timers.size, 0, 'automatic flash must stop once the visitor takes control');
-		assert.equal(classes.has('osd-annotation--fade-out'), false);
-		assert.equal(classes.has('osd-annotation--hidden'), false);
+		assert.equal(classes.has(HIDDEN), false);
+		assert.equal(grid.has(HIDDEN), true, 'the grid has its own button');
 		assert.equal(context.filterChipBar.hidden, false);
 		context.activeCategories.stars = false;
 		context.toggleObjects();
 		context.toggleObjects();
-		assert.equal(classes.has('osd-annotation--hidden'), true, 'off/on preserves disabled categories');
-		assert.equal(classes.has('osd-annotation--fade-out'), false);
+		assert.equal(classes.has(HIDDEN), true, 'off/on preserves disabled categories');
+	});
+
+	test(`Sky Grid takes control (${phase}): the objects go`, () => {
+		const { context, classes, grid, timers } = harness();
+		context.flashAnnotations({ annotations: [{}], wcs: {} });
+		if (phase === 'finished') finish(context, timers);
+		context.toggleGrid();
+		assert.equal(context.showingGrid, true);
+		assert.equal(timers.size, 0);
+		assert.equal(grid.has(HIDDEN), false);
+		assert.equal(classes.has(HIDDEN), true);
+		assert.equal(context.filterChipBar.hidden, true);
+		context.toggleGrid();
+		assert.equal(grid.has(HIDDEN), true);
 	});
 }

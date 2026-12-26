@@ -684,7 +684,9 @@
 				// buttons don't appear stuck in their last state after recovery.
 				viewer.addHandler('open-failed', function (event) {
 					// A version the visitor has already left: the one on screen is fine.
-					if (event && event.source && event.source !== lastDzi) return;
+					// OSD's source is a TileSource holding the address, or the address itself.
+					var failed = event && event.source && (event.source.url || event.source);
+					if (typeof failed === 'string' && failed !== lastDzi) return;
 					// Developer-facing detail (which DZI failed and why) goes to the
 					// console — OSD's open-failed event carries .message/.source. The
 					// on-screen text below stays visitor-facing (no R2/upload jargon).

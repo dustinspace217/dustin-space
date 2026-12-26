@@ -195,13 +195,15 @@ function connectToJob(jobId, rejoining) {
 	// connection close: re-enable the form, hide cancel, stop the timer, clear the
 	// active-job state including the sessionStorage marker (so a later reload won't
 	// try to rejoin a job that already ended).
-	function finishJob() {
+	// keepMarker — leave it: the connection is lost, but the job may still run.
+	function finishJob(keepMarker) {
 		es.close();
 		btnPublish.disabled = false;
 		btnCancel.classList.remove('visible');
 		stopElapsedTimer();
 		finishProgressBar();
 		activeJobId = null;
+		if (keepMarker) return;
 		try { sessionStorage.removeItem(ACTIVE_JOB_KEY); } catch (err) {
 			console.warn('[pipeline] sessionStorage unavailable:', err.message);
 		}
@@ -278,7 +280,9 @@ function connectToJob(jobId, rejoining) {
 				const page   = `/gallery/${event.slug}/`;
 				// otherBranch is set when the push went to a branch other than main, the
 				// only one the live site is built from.
-				appendLog('done', unsure
+				appendLog('done', unsure && event.otherBranch
+					? `Done! Image "${event.title}" is saved on this computer. The push to the branch "${event.otherBranch}" is not confirmed, and the live site shows only what is on main.`
+					: unsure
 					? `Done! Image "${event.title}" is saved on this computer. Whether it is online is not confirmed: see the messages above, and check ${page} on the site in a few minutes.`
 					: !online
 					? `Done! Image "${event.title}" is saved on this computer as ${page}, but not pushed.`
@@ -317,9 +321,9 @@ function connectToJob(jobId, rejoining) {
 			// stream, so end here with a verify-before-retry message.
 			// A reload closes the stream too, and must not end the job here: that
 			// would forget it, and the new page could not rejoin. A page that is
-			// going away never gets to the end of this wait.
+			// going away rarely gets to the end of this wait.
 			setTimeout(() => {
-				finishJob();
+				finishJob(!rejoining);      // the message says to reload: that must still find the job
 				statusEl.textContent = rejoining
 					? 'The previous job is no longer available — reload the gallery to confirm whether it published.'
 					: 'Connection lost. Reload the page to verify whether the job finished before retrying.';

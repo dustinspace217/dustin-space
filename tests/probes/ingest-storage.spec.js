@@ -195,6 +195,13 @@ test('@ci ingest: a push that was not confirmed is called neither published nor 
 	}
 });
 
+test('@ci ingest: a push to another branch that was not confirmed does not point to the live site', async ({ page }) => {
+	await openIngest(page, { ...PUBLISHED, pushed: false, pushFailed: true, otherBranch: 'preview/x' });
+	await publish(page);
+	await expect(page.locator('#progress-log .log-done')).toContainText('the live site shows only what is on main');
+	await expect(page.locator('#progress-log .log-done')).not.toContainText('/gallery/');
+});
+
 test('@ci ingest: an image that was not pushed is not called published', async ({ page }) => {
 	await openIngest(page, { ...PUBLISHED, pushed: false });
 	await publish(page);

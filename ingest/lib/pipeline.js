@@ -977,6 +977,10 @@ async function runPipeline(jobId, files, body, deps) {
 			// whichever branch is checked out here.
 			const branch = (await runOrThrow('git', ['-C', PROJECT_ROOT, 'rev-parse', '--abbrev-ref', 'HEAD'], { timeout: 60000 })).trim();
 			const live = branch === 'main';
+			// git refuses this kind of commit in the middle of a merge, and cleaning up
+			// after the refusal would undo a merge the user has already sorted out.
+			const merging = await runOrThrow('git', ['-C', PROJECT_ROOT, 'rev-parse', '-q', '--verify', 'MERGE_HEAD'], { timeout: 60000 }).then(() => true, () => false);
+			if (merging) throw new Error(`A git merge is in progress in ${PROJECT_ROOT}. Finish it first, then publish.`);
 			// The build can see other local-only captures. Check the actual commit's
 			// asset coverage, not disk existence, before selecting the shared JSON.
 			// Hold the same-process gallery mutex through commit so no ingest writer
@@ -984,10 +988,6 @@ async function runPipeline(jobId, files, body, deps) {
 			// the lock; network push and R2 uploads remain outside it.
 			await withImagesMutex(async () => {
 				const tree = await runOrThrow('git', ['-C', PROJECT_ROOT, 'ls-tree', '-r', '--name-only', '-z', 'HEAD', '--', 'src/'], { timeout: 60000 });
-				// The last point where a cancel works: nothing below waits until git add
-				// starts. Stopping after that would leave a staged change or a local
-				// commit, and the next push would publish the commit anyway.
-				if (isCancelled(jobId)) throw new CancelledError();
 				const available = new Set(tree.split('\0'));
 				for (const file of gitFiles) available.add(path.relative(PROJECT_ROOT, file).split(path.sep).join('/'));
 				const missing = new Set();
@@ -1010,6 +1010,8 @@ async function runPipeline(jobId, files, body, deps) {
 				// The file can have been edited by hand since this job saved its image.
 				const records = persisted.flatMap(target => target.variants.flatMap(variant => [variant, ...(variant.revisions || [])]));
 				if (!records.some(record => record.preview_url === `/assets/img/gallery/${filePrefix}-preview.webp`)) {
+					savedEntryMsg = `This job's files are still on this computer: ${[previewPath, preview1200Path, thumbPath].join(', ')}. Delete them before you publish this image again.`
+						+ (dziUrl ? ` Its deep-zoom tiles are still in R2. ${deleteTiles(filePrefix)}` : '');
 					throw new Error(`This image is no longer in ${IMAGES_JSON}. The file was changed while the job ran, so nothing is committed.`);
 				}
 				// A variant or revision would take its parent along. If the parent was
@@ -1022,11 +1024,23 @@ async function runPipeline(jobId, files, body, deps) {
 						throw new Error(`"${slug}"${parent ? `, variant "${variantId}",` : ''} itself was never published from this computer. Publish or remove it first: publishing this would put it online too.`);
 					}
 				}
+				const readHead = async () => (await runOrThrow('git', ['-C', PROJECT_ROOT, 'rev-parse', 'HEAD'], { timeout: 60000 })).trim();
+				const headBefore = await readHead();
+				// The last point where a cancel works: nothing below waits until git add
+				// starts. Stopping after that would leave a staged change or a local
+				// commit, and the next push would publish the commit anyway.
+				if (isCancelled(jobId)) throw new CancelledError();
 				try {
 					await runOrThrow('git', ['-C', PROJECT_ROOT, 'add', ...gitFiles], { timeout: 60000 });
 					// Explicit paths keep unrelated staged work out of this publish commit.
 					await runOrThrow('git', ['-C', PROJECT_ROOT, 'commit', '-F', msgFile, '--', ...gitFiles], { timeout: 60000 });
 				} catch (commitErr) {
+					// git can report an error after the commit is made, for example when the
+					// disk is full or its own clean-up runs into the time limit.
+					if (await readHead().catch(() => headBefore) !== headBefore) {
+						savedEntryMsg = `The image is committed on this computer but was not pushed, because git reported a problem afterwards. The next image you publish takes it along, or run "git -C ${PROJECT_ROOT} push".`;
+						throw commitErr;
+					}
 					// What stays staged would go out with the next ordinary commit. This
 					// changes no file, only what git has set aside.
 					const unstage = ['-C', PROJECT_ROOT, 'reset', '-q', '--', ...gitFiles];
@@ -1044,6 +1058,7 @@ async function runPipeline(jobId, files, body, deps) {
 			// limit may still have reached GitHub.
 			outcome = 'the image is committed on this computer and the push failed, so the next publish or "git push" will '
 				+ (live ? 'put it online' : `send it to the branch "${branch}", not to the live site`);
+			if (!live) otherBranch = branch;
 			// Local-only writes cannot change HEAD, and another ingest publisher
 			// must pass the same completeness guard. A slow push need not block them.
 			try {
@@ -1054,7 +1069,6 @@ async function runPipeline(jobId, files, body, deps) {
 				} });
 				ok('Pushed to GitHub');
 				pushed = true;
-				if (!live) otherBranch = branch;
 				outcome = live ? 'the image was pushed and will go live' : `the image was pushed to the branch "${branch}", not to the live site`;
 			} catch (pushErr) {
 				// The commit succeeded but the push failed — images.json is already

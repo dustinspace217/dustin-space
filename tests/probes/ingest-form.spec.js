@@ -87,20 +87,24 @@ test('@ci ingest form: the next picture, typed while a job runs, is left alone',
 	await expect(page.locator('#f-date')).toHaveValue('2026-12-10');
 });
 
-test('@ci ingest form: a reload during a job does not take the next picture for the old one', async ({ page }) => {
+test('@ci ingest form: after a reload during a job, only what was sent is emptied', async ({ page }) => {
 	let finish;
 	const posted = await open(page, new Promise((r) => { finish = r; }));
 	await page.locator('#f-title').fill('Test');
 	await page.locator('[name="jpg"]').setInputFiles(file('a.jpg'));
 	await page.locator('#f-distance').fill('11 million');
+	await page.locator('#f-acquired').fill('2026-12-20');
 	await page.locator('button[type="submit"]').first().click();
 	await expect.poll(() => posted.length).toBe(1);
 	await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).length)).toBeGreaterThan(1);
 	await page.reload();
 	await expect(page.locator('#publish-status')).toContainText('Reconnecting');
+	// A browser may bring back what was in the form: the old picture's last night,
+	// and a distance already typed for the next one.
+	await page.locator('#f-acquired').fill('2026-12-20');
 	await page.locator('#f-distance').fill('6,000');
 	finish();
-	await expect(page.locator('#publish-status')).toContainText('Published');
+	await expect(page.locator('#f-acquired')).toHaveValue('');
 	await expect(page.locator('#f-distance')).toHaveValue('6,000');
 });
 

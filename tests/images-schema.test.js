@@ -162,6 +162,14 @@ test('validator accepts the consistent pairs the cross-field rule must not over-
 	validator.assertValidImages(ok2);
 });
 
+test('validator rejects an acquired date that is not YYYY-MM-DD', () => {
+	const bad = minimalValid();
+	bad[0].variants[0].acquired = 'August 5, 2024';
+	assert.throws(() => validator.assertValidImages(bad), /acquired/);
+	bad[0].variants[0].acquired = '2024-08-05';
+	assert.doesNotThrow(() => validator.assertValidImages(bad));
+});
+
 test('validator rejects an out-of-enum annotations_status', () => {
 	const bad = minimalValid();
 	bad[0].variants[0].annotations_status = 'definitely-not-a-status';

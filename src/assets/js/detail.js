@@ -151,9 +151,10 @@
 		var objectsBtn = null;
 		var osdObjectsButton = null;
 
-		// Moon-to-scale overlay. moonEl is set only while it shows. The other two
-		// are set only while a Moon larger than the picture shows: OSD's zoom-out
-		// floor to restore afterwards, and the zoom that fits the whole Moon.
+		// Moon-to-scale overlay. moonEl is set only while it shows.
+		// moonOldMinZoom is set only while the Moon needs the view further out
+		// than the fitted picture: it is OSD's zoom-out floor, to restore
+		// afterwards. moonFitZoom, read only then, is the zoom that fits the Moon.
 		var osdMoonButton  = null;
 		var moonEl         = null;
 		var moonFitZoom    = null;
@@ -1573,9 +1574,10 @@
 		 * showMoon — lay a translucent Moon over the picture, at its scale.
 		 *
 		 * It goes to the middle of what the visitor is looking at, and the view
-		 * stays where it is. Only where the Moon is larger than the picture
-		 * (Tarantula, Whirlpool) does the view zoom out, because a Moon filling
-		 * the whole screen shows no size at all.
+		 * stays where it is. The view moves only when the Moon and its label do
+		 * not fit on the screen: the Moon is larger than the picture (Tarantula,
+		 * Whirlpool), or the visitor is zoomed in close. A Moon that fills the
+		 * whole screen is a gray wash and shows no size at all.
 		 *
 		 * All numbers are OSD viewport units: the picture is 1 wide.
 		 *
@@ -1585,14 +1587,22 @@
 			var item = viewer && viewer.world.getItemAt(0);
 			if (!item || !activeVariant) return;             // tiles are still opening
 
-			var pic  = item.getBounds();
-			var size = DSWcs.moonWidthFrac(activeVariant.sky.fovW) * pic.width;
-			var fits = size <= Math.min(pic.width, pic.height);
-			var mid  = fits ? viewer.viewport.getCenter() : pic.getCenter();
+			var pic   = item.getBounds();
+			var view  = viewer.viewport.getBounds();
+			var pixel = view.width / viewer.viewport.getContainerSize().x;
+			var size  = DSWcs.moonWidthFrac(activeVariant.sky.fovW) * pic.width;
+			var large = size > Math.min(pic.width, pic.height);
+			// OSD lets the picture be dragged half out of view, so the middle of
+			// the view can be off the picture: keep the Moon's center on it.
+			var look  = viewer.viewport.getCenter();
+			var mid   = large ? pic.getCenter() : new OpenSeadragon.Point(
+				Math.min(Math.max(look.x, pic.x), pic.x + pic.width),
+				Math.min(Math.max(look.y, pic.y), pic.y + pic.height)
+			);
 			var place = new OpenSeadragon.Rect(mid.x - size / 2, mid.y - size / 2, size, size);
 
 			moonEl = document.createElement('div');
-			moonEl.className = fits ? 'osd-moon' : 'osd-moon osd-moon--large';
+			moonEl.className = large ? 'osd-moon osd-moon--large' : 'osd-moon';
 			moonEl.setAttribute('role', 'img');
 			moonEl.setAttribute('aria-label', 'The Moon at the same scale, laid over the picture');
 			var label = document.createElement('span');
@@ -1605,33 +1615,40 @@
 			viewer.addOverlay({ element: moonEl, location: place });
 			osdMoonButton.element.setAttribute('aria-pressed', 'true');
 			osdMoonButton.element.classList.add('osd-moon-btn--active');
-			if (fits) return;
+
+			// The label hangs under the Moon at a fixed size, about 43 screen
+			// pixels, whatever the zoom.
+			if (!large && size <= view.width && size + 2 * 45 * pixel <= view.height) return;
 
 			// need = how wide the view must be to hold a box.
 			var aspect = viewer.viewport.getAspectRatio();
 			var need = function (box) { return Math.max(box.width, box.height * aspect); };
-			// Room around the Moon. Its label hangs under it at a fixed size,
-			// about 43 screen pixels, whatever the zoom. Asking for 70 leaves at
-			// least that much on any viewer over 220 pixels tall: the room itself
-			// makes the view zoom out further, which shrinks it.
-			var frame = pic.union(place);
-			var pixel = need(frame) / viewer.viewport.getContainerSize().x;
+			// Room around the Moon, and around the picture too if that is inside
+			// it. Asking for 70 pixels leaves the label its 43 on any viewer over
+			// 220 pixels tall: the room itself makes the view zoom out further,
+			// which shrinks it.
+			var frame = large ? pic.union(place) : place;
+			pixel = need(frame) / viewer.viewport.getContainerSize().x;
 			var pad = Math.max(0.06 * Math.max(frame.width, frame.height), 70 * pixel);
 			frame = new OpenSeadragon.Rect(frame.x - pad, frame.y - pad, frame.width + 2 * pad, frame.height + 2 * pad);
 
-			// OSD stops zooming out at 0.9 of the home view, and would spring back
-			// to that on the next scroll. Lower the floor just enough for this box;
-			// clearMoon puts it back.
-			moonOldMinZoom = viewer.viewport.minZoomImageRatio;
-			moonFitZoom = 1 / need(frame);
-			viewer.viewport.minZoomImageRatio = Math.min(moonOldMinZoom, 0.95 * moonFitZoom / viewer.viewport.getHomeZoom());
+			var fit  = 1 / need(frame);
+			var home = viewer.viewport.getHomeZoom();
+			if (fit < home) {
+				// OSD stops zooming out at 0.9 of the home view, and would spring
+				// back to that on the next scroll. Lower the floor just enough for
+				// this box; clearMoon puts it back.
+				moonFitZoom = fit;
+				moonOldMinZoom = viewer.viewport.minZoomImageRatio;
+				viewer.viewport.minZoomImageRatio = Math.min(moonOldMinZoom, 0.95 * fit / home);
+			}
 			if (!keepView) viewer.viewport.fitBounds(frame);
 		}
 
 		/**
-		 * watchMoon — keep a Moon larger than the picture right when the view
-		 * changes under it. Called once per viewer, right after it is created.
-		 * A Moon that fits needs none of this: it is fixed to the picture.
+		 * watchMoon — keep a Moon that needs the view zoomed out right when that
+		 * view changes. Called once per viewer, right after it is created. Any
+		 * other Moon needs none of this: it is fixed to the picture.
 		 */
 		function watchMoon() {
 			// OSD's Home button fits the picture, which would leave the visitor

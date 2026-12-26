@@ -1822,15 +1822,16 @@ p + p {
 }
 
 /* The disc is its own layer so that only it is see-through, not the label.
-   The mask fades its edge: a soft Moon over the picture, not a sticker. */
+   The mask softens its edge. It starts late, because the edge of the box is
+   the edge of the Moon and an earlier fade makes it look smaller than it is. */
 .osd-moon::before {
 	content: '';
 	position: absolute;
 	inset: 0;
 	background: url('/assets/img/moon.webp') center / 100% 100% no-repeat;
 	opacity: 0.5;
-	-webkit-mask-image: radial-gradient(closest-side, #000 86%, transparent 100%);
-	mask-image: radial-gradient(closest-side, #000 86%, transparent 100%);
+	-webkit-mask-image: radial-gradient(closest-side, #000 94%, transparent 100%);
+	mask-image: radial-gradient(closest-side, #000 94%, transparent 100%);
 }
 
 /* Larger than the picture, it covers all of it: fainter, or a small galaxy
@@ -1859,7 +1860,7 @@ p + p {
 .osd-moon-label small {
 	display: block;
 	font-size: 0.6875rem;
-	color: rgba(255, 255, 255, 0.65);
+	color: rgba(255, 255, 255, 0.85);
 }
 
 /* Small circle marking the annotation point */

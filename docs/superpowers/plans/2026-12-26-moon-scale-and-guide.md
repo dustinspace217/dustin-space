@@ -24,9 +24,9 @@ Blocked: nothing; the merge to main (which publishes) waits for Dustin
 - Guide: a text-only page. Rejected: the point is seeing one frame become the picture.
 
 ## Changed from the plan
-- Dustin, after the first preview: "can we make it an overlay? Right now it shoves the image up. I'd kind of like a translucent, soft moon layered over the image." So the Moon lies over the middle of the view and the picture stays put; only for Tarantula and Whirlpool, where the Moon is larger than the picture, does the view zoom out.
+- Dustin, after the first preview: "can we make it an overlay? Right now it shoves the image up. I'd kind of like a translucent, soft moon layered over the image." So the Moon lies over the middle of the view and the picture stays put; the view moves only when the Moon does not fit on the screen (Tarantula, Whirlpool, or a visitor zoomed in close).
 - Dustin, on the guide: "Can we soften the prose, and make it sound more natural?" Rewritten in the register of the plainer gear page.
-- The Veil's exposure table follows the final picture (PixInsight project "Veil 5", saved the day the final was exported): Ha 38, OIII 38, SII 43, L 7, R G B 3 each, all 300 s. The 120 s frames are not in it. Its date is the last night of capture and says "Acquired" (new optional field date_acquired), as does M101's, now in local time (29 May).
+- The Veil's exposure table follows the final picture (PixInsight project "Veil 5", saved the day the final was exported): Ha 38, OIII 38, SII 43, L 7, R G B 3 each, all 300 s. The 120 s frames are not in it. A new optional field, `acquired`, holds the last night of capture, and pages show it as "Acquired"; `date` stays the finish date, so the gallery order does not change. Used for the Veil and M101 (29 May local time; finished 2 July 2024, from the final file).
 - No dragging (scope check).
 - Found on the way and fixed here, both older than this branch: a revision that failed to load left a blank viewer without a message, and reopening an image on a phone showed it at 155%.
 - The zoom readout shows the target zoom, and the toolbar does not fade under keyboard focus: the Moon button made both visible.

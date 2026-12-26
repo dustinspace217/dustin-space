@@ -91,7 +91,7 @@
 		<div class="card-meta">
 			{# formatExposure sums acquisition.filters minutes; guard null acquisition. #}
 			<span>{{ pv.acquisition.filters | formatExposure if pv.acquisition else "—" }}</span>
-			<span>{% if pv.date_acquired %}Acquired {% endif %}{{ pv.date | readableDate }}</span>
+			<span>{% if pv.acquired %}Acquired {{ pv.acquired | readableDate }}{% else %}{{ pv.date | readableDate }}{% endif %}</span>
 		</div>
 	</div>
 

@@ -11,11 +11,11 @@ People sometimes ask how these pictures are made, so here's the process, using t
 <figcaption>The finished picture of the Veil Nebula.</figcaption>
 </figure>
 
-The Veil is the remains of a star that exploded about 10,000 years ago. It takes up a lot of sky, and this picture is about seven full Moons wide, but it's much too faint to see with your eyes alone. I photographed it with a small one, with a 70 mm (2.8 inch) lens. For something this faint, the total exposure time matters more than the size of the telescope.
+The Veil is the remains of a star that exploded about 10,000 years ago. It takes up a lot of sky, and this picture is about seven full Moons wide, but it's much too faint to see with your eyes alone. I photographed it with a small telescope that has a 70 mm (2.8 inch) lens. With something this faint, what helps most is a long total exposure.
 
 ## 1. Taking the frames
 
-The sky appears to turn because the Earth is turning, so the telescope sits on a motorized mount that turns with it. A second, smaller camera watches the stars and corrects the mount when it drifts. That keeps everything lined up well enough to leave the shutter open for five minutes at a time.
+The sky appears to turn because the Earth is turning, so the telescope sits on a motorized mount that follows the sky. A second, smaller camera watches the stars and corrects the mount when it drifts. That keeps everything lined up well enough to leave the shutter open for five minutes at a time.
 
 This is one of those five-minute frames, the way the camera saved it:
 

@@ -229,6 +229,24 @@
 		return sign + d + '°' + mPad + '′';
 	}
 
+	// The Moon's mean width as seen from Earth, 31.1 arcminutes. The real one
+	// swings between about 29.4 and 33.5 as its distance changes.
+	var MOON_WIDTH_DEG = 31.1 / 60;
+
+	/**
+	 * moonWidthFrac — how wide the Moon would be, in picture widths.
+	 *
+	 * @param {number} fovW - the picture's width on the sky in degrees: sky.fovW
+	 *                        from the page data, which the fieldOfView filter
+	 *                        (lib/filters.js) takes from the plate solution, or
+	 *                        from the stored width where there is none
+	 * @returns {number|null} 0.14 means about seven Moons fit across; null when
+	 *                        the width is unknown
+	 */
+	function moonWidthFrac(fovW) {
+		return fovW > 0 ? MOON_WIDTH_DEG / fovW : null;
+	}
+
 	return {
 		precomputeWcs:  precomputeWcs,
 		skyToPixelFrac: skyToPixelFrac,
@@ -238,5 +256,6 @@
 		formatDec:      formatDec,
 		formatRaShort:  formatRaShort,
 		formatDecShort: formatDecShort,
+		moonWidthFrac:  moonWidthFrac,
 	};
 }));

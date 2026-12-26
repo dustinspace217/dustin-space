@@ -20,6 +20,15 @@ test('isLive: under max(20 min, 3×exposure) is live; 20-minute subs get a 60-mi
 	assert.equal(L.isLive(status({ updatedAt: 'garbage' }), T0), false);
 });
 
+test('isRecent: true for 24 hours after the newest frame, false after; never for an unreadable time', () => {
+	const DAY = 24 * 3600000;
+	assert.equal(L.isRecent(status(), T0), true);
+	assert.equal(L.isRecent(status(), T0 + DAY), true);
+	assert.equal(L.isRecent(status(), T0 + DAY + 1), false);
+	assert.equal(L.isRecent(status({ updatedAt: 'garbage' }), T0), false);
+	assert.equal(L.isRecent(null, T0), false);
+});
+
 test('nextFetchDelayMs: nextFrameExpectedAt wins when in the future (+20 s), never under the floor', () => {
 	const s = status({ nextFrameExpectedAt: '2026-09-02T09:15:15.000Z' });
 	assert.equal(L.nextFetchDelayMs(s, T0), 5 * 60000 + 15000 + 20000);

@@ -270,7 +270,7 @@ layout: "layouts/base.njk"
 			#}
 			{% if not isMulti %}
 			<div class="image-date">
-				{{ pv.date | readableDate }}
+				{% if pv.acquired %}Acquired {{ pv.acquired | readableDate }}{% else %}{{ pv.date | readableDate }}{% endif %}
 				{% if pv.equipment %} &mdash; {{ pv.equipment.location }}{% endif %}
 			</div>
 			{% endif %}
@@ -483,7 +483,7 @@ layout: "layouts/base.njk"
 
 			<!-- Date and location — per-variant for multi-variant targets -->
 			<div class="image-date variant-date">
-				{{ variant.date | readableDate }}
+				{% if variant.acquired %}Acquired {{ variant.acquired | readableDate }}{% else %}{{ variant.date | readableDate }}{% endif %}
 				{% if variant.equipment %} &mdash; {{ variant.equipment.location }}{% endif %}
 			</div>
 			{% else %}

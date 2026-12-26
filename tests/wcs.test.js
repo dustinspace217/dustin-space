@@ -190,3 +190,11 @@ test('pickGridSpacing: ~10 lines across a 1° range picks 10 arcmin', () => {
 test('pickGridSpacing: enormous range clamps to the coarsest step (10°)', () => {
 	assert.ok(Math.abs(DSWcs.pickGridSpacing(1000) - 600 / 60) < 1e-12);
 });
+
+// ── The Moon's size ──────────────────────────────────────────────────────────
+
+test('moonWidthFrac: 31.1 arcminutes over the field width; null when that is unknown', () => {
+	assert.ok(Math.abs(DSWcs.moonWidthFrac(31.1 / 60) - 1) < 1e-9);
+	assert.ok(Math.abs(DSWcs.moonWidthFrac(3.77) - 0.13749) < 1e-5);   // Veil: 7.3 Moons
+	for (const unknown of [null, undefined, 0, NaN]) assert.equal(DSWcs.moonWidthFrac(unknown), null);
+});

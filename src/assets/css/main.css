@@ -1799,7 +1799,8 @@ p + p {
    element purely for the "active" state when annotations are visible.
    The wrapper is appended to viewer.buttons.element (the native
    ButtonGroup) so it sits inline with zoom-in / zoom-out / home. */
-.osd-objects-btn {
+.osd-objects-btn,
+.osd-moon-btn {
 	/* OSD sets display:inline-block and position:relative on its
 	   Button wrappers — no need to override those. */
 	cursor: pointer;
@@ -1808,8 +1809,58 @@ p + p {
 /* Active state: warm-orange tint matching OSD's native hover palette.
    Sepia converts the grayscale sphere to warm tones; saturate boosts
    the colour; slight negative hue-rotate keeps it orange (not amber). */
-.osd-objects-btn--active {
+.osd-objects-btn--active,
+.osd-moon-btn--active {
 	filter: sepia(1) saturate(2.5) hue-rotate(350deg) brightness(1.05);
+}
+
+/* The Moon at the picture's scale (detail.js, showMoon). OSD sizes this
+   element in image units, so it grows and shrinks with the zoom.
+   Picture: NASA/GSFC/Arizona State University, PIA14011. */
+.osd-moon {
+	pointer-events: none;
+}
+
+/* The disc is its own layer so that only it is see-through, not the label.
+   The mask softens its edge. It starts late, because the edge of the box is
+   the edge of the Moon and an earlier fade makes it look smaller than it is. */
+.osd-moon::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: url('/assets/img/moon.webp') center / 100% 100% no-repeat;
+	opacity: 0.5;
+	-webkit-mask-image: radial-gradient(closest-side, #000 94%, transparent 100%);
+	mask-image: radial-gradient(closest-side, #000 94%, transparent 100%);
+}
+
+/* Larger than the picture, it covers all of it: fainter, or a small galaxy
+   disappears behind it. */
+.osd-moon--large::before {
+	opacity: 0.28;
+}
+
+.osd-moon-label {
+	position: absolute;
+	top: calc(100% + 8px);
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 1px 6px;
+	white-space: nowrap;
+	text-align: center;
+	font-size: 0.8125rem;
+	line-height: 1.35;
+	color: rgba(255, 255, 255, 0.9);
+	/* It sits on the picture, which can be bright. */
+	background: rgba(0, 0, 0, 0.6);
+	border-radius: var(--radius-sm);
+	text-shadow: 0 1px 3px #000;
+}
+
+.osd-moon-label small {
+	display: block;
+	font-size: 0.6875rem;
+	color: rgba(255, 255, 255, 0.85);
 }
 
 /* Small circle marking the annotation point */
@@ -2011,15 +2062,16 @@ p + p {
 .osd-filter-chips {
 	position: absolute;
 	/* Anchored inside #osd-viewer (position:relative — detail.js appends
-	   the bar there). The native button group renders at top-left 0,0,
-	   140px wide × 43px tall (measured 2026-08-07); left:148px starts the
-	   bar one gap after the buttons, top:3px centers the 37px-tall bar
-	   against the 43px button row. max-width leaves the bar its remaining
-	   row width so overflow chips wrap below rather than clipping on
-	   narrow screens. */
+	   the bar there). The button group renders at top-left 0,0: five
+	   buttons of 35px (zoom in, zoom out, home, Objects, Moon), 43px tall.
+	   left:183px starts the bar one gap after them. ADDING A BUTTON means
+	   moving this, because the bar covers whatever it overlaps. top:3px
+	   centers the 37px-tall bar against the 43px button row. max-width
+	   leaves the bar its remaining row width, so overflow chips wrap below
+	   rather than clipping on narrow screens. */
 	top: 3px;
-	left: 148px;
-	max-width: calc(100% - 156px);
+	left: 183px;
+	max-width: calc(100% - 191px);
 	z-index: 10;
 	display: flex;
 	flex-wrap: wrap;
@@ -4132,6 +4184,54 @@ p + p {
 /* Italic text (used for notes/caveats in guides) */
 .prose em {
 	color: var(--text-muted);
+}
+
+/* The site's links carry no underline. Inside running text that leaves only
+   color to tell them apart, which not everyone can see. */
+.prose a {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+/* Pictures in a guide. .guide-pair and .guide-trio set figures side by side
+   for comparison, and reach past the text column where there is room: the
+   difference between two frames is easier to see large. On a phone they stack. */
+.guide-figure {
+	margin: var(--space-8) 0;
+}
+
+.guide-figure img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: var(--radius-sm);
+	/* A raw frame is almost black; without an edge it vanishes into the page. */
+	outline: 1px solid var(--border-subtle);
+}
+
+.guide-figure figcaption {
+	margin-top: var(--space-3);
+	font-size: 0.9375rem;
+	line-height: 1.6;
+	color: var(--text-muted);
+}
+
+.guide-pair,
+.guide-trio {
+	display: grid;
+	gap: 0 var(--space-4);
+}
+
+@media (min-width: 1000px) {
+	.guide-pair,
+	.guide-trio {
+		width: min(1100px, 100vw - 6rem);
+		margin-left: 50%;
+		transform: translateX(-50%);
+	}
+
+	.guide-pair { grid-template-columns: 1fr 1fr; }
+	.guide-trio { grid-template-columns: 1fr 1fr 1fr; }
 }
 
 /* Strong text */

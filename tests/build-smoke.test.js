@@ -237,7 +237,8 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 				`gallery/${img.slug}/: contributor in the structured data`);
 
 			// A picture with a plate solution shows its field of view, with or without
-			// exposure rows (M101 and Tarantula have none). Multi-variant pages show it
+			// exposure rows. (Every published picture has rows since 2026-12-26, so
+			// "without" is no longer exercised here.) Multi-variant pages show it
 			// elsewhere, so only single-variant pages are checked.
 			if (img.variants.length === 1 && hpv.wcs) {
 				assert.match(html, /class="stat-value">\d+&#39; × \d+&#39;<\/span>\s*<span class="stat-label">Field of View/,

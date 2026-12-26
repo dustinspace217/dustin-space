@@ -686,13 +686,14 @@
 		"catalogs": [],
 		"featured": true,
 		"astrobin_id": "d9vpf4",
-		"description": "About 10,000 years ago, a massive star in the constellation Cygnus exploded. The shock wave from that detonation is still expanding — a shell of superheated gas roughly 130 light-years across, racing outward at over 600,000 km/h. The Veil Nebula is what that shock wave looks like today, 2,400 light-years from where you’re sitting.\n\nThis wide-field image spans nearly 4 degrees of sky — about 8 times the width of the full Moon — capturing both the Eastern and Western Veil arcs in a single frame. The red filaments are hydrogen, heated and swept up by the expanding blast wave. The steel-blue threads are oxygen, glowing at a different wavelength. Neither is visible to the naked eye; each required hours of dedicated exposure through narrowband filters to reveal.",
+		"description": "About 10,000 years ago, a massive star in the constellation Cygnus exploded. The shock wave from that detonation is still expanding — a shell of superheated gas roughly 130 light-years across, racing outward at over 600,000 km/h. The Veil Nebula is what that shock wave looks like today, 2,400 light-years from where you’re sitting.\n\nThis wide-field image spans nearly 4 degrees of sky — about 7 times the width of the full Moon — capturing both the Eastern and Western Veil arcs in a single frame. The red filaments are hydrogen, heated and swept up by the expanding blast wave. The steel-blue threads are oxygen, glowing at a different wavelength. Neither is visible to the naked eye; each required hours of dedicated exposure through narrowband filters to reveal.",
 		"variants": [
 			{
 				"id": "default",
 				"label": null,
 				"primary": true,
 				"date": "2025-02-28",
+				"acquired": "2024-08-05",
 				"thumbnail": "/assets/img/gallery/veil-nebula-thumb.webp",
 				"preview_url": "/assets/img/gallery/veil-nebula-preview.webp",
 				"preview_1200_url": "/assets/img/gallery/veil-nebula-preview-1200.webp",
@@ -786,38 +787,38 @@
 					"filters": [
 						{
 							"name": "Hα",
-							"frames": 56,
-							"minutes": 280
+							"frames": 38,
+							"minutes": 190
 						},
 						{
 							"name": "OIII",
-							"frames": 40,
-							"minutes": 200
+							"frames": 38,
+							"minutes": 190
 						},
 						{
 							"name": "SII",
-							"frames": 16,
-							"minutes": 80
+							"frames": 43,
+							"minutes": 215
 						},
 						{
 							"name": "L",
-							"frames": 36,
-							"minutes": 30
+							"frames": 7,
+							"minutes": 35
 						},
 						{
 							"name": "R",
-							"frames": 36,
-							"minutes": 30
+							"frames": 3,
+							"minutes": 15
 						},
 						{
 							"name": "G",
-							"frames": 36,
-							"minutes": 30
+							"frames": 3,
+							"minutes": 15
 						},
 						{
 							"name": "B",
-							"frames": 36,
-							"minutes": 30
+							"frames": 3,
+							"minutes": 15
 						}
 					]
 				},
@@ -1468,7 +1469,8 @@
 				"id": "default",
 				"label": null,
 				"primary": true,
-				"date": "2024-04-15",
+				"date": "2024-07-02",
+				"acquired": "2024-05-29",
 				"thumbnail": "/assets/img/gallery/m101-pinwheel-galaxy-thumb.webp",
 				"preview_url": "/assets/img/gallery/m101-pinwheel-galaxy-preview.webp",
 				"preview_1200_url": "/assets/img/gallery/m101-pinwheel-galaxy-preview-1200.webp",
@@ -1611,7 +1613,28 @@
 					"software": "PixInsight, Adobe Photoshop"
 				},
 				"acquisition": {
-					"filters": []
+					"filters": [
+						{
+							"name": "L",
+							"frames": 149,
+							"minutes": 745
+						},
+						{
+							"name": "R",
+							"frames": 43,
+							"minutes": 215
+						},
+						{
+							"name": "G",
+							"frames": 38,
+							"minutes": 190
+						},
+						{
+							"name": "B",
+							"frames": 70,
+							"minutes": 700
+						}
+					]
 				},
 				"sky": {
 					"ra": "14h 03m 00s",
@@ -1728,7 +1751,43 @@
 					"software": "PixInsight"
 				},
 				"acquisition": {
-					"filters": []
+					"filters": [
+						{
+							"name": "L",
+							"frames": 3,
+							"minutes": 6
+						},
+						{
+							"name": "R",
+							"frames": 2,
+							"minutes": 4
+						},
+						{
+							"name": "G",
+							"frames": 3,
+							"minutes": 6
+						},
+						{
+							"name": "B",
+							"frames": 3,
+							"minutes": 7
+						},
+						{
+							"name": "Hα",
+							"frames": 3,
+							"minutes": 12
+						},
+						{
+							"name": "OIII",
+							"frames": 4,
+							"minutes": 16
+						},
+						{
+							"name": "SII",
+							"frames": 3,
+							"minutes": 12
+						}
+					]
 				},
 				"sky": {
 					"ra": "05h 38m 00s",

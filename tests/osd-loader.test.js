@@ -166,6 +166,8 @@ function harness(cfg, outcomes) {
 		} },
 		activeVariant: null, lastTrigger: null, activeRevision: null,
 		lightbox: { hidden: true },
+		// Counts focus() calls: a failed open must land focus inside the dialog.
+		closeBtn: { focused: 0, focus() { this.focused += 1; } },
 		annotBtn: null, showingAnnotated: false, showingObjects: false,
 		viewer: null,
 		renderFilmstrip: () => {}, updateUrlState: () => {},
@@ -295,6 +297,7 @@ test('a failed load shows the notice after ONE fetch; the next click fetches aga
 	assert.equal(notices(container).length, 1);
 	assert.match(container.children[0].textContent, /failed to load/);
 	assert.equal(context.osdLoadPromise, null, 'the failed attempt is not kept');
+	assert.equal(context.closeBtn.focused, 1, 'focus lands on Close, inside the dialog');
 	assert.equal(constructed.length, 0);
 
 	context.openLightbox('v1', trigger);

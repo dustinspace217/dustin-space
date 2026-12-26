@@ -151,6 +151,15 @@
 		var objectsBtn = null;
 		var osdObjectsButton = null;
 
+		// Moon-to-scale overlay. moonEl is set only while it shows.
+		// moonOldMinZoom is set only while the Moon needs the view further out
+		// than the fitted picture: it is OSD's zoom-out floor, to restore
+		// afterwards. moonFitZoom, read only then, is the zoom that fits the Moon.
+		var osdMoonButton  = null;
+		var moonEl         = null;
+		var moonFitZoom    = null;
+		var moonOldMinZoom = null;
+
 		// Revision filmstrip containers — rendered in image.njk, populated by JS
 		var revisionStrip = document.getElementById('revision-strip');
 		var revisionNote  = document.getElementById('revision-note');
@@ -160,7 +169,8 @@
 
 		if (!lightbox || !triggers.length) return;
 
-		// OSD instance — created once on first open, reused on subsequent opens
+		// OSD instance — created on each open, destroyed on close; revision
+		// switches while it is open reuse it
 		var viewer = null;
 
 		// ── OSD script loader (council D5, issue #125) ──────────────────────
@@ -465,8 +475,12 @@
 			// cursor and the zoom hint off it.
 			if (typeof OpenSeadragon === 'undefined' && !afterLoad) {
 				if (triggerEl) triggerEl.setAttribute('aria-busy', 'true');
+				// A retry from inside the open lightbox: if the visitor closes it
+				// while the script loads, it must not come back by itself.
+				var wasOpen = !lightbox.hidden;
 				var reopen = function () {
 					if (triggerEl) triggerEl.removeAttribute('aria-busy');
+					if (wasOpen && lightbox.hidden) return;
 					openLightbox(variantId, triggerEl, revisionId, true);
 				};
 				loadOsd().then(reopen, reopen);
@@ -564,6 +578,9 @@
 					// shared promise (loadOsd), so the next click downloads again.
 					// A genuine SRI mismatch is simply blocked again on each retry,
 					// same as the refresh the notice asks for.
+					// Focus as on a good open: on a retry, the button that had it
+					// was just rebuilt with the revision strip.
+					if (closeBtn) closeBtn.focus();
 					return;
 				}
 
@@ -643,16 +660,19 @@
 					maxImageCacheCount: 150,
 				});
 
-				// Block right-click save on the canvas
-				document.getElementById('osd-viewer').addEventListener('contextmenu', function (e) {
+				// Block right-click save on the canvas. A property and not
+				// addEventListener: this box outlives the viewers, and listeners
+				// would pile up on it with every opening.
+				document.getElementById('osd-viewer').oncontextmenu = function (e) {
 					e.preventDefault();
-				});
+				};
 
 				// ── Coordinate readout + zoom indicator ─────────────────────
 				// Shows RA/Dec of the cursor position and zoom percentage in a
 				// small overlay at the bottom-left of the lightbox. Only active
 				// when the variant has sky data (raDeg, decDeg, fovW, fovH).
 				setupCoordOverlay();
+				watchMoon();
 
 				// Tile load error — reset viewer so the next openLightbox() call
 				// reinitialises OSD. Also reset annotation/toggle state so the
@@ -691,11 +711,14 @@
 					if (firstOpenToken !== openToken || !viewer) return;
 					addAnnotations(variant);
 					setupObjectsButton(variant);
+					setupMoonButton(variant);
 					flashAnnotations(variant);
 				});
 
 			} else {
-				// ── Subsequent open: swap tile source (token-guarded) ─────────
+				// ── Viewer already up: swap tile source (token-guarded) ───────
+				// Rare, since closing destroys it: two clicks queued on one
+				// script load, for example.
 				// swapTileSource clears the previous overlays, opens dziToOpen
 				// (which accounts for the active revision), and rebuilds overlays
 				// once ready — only if no newer swap superseded this one. (W4)
@@ -733,6 +756,7 @@
 						// has no rebuild handler: the annotated DZI carries baked-in
 						// labels, so no overlay re-add is wanted here. (W4)
 						++openToken;
+						clearMoon();   // OSD drops overlays on open(); keep our state in step
 						viewer.open(showingAnnotated ? annotDzi : cleanDzi);
 						annotBtn.textContent = showingAnnotated ? 'Hide Annotations' : 'Show Annotations';
 						annotBtn.setAttribute('aria-pressed', showingAnnotated ? 'true' : 'false');
@@ -776,6 +800,7 @@
 				if (token !== openToken || !viewer) return;
 				addAnnotations(variant);
 				setupObjectsButton(variant);
+				setupMoonButton(variant);
 				if (flash) flashAnnotations(variant);
 			});
 		}
@@ -783,8 +808,9 @@
 		/**
 		 * destroyViewer — full teardown of the OSD viewer and everything attached
 		 * to it, so a later reopen rebuilds cleanly instead of stacking a second
-		 * tracker / grid-handler / toolbar-button set on the survivors. Called from
-		 * the open-failed recovery path (where OSD is unusable and must be rebuilt).
+		 * tracker / grid-handler / toolbar-button set on the survivors. Called on
+		 * every close, and from the open-failed recovery path (where OSD is
+		 * unusable and must be rebuilt).
 		 *
 		 * Order matters: tear down the things that reference the viewer while it is
 		 * still alive (tracker, grid handlers, overlays), THEN destroy the viewer,
@@ -818,19 +844,31 @@
 			}
 			gridCanvas = null;
 			gridCtx = null;
-			// Objects toolbar button (its OSD MouseTracker dies with destroy()).
-			if (osdObjectsButton && typeof osdObjectsButton.destroy === 'function') {
-				osdObjectsButton.destroy();
-			}
-			osdObjectsButton = null;
-			objectsBtn = null;
 			// Overlays + pending flash timers (viewer still alive for removeOverlay).
 			clearAnnotations();
+			// Our toolbar buttons, after clearAnnotations, whose clearMoon still
+			// touches one. They must leave OSD's button group before
+			// viewer.destroy(): a button that is destroyed but still listed there
+			// makes that call throw, and the visitor gets a blank viewer instead
+			// of the error message.
+			removeToolbarButton(osdObjectsButton);
+			osdObjectsButton = null;
+			objectsBtn = null;
+			removeToolbarButton(osdMoonButton);
+			osdMoonButton = null;
 			// Finally the viewer itself.
 			if (viewer) {
 				viewer.destroy();
 				viewer = null;
 			}
+			// Its zoom and position readout. The next viewer's first zoom event
+			// shows it again.
+			['osd-coords-ra', 'osd-coords-dec', 'osd-coords-zoom'].forEach(function (id) {
+				var el = document.getElementById(id);
+				if (el) el.textContent = '';
+			});
+			var coordsEl = document.getElementById('osd-coords');
+			if (coordsEl) coordsEl.hidden = true;
 		}
 
 		// ── WCS sky/pixel projection helpers ────────────────────────────────
@@ -1347,9 +1385,8 @@
 
 		/**
 		 * destroyGridCanvas — clean teardown for variant switches.
-		 * The OSD viewer persists across variant switches, so we only need to
-		 * remove DOM/listeners when the lightbox closes (or never — it's cheap
-		 * to leave the canvas around). For now we just clear and hide.
+		 * The OSD viewer persists across variant switches, so here we only clear
+		 * and hide; destroyViewer removes the canvas when the lightbox closes.
 		 */
 		function clearGrid() {
 			if (gridCtx && gridCanvas) {
@@ -1360,6 +1397,106 @@
 		}
 
 		// ── OSD toolbar "Objects" button ────────────────────────────────────
+
+		/**
+		 * addToolbarButton — put one of our own toggles into OSD's toolbar, in
+		 * line with zoom-in / zoom-out / home. Used by the Objects and Moon
+		 * buttons. Needs a live viewer.
+		 *
+		 * The look comes from self-hosted PNG sprites, <sprite>_rest.png and so
+		 * on: an icon drawn onto OSD's own blank buttons, so ours match the
+		 * built-in ones pixel for pixel.
+		 *
+		 * @param {string} sprite     - file name stem under /assets/img/
+		 * @param {string} tooltip    - text OSD shows on hover
+		 * @param {string} label      - name for screen readers
+		 * @param {Function} onToggle - called on click, tap, Enter and Space
+		 * @returns {OpenSeadragon.Button} its .element is the wrapper <div>
+		 */
+		function addToolbarButton(sprite, tooltip, label, onToggle) {
+			var src = '/assets/img/' + sprite + '_';
+			var button = new OpenSeadragon.Button({
+				tooltip:  tooltip,
+				srcRest:  src + 'rest.png',
+				srcGroup: src + 'grouphover.png',
+				srcHover: src + 'hover.png',
+				srcDown:  src + 'pressed.png',
+			});
+
+			// OSD fires 'release' on mouse-up within the button.
+			button.addHandler('release', function () { onToggle(); });
+
+			var el = button.element;
+			el.setAttribute('aria-label', label);
+			el.setAttribute('aria-pressed', 'false');
+			// OSD's Button creates a <div>, not a <button>. Add an explicit
+			// role so AT announces it correctly and not as a generic group.
+			// Issue #86.
+			el.setAttribute('role', 'button');
+			// A <div> is not in the tab order by default, so keyboard users could
+			// never reach the toggle (the keydown handler below is dead without
+			// focus). Explicit tabindex=0 puts it in the natural tab sequence
+			// alongside the native zoom/home buttons. (W4)
+			el.setAttribute('tabindex', '0');
+
+			// OSD's internal MouseTracker handles pointer events but
+			// keyboard activation (Enter / Space) is not consistently wired
+			// to the 'release' handler across OSD versions. Belt-and-braces:
+			// listen for keydown directly on the button element. Issue #86.
+			el.addEventListener('keydown', function (e) {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault();
+					onToggle();
+				}
+			});
+
+			// OSD fades its toolbar when the pointer leaves the viewer, when focus
+			// leaves one of its own buttons, and after every animation that ends
+			// with the pointer outside. It cannot know that focus is on ours, so
+			// the fade is off while it is.
+			el.addEventListener('focus', function () {
+				if (!viewer) return;
+				viewer.autoHideControls = false;
+				viewer.controlsShouldFade = false;      // one may already be under way
+				viewer.controls.forEach(function (c) { if (c.autoFade) c.setOpacity(1); });
+			});
+			el.addEventListener('blur', function () {
+				if (viewer) viewer.autoHideControls = true;
+			});
+
+			// OSD 6.x renamed viewer.buttons → viewer.buttonGroup.
+			var btnGroup = viewer.buttonGroup || viewer.buttons;
+			if (btnGroup && btnGroup.element) {
+				btnGroup.buttons.push(button);
+				btnGroup.element.appendChild(el);
+			} else {
+				// Fallback if the ButtonGroup isn't accessible
+				viewer.addControl(el, { anchor: OpenSeadragon.ControlAnchor.TOP_LEFT });
+			}
+			return button;
+		}
+
+		/**
+		 * removeToolbarButton — undo addToolbarButton: element, group entry and
+		 * OSD's own mouse/touch trackers. A null button is fine (nothing to do).
+		 */
+		function removeToolbarButton(button) {
+			if (!button) return;
+			// If it goes while focused, not every browser fires the blur that
+			// would turn the toolbar's fade back on.
+			if (viewer) viewer.autoHideControls = true;
+			// Remove from the OSD ButtonGroup's internal list so grouphover
+			// state tracking doesn't reference a destroyed button.
+			var btnGroup = viewer && (viewer.buttonGroup || viewer.buttons);
+			if (btnGroup) {
+				var idx = btnGroup.buttons.indexOf(button);
+				if (idx >= 0) btnGroup.buttons.splice(idx, 1);
+			}
+			if (button.element && button.element.parentNode) {
+				button.element.parentNode.removeChild(button.element);
+			}
+			if (typeof button.destroy === 'function') button.destroy();
+		}
 
 		/**
 		 * Creates or updates the "Show Objects" button in the OSD toolbar.
@@ -1383,92 +1520,173 @@
 			// button — it controls the RA/Dec gridline overlay too.
 			var hasWcs = !!variant.wcs;
 
-			// Remove previous OSD button (element + event listeners)
-			if (osdObjectsButton) {
-				// Remove from the OSD ButtonGroup's internal list so grouphover
-				// state tracking doesn't reference a destroyed button.
-				// OSD 6.x renamed viewer.buttons → viewer.buttonGroup.
-				var btnGroup = viewer && (viewer.buttonGroup || viewer.buttons);
-				if (btnGroup) {
-					var idx = btnGroup.buttons.indexOf(osdObjectsButton);
-					if (idx >= 0) btnGroup.buttons.splice(idx, 1);
-				}
-				if (osdObjectsButton.element && osdObjectsButton.element.parentNode) {
-					osdObjectsButton.element.parentNode.removeChild(osdObjectsButton.element);
-				}
-				// destroy() cleans up OSD's internal mouse/touch trackers
-				if (typeof osdObjectsButton.destroy === 'function') {
-					osdObjectsButton.destroy();
-				}
-				osdObjectsButton = null;
-			}
+			removeToolbarButton(osdObjectsButton);
+			osdObjectsButton = null;
 			objectsBtn = null;
 
 			if ((!hasAnnotations && !hasWcs) || !viewer) return;
 
-			// Create an OSD-native image button using self-hosted PNG sprites.
-			// The PNGs are constellation-icon silhouettes composited onto OSD's
-			// own blank button sphere templates (button_rest.png etc.), so the
-			// look/feel matches the built-in zoom/home buttons pixel-for-pixel.
-			//
 			// Tooltip describes whichever overlay set this variant has — most
 			// have both annotations + grid, but a wcs-only variant gets a
 			// grid-focused tooltip so the button's purpose is obvious.
 			var tooltip = hasAnnotations
 				? 'Show Objects (' + variant.annotations.length + ')'
 				: 'Show Sky Grid';
-			osdObjectsButton = new OpenSeadragon.Button({
-				tooltip: tooltip,
-				srcRest:  '/assets/img/objects_rest.png',
-				srcGroup: '/assets/img/objects_grouphover.png',
-				srcHover: '/assets/img/objects_hover.png',
-				srcDown:  '/assets/img/objects_pressed.png',
-			});
-
-			// OSD fires 'release' on mouse-up within the button.
-			osdObjectsButton.addHandler('release', function () {
-				toggleObjects();
-			});
-
+			osdObjectsButton = addToolbarButton('objects', tooltip, 'Show identified objects', toggleObjects);
 			// objectsBtn points to the wrapper element so toggleObjects()
 			// can manipulate ARIA attributes and the active-state CSS class.
 			objectsBtn = osdObjectsButton.element;
-			objectsBtn.setAttribute('aria-label', 'Show identified objects');
-			objectsBtn.setAttribute('aria-pressed', 'false');
-			// OSD's Button creates a <div>, not a <button>. Add an explicit
-			// role so AT announces it correctly and not as a generic group.
-			// Issue #86.
-			objectsBtn.setAttribute('role', 'button');
-			// A <div> is not in the tab order by default, so keyboard users could
-			// never reach the Objects toggle (the keydown handler below is dead
-			// without focus). Explicit tabindex=0 puts it in the natural tab
-			// sequence alongside the native zoom/home buttons. (W4)
-			objectsBtn.setAttribute('tabindex', '0');
 			objectsBtn.classList.add('osd-objects-btn');
+		}
 
-			// OSD's internal MouseTracker handles pointer events but
-			// keyboard activation (Enter / Space) is not consistently wired
-			// to the 'release' handler across OSD versions. Belt-and-braces:
-			// listen for keydown directly on the button element. Issue #86.
-			objectsBtn.addEventListener('keydown', function (e) {
-				if (e.key === 'Enter' || e.key === ' ') {
-					e.preventDefault();
-					toggleObjects();
-				}
+		// ── The Moon, to scale ──────────────────────────────────────────────
+
+		/**
+		 * setupMoonButton — (re)build the Moon toggle for a variant. Same life
+		 * as setupObjectsButton: called after every tile-source open. No button
+		 * when the picture's width on the sky is unknown.
+		 *
+		 * The answer is in the button's name, not only in the picture, so that a
+		 * screen reader user learns it too.
+		 */
+		function setupMoonButton(variant) {
+			removeToolbarButton(osdMoonButton);
+			osdMoonButton = null;
+			var width = DSWcs.moonWidthFrac(variant.sky && variant.sky.fovW);
+			if (!width || !viewer) return;
+			var fact = width < 1
+				? 'This picture is ' + (1 / width).toFixed(1) + ' Moons wide'
+				: 'The Moon is ' + width.toFixed(1) + ' times as wide as this picture';
+			osdMoonButton = addToolbarButton('moon', 'Show the Moon to scale', 'Show the Moon to scale. ' + fact, toggleMoon);
+			osdMoonButton.element.classList.add('osd-moon-btn');
+		}
+
+		/** toggleMoon — the Moon button's action. */
+		function toggleMoon() {
+			if (!moonEl) { showMoon(false); return; }
+			var zoomedOut = moonOldMinZoom !== null && viewer.viewport.getZoom() < viewer.viewport.getHomeZoom();
+			clearMoon();
+			// Back to the picture, if the Moon had moved the view out.
+			if (zoomedOut) viewer.viewport.goHome();
+		}
+
+		/**
+		 * showMoon — lay a translucent Moon over the picture, at its scale.
+		 *
+		 * It goes to the middle of what the visitor is looking at, and the view
+		 * stays where it is. The view moves only when the Moon and its label do
+		 * not fit on the screen: the Moon is larger than the picture (Tarantula,
+		 * Whirlpool), or the visitor is zoomed in close. A Moon that fills the
+		 * whole screen is a gray wash and shows no size at all.
+		 *
+		 * All numbers are OSD viewport units: the picture is 1 wide.
+		 *
+		 * @param {boolean} [keepView] - never move the view
+		 */
+		function showMoon(keepView) {
+			var item = viewer && viewer.world.getItemAt(0);
+			if (!item || !activeVariant) return;             // tiles are still opening
+
+			var pic   = item.getBounds();
+			var view  = viewer.viewport.getBounds();
+			var pixel = view.width / viewer.viewport.getContainerSize().x;
+			var size  = DSWcs.moonWidthFrac(activeVariant.sky.fovW) * pic.width;
+			var large = size > Math.min(pic.width, pic.height);
+			// OSD lets the picture be dragged half out of view, so the middle of
+			// the view can be off the picture: keep the Moon's center on it.
+			var look  = viewer.viewport.getCenter();
+			var mid   = large ? pic.getCenter() : new OpenSeadragon.Point(
+				Math.min(Math.max(look.x, pic.x), pic.x + pic.width),
+				Math.min(Math.max(look.y, pic.y), pic.y + pic.height)
+			);
+			var place = new OpenSeadragon.Rect(mid.x - size / 2, mid.y - size / 2, size, size);
+
+			moonEl = document.createElement('div');
+			moonEl.className = large ? 'osd-moon osd-moon--large' : 'osd-moon';
+			moonEl.setAttribute('role', 'img');
+			moonEl.setAttribute('aria-label', 'The Moon at the same scale, laid over the picture');
+			var label = document.createElement('span');
+			label.className = 'osd-moon-label';
+			label.textContent = 'The Moon, to scale';
+			var credit = document.createElement('small');
+			credit.textContent = 'NASA/GSFC/ASU';
+			label.appendChild(credit);
+			moonEl.appendChild(label);
+			viewer.addOverlay({ element: moonEl, location: place });
+			osdMoonButton.element.setAttribute('aria-pressed', 'true');
+			osdMoonButton.element.classList.add('osd-moon-btn--active');
+
+			// The label hangs under the Moon at a fixed size, about 43 screen
+			// pixels, whatever the zoom.
+			if (!large && size <= view.width && size + 2 * 45 * pixel <= view.height) return;
+
+			// need = how wide the view must be to hold a box.
+			var aspect = viewer.viewport.getAspectRatio();
+			var need = function (box) { return Math.max(box.width, box.height * aspect); };
+			// Room around the Moon, and around the picture too if that is inside
+			// it. Asking for 70 pixels leaves the label its 43 on any viewer over
+			// 220 pixels tall: the room itself makes the view zoom out further,
+			// which shrinks it.
+			var frame = large ? pic.union(place) : place;
+			pixel = need(frame) / viewer.viewport.getContainerSize().x;
+			var pad = Math.max(0.06 * Math.max(frame.width, frame.height), 70 * pixel);
+			frame = new OpenSeadragon.Rect(frame.x - pad, frame.y - pad, frame.width + 2 * pad, frame.height + 2 * pad);
+
+			var fit  = 1 / need(frame);
+			var home = viewer.viewport.getHomeZoom();
+			if (fit < home) {
+				// OSD stops zooming out at 0.9 of the home view, and would spring
+				// back to that on the next scroll. Lower the floor just enough for
+				// this box; clearMoon puts it back.
+				moonFitZoom = fit;
+				moonOldMinZoom = viewer.viewport.minZoomImageRatio;
+				viewer.viewport.minZoomImageRatio = Math.min(moonOldMinZoom, 0.95 * fit / home);
+			}
+			if (!keepView) viewer.viewport.fitBounds(frame);
+		}
+
+		/**
+		 * watchMoon — keep a Moon that needs the view zoomed out right when that
+		 * view changes. Called once per viewer, right after it is created. Any
+		 * other Moon needs none of this: it is fixed to the picture.
+		 */
+		function watchMoon() {
+			// OSD's Home button fits the picture, which would leave the visitor
+			// looking at a small patch of the Moon, so the Moon goes.
+			viewer.addHandler('home', function () {
+				if (moonOldMinZoom !== null) clearMoon();
 			});
-
-			// Append to OSD's existing ButtonGroup so it sits inline
-			// with zoom-in / zoom-out / home as a 4th toolbar button.
-			// OSD 6.x renamed viewer.buttons → viewer.buttonGroup.
-			var btnGroup = viewer.buttonGroup || viewer.buttons;
-			if (btnGroup && btnGroup.element) {
-				btnGroup.buttons.push(osdObjectsButton);
-				btnGroup.element.appendChild(osdObjectsButton.element);
-			} else {
-				// Fallback if the ButtonGroup isn't accessible
-				viewer.addControl(osdObjectsButton.element, {
-					anchor: OpenSeadragon.ControlAnchor.TOP_LEFT
+			// Turning a phone changes how far out the view must go. OSD raises
+			// 'resize' before it applies its own zoom: the zoom read here is
+			// still the visitor's, and the new fit waits a frame. A visitor who
+			// has zoomed in on something keeps their view.
+			viewer.addHandler('resize', function () {
+				if (moonOldMinZoom === null) return;
+				var zoomedIn = viewer.viewport.getZoom() > 1.05 * moonFitZoom;
+				requestAnimationFrame(function () {
+					if (moonOldMinZoom === null) return;     // closed in the meantime
+					clearMoon();
+					showMoon(zoomedIn);
 				});
+			});
+		}
+
+		/**
+		 * clearMoon — take the Moon away and give OSD its zoom floor back. Does
+		 * nothing when it is not showing. Runs from clearAnnotations, so every
+		 * variant switch, revision switch and teardown passes through here.
+		 */
+		function clearMoon() {
+			if (!moonEl) return;
+			if (viewer) {
+				viewer.removeOverlay(moonEl);
+				if (moonOldMinZoom !== null) viewer.viewport.minZoomImageRatio = moonOldMinZoom;
+			}
+			moonEl = null;
+			moonOldMinZoom = null;
+			if (osdMoonButton) {
+				osdMoonButton.element.setAttribute('aria-pressed', 'false');
+				osdMoonButton.element.classList.remove('osd-moon-btn--active');
 			}
 		}
 
@@ -1557,11 +1775,12 @@
 			 */
 			function updateZoom() {
 				if (!viewer) return;
-				// OSD's getZoom(true) returns the "home" zoom at ~1.0 when the
-				// image fits the viewport. We normalize to that as 100%.
+				// The home zoom, where the image fits the viewport, is our 100%.
+				// getZoom() is where the view is heading. getZoom(true), the value
+				// on screen, is one step behind here: OSD raises 'zoom' as the
+				// animation starts.
 				var homeZoom = viewer.viewport.getHomeZoom();
-				var currentZoom = viewer.viewport.getZoom(true);
-				var pct = Math.round((currentZoom / homeZoom) * 100);
+				var pct = Math.round((viewer.viewport.getZoom() / homeZoom) * 100);
 				zoomEl.textContent = pct + '%';
 			}
 
@@ -1623,12 +1842,13 @@
 				updateZoom();
 			});
 
-			// Hide when mouse leaves the OSD container
-			osdContainer.addEventListener('mouseleave', function () {
+			// Hide when mouse leaves the OSD container. A property, for the same
+			// reason as oncontextmenu above.
+			osdContainer.onmouseleave = function () {
 				// Keep showing zoom only — clear RA/Dec
 				raEl.textContent = '';
 				decEl.textContent = '';
-			});
+			};
 		}
 
 		/**
@@ -2067,6 +2287,7 @@
 			});
 			annotationEls = [];
 			showingObjects = false;
+			clearMoon();
 			// Chip bar is per-variant — drop it with the annotations it
 			// filtered; addAnnotations builds the next variant's bar (#148).
 			removeFilterChips();
@@ -2150,7 +2371,11 @@
 		 * @param {Object} revision - The revision to switch to
 		 */
 		function switchRevision(variant, revision) {
-			if (!viewer || !revision) return;
+			if (!revision) return;
+			// No viewer: the last revision failed to load and took it down, or the
+			// viewer script itself never arrived. Start again with this one, or
+			// the strip's buttons would do nothing.
+			if (!viewer) { openLightbox(variant.id, lastTrigger, revision.id); return; }
 
 			activeRevision = revision;
 
@@ -2245,6 +2470,11 @@
 
 		// ── Close lightbox ───────────────────────────────────────────────────
 		function closeLightbox() {
+			// Build a new viewer for every opening. A viewer kept while hidden
+			// resizes to 1x1, or misses a turn of the phone, and either way shows
+			// the picture at the wrong zoom when it comes back (155% on a phone).
+			// Little is lost: OSD drops its tiles on every open() anyway.
+			destroyViewer();
 			lightbox.hidden = true;
 			document.body.style.overflow = '';
 

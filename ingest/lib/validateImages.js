@@ -78,6 +78,9 @@ function validateVariant(variant, where, errors) {
 	if ('dzi_url' in variant && variant.dzi_url !== null && typeof variant.dzi_url !== 'string') {
 		errors.push(`${where}: variant.dzi_url must be a string or null`);
 	}
+	if ('acquired' in variant && !/^\d{4}-\d{2}-\d{2}$/.test(variant.acquired)) {
+		errors.push(`${where}: variant.acquired must be a "YYYY-MM-DD" date`);
+	}
 	if ('annotations' in variant && !Array.isArray(variant.annotations)) {
 		errors.push(`${where}: variant.annotations must be an array`);
 	}

@@ -236,19 +236,14 @@
 	/**
 	 * moonWidthFrac — how wide the Moon would be, in picture widths.
 	 *
-	 * @param {Object|null} wcs - plate solution (cd11..cd22 in degrees per
-	 *                            pixel, imgW in pixels); preferred, as measured
-	 * @param {Object|null} sky - sky.fovW in degrees; used when there is no
-	 *                            usable plate solution (NGC 6914)
+	 * @param {number} fovW - the picture's width on the sky in degrees: sky.fovW
+	 *                        from the page data, which the fieldOfView filter
+	 *                        (lib/filters.js) takes from the plate solution
 	 * @returns {number|null} 0.14 means about seven Moons fit across; null when
-	 *                        the picture's width on the sky is unknown
+	 *                        the width is unknown
 	 */
-	function moonWidthFrac(wcs, sky) {
-		// The square root of the CD matrix's determinant is the pixel scale,
-		// whatever way the picture is turned or mirrored.
-		var scale = wcs ? Math.sqrt(Math.abs(wcs.cd11 * wcs.cd22 - wcs.cd12 * wcs.cd21)) : 0;
-		var fieldDeg = scale * (wcs ? wcs.imgW : 0) || Number(sky && sky.fovW);
-		return fieldDeg > 0 && isFinite(fieldDeg) ? MOON_WIDTH_DEG / fieldDeg : null;
+	function moonWidthFrac(fovW) {
+		return fovW > 0 ? MOON_WIDTH_DEG / fovW : null;
 	}
 
 	return {

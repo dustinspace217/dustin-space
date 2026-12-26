@@ -15,7 +15,7 @@ The telescope that took it is small. Its front lens is 70 millimeters across, a 
 
 ## 1. Point at the right spot and wait
 
-The Earth turns, so the sky drifts. The telescope sits on a motorized mount that turns the other way at exactly the same speed, and a second small camera watches one star and corrects the mount whenever that star starts to wander. That holds the telescope still against the sky for as long as I need.
+The Earth turns, so the sky drifts. The telescope sits on a motorized mount that turns the other way at exactly the same speed, and a second small camera watches the stars and corrects the mount whenever they start to wander. That holds the telescope still against the sky for as long as I need.
 
 Then the camera opens for five minutes. Here is one of those five-minute frames, just as the camera recorded it:
 
@@ -37,20 +37,20 @@ Astrophotographers call this stretching. It adds nothing to the frame. It only m
 
 ## 3. Do it again, dozens of times
 
-Up close, a single frame is grainy. The grain is random and lands differently every time. The nebula is in the same place every time. So I take the same picture over and over, line the frames up on the stars, and average them. The grain cancels itself out and the nebula stays.
+Up close, a single frame is grainy. The grain is random and lands differently every time. The nebula is in the same place every time. So I take the same picture over and over, line the frames up on the stars, and average them. The grain fades with every frame I add, and the nebula stays.
 
 <div class="guide-pair">
 <figure class="guide-figure">
-<img src="/assets/img/guides/veil-closeup-one-frame.webp" alt="Close-up of one frame: filaments visible through heavy grain" width="1200" height="800" loading="lazy">
+<img src="/assets/img/guides/veil-closeup-one-frame.webp" alt="Close-up of one frame: filaments seen through heavy grain" width="1200" height="800" loading="lazy">
 <figcaption>One frame. Five minutes.</figcaption>
 </figure>
 <figure class="guide-figure">
-<img src="/assets/img/guides/veil-closeup-38-frames.webp" alt="The same close-up from 38 averaged frames: smooth, with faint wisps that were hidden before" width="1200" height="800" loading="lazy">
+<img src="/assets/img/guides/veil-closeup-38-frames.webp" alt="The same close-up from 38 averaged frames: smooth, with a faint patch of cloud now clear at the right" width="1200" height="800" loading="lazy">
 <figcaption>Thirty-eight frames, averaged. Three hours and ten minutes.</figcaption>
 </figure>
 </div>
 
-Look at the right side of the second one. That faint patch of cloud was in the first frame too, buried under the grain.
+Both are brightened by the same amount. Look at the right side of the second one: that faint patch of cloud is in the first frame too, but the grain nearly buries it.
 
 ## 4. Take it in black and white, on purpose
 
@@ -58,11 +58,11 @@ My camera doesn't see color. Instead I put a filter in front of it that lets thr
 
 <div class="guide-trio">
 <figure class="guide-figure">
-<img src="/assets/img/guides/veil-hydrogen.webp" alt="The nebula in hydrogen light" width="900" height="601" loading="lazy">
+<img src="/assets/img/guides/veil-hydrogen.webp" alt="The nebula in hydrogen light: bright arcs with soft clouds between and around them" width="900" height="601" loading="lazy">
 <figcaption>Hydrogen</figcaption>
 </figure>
 <figure class="guide-figure">
-<img src="/assets/img/guides/veil-oxygen.webp" alt="The nebula in oxygen light, with sharper, thinner filaments" width="900" height="601" loading="lazy">
+<img src="/assets/img/guides/veil-oxygen.webp" alt="The nebula in oxygen light: mostly thin, sharp threads" width="900" height="601" loading="lazy">
 <figcaption>Oxygen</figcaption>
 </figure>
 <figure class="guide-figure">
@@ -71,18 +71,18 @@ My camera doesn't see color. Instead I put a filter in front of it that lets thr
 </figure>
 </div>
 
-They are the same place, but not the same picture. The oxygen is all thin, sharp threads. The hydrogen spreads into soft clouds. In one ordinary color photo those differences would blur together.
+They are the same place, but not the same picture. The oxygen is mostly thin, sharp threads. The hydrogen has much more soft cloud. In one ordinary color photo those differences would blur together.
 
-I add a shorter set through plain red, green and blue filters, which gives the stars their natural colors.
+I add a shorter set through ordinary filters, red, green and blue among them, which gives the stars their natural colors.
 
 ## 5. Put the color back
 
-Now each gas gets a color and the layers go on top of each other. In this picture hydrogen is red and oxygen is a cool steel blue. The red is close to the truth: hydrogen really does glow red. The exact blue is my choice, because I wanted this version to look like mine.
+Now the gases get their colors and the layers go on top of each other. In this picture hydrogen is red and oxygen is a cool steel blue. The red is close to the truth: hydrogen really does glow red. The exact blue is my choice, because I wanted this version to look like mine.
 
-This is also the slow part. I bring up the faint red haze between the arcs without washing out the blue threads, and I stop before the bright edges burn out to white.
+This is also the hard part. I bring up the faint red haze between the arcs without washing out the blue threads, and I stop before the bright edges burn out to white.
 
 <figure class="guide-figure">
-<a href="/gallery/veil-nebula/"><img src="/assets/img/gallery/veil-nebula-preview-1200.webp" alt="The finished Veil Nebula image" width="1200" height="794" loading="lazy"></a>
+<img src="/assets/img/gallery/veil-nebula-preview-1200.webp" alt="The finished Veil Nebula image again, now in color" width="1200" height="794" loading="lazy">
 <figcaption>More than eleven hours of light, collected over seven nights in July and August 2024. <a href="/gallery/veil-nebula/">See it full size</a>.</figcaption>
 </figure>
 
@@ -90,4 +90,4 @@ This is also the slow part. I bring up the faint red haze between the arcs witho
 
 Yes, though it isn't what your eyes would see, even from a spaceship parked beside it. The gas is far too thin and dim. The shapes are real and the light is real. How bright it is and which blue I used are decisions, the same kind a photographer makes in a darkroom.
 
-If you want the full version, with every tool and setting, read [my basic PixInsight workflow](/guides/basic-workflow/).
+If you want the technical side, [my basic PixInsight workflow](/guides/basic-workflow/) goes through the processing step by step.

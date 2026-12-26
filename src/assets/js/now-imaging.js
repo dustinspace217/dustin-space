@@ -7,7 +7,7 @@
  * paints; the liveness window, the fetch schedule and the caption text are all
  * decided by now-imaging-logic.js, which is where the unit tests reach them.
  * The section is never shown without a status; after a first success a later
- * failure leaves the last card in place.
+ * failure leaves the last card in place, until its frame is 24 hours old.
  *
  * Spec: docs/superpowers/specs/2026-09-01-currently-imaging-design.md §6.2
  */
@@ -58,10 +58,12 @@
 	 */
 	function render(status, nowMs) {
 		// Nothing imaged for a day: no card. The polling goes on, so it comes
-		// back by itself with the next frame. Not while the explainer is open:
-		// that dialog lives inside the section, and hiding it with the section
-		// would leave the page blocked behind an invisible modal.
-		if (!L.isRecent(status, nowMs) && !el.dialog.open) {
+		// back by itself with the next frame. Not while the explainer is open
+		// (that dialog lives inside the section, and hiding it would leave the
+		// page blocked behind an invisible modal), and not under someone's
+		// keyboard focus; the next refresh tries again.
+		var inUse = el.dialog.open || section.contains(document.activeElement);
+		if (!L.isRecent(status, nowMs) && !inUse) {
 			section.hidden = true;
 			return;
 		}
@@ -124,7 +126,8 @@
 
 	/**
 	 * refresh — fetch + render + reschedule. Any failure leaves the current
-	 * card as-is (or hidden if nothing has rendered yet) and retries on the
+	 * card as-is, except that it still ages: live turns to idle, and past 24
+	 * hours it hides (it is hidden anyway if nothing has rendered yet). Retries on the
 	 * idle cadence. `cache: 'no-store'` bypasses the browser cache; the edge
 	 * doesn't cache JSON by default (spec §3).
 	 */

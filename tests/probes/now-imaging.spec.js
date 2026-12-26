@@ -285,9 +285,21 @@ test.describe('now-imaging card', () => {
 
 		// With the explainer open the card must stay: the dialog lives inside it.
 		await page.locator('#now-whats').click();
+		// Focus dropped on purpose: the open dialog alone must be enough.
+		await page.evaluate(() => document.activeElement.blur());
 		await page.clock.fastForward(19 * 3600 * 1000);
+		// "yesterday" proves that the refresh has painted, so the next line is
+		// not just reading the state from before it.
+		await expect(page.locator('#now-imaging-label')).toHaveText(/yesterday/);
 		await expect(page.locator('#now-dialog')).toBeVisible();
+
+		// Closing it puts focus on the card's own button: still in use, still there.
 		await page.keyboard.press('Escape');
+		await expect(page.locator('#now-whats')).toBeFocused();
+		await page.clock.fastForward(6 * 60 * 1000);
+		await expect(page.locator('#now-imaging')).toBeVisible();
+
+		await page.locator('#now-whats').blur();
 		await page.clock.fastForward(6 * 60 * 1000);
 		await expect(page.locator('#now-imaging')).toBeHidden();
 	});

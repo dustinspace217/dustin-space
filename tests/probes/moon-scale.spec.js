@@ -44,23 +44,34 @@ function pictureWidth(page) {
 	});
 }
 
-for (const viewport of [{ width: 1400, height: 850 }, { width: 390, height: 844 }]) {
+/** inside — is box a wholly inside box b? */
+const inside = (a, b) => a.x >= b.x && a.y >= b.y
+	&& a.x + a.width <= b.x + b.width && a.y + a.height <= b.y + b.height;
+
+/** settled — wait out OSD's spring animation, then measure Moon, label, view. */
+async function settled(page) {
+	await page.waitForTimeout(1500);
+	const box = (sel) => page.locator(sel).boundingBox();
+	return { moon: await box('.osd-moon'), label: await box('.osd-moon-label'), view: await box('#osd-viewer') };
+}
+
+const SCREENS = [
+	{ width: 1400, height: 850 },
+	{ width: 390, height: 844 },
+	{ width: 844, height: 390 },     // phone on its side: the least height for the label
+];
+for (const viewport of SCREENS) {
 	for (const { slug, want } of CASES) {
-		test(`${slug} at ${viewport.width}px: right size, whole Moon in view, clean off`, async ({ page }, info) => {
+		test(`${slug} at ${viewport.width}x${viewport.height}: right size, whole Moon in view, clean off`, async ({ page }, info) => {
 			await page.setViewportSize(viewport);
 			const button = await open(page, slug);
 			await button.click();
 			await expect(button).toHaveAttribute('aria-pressed', 'true');
-			await page.waitForTimeout(1500);   // OSD's spring animation and tiles
+			const { moon, label, view } = await settled(page);
 			await page.screenshot({ path: info.outputPath('moon.png') });
-
-			const moon = await page.locator('.osd-moon').boundingBox();
-			const view = await page.locator('#osd-viewer').boundingBox();
 			expect(Math.abs(moon.width - moon.height)).toBeLessThan(1);
-			expect(moon.x).toBeGreaterThanOrEqual(view.x);
-			expect(moon.y).toBeGreaterThanOrEqual(view.y);
-			expect(moon.x + moon.width).toBeLessThanOrEqual(view.x + view.width);
-			expect(moon.y + moon.height).toBeLessThanOrEqual(view.y + view.height);
+			expect(inside(moon, view), 'whole Moon in view').toBe(true);
+			expect(inside(label, view), 'whole label in view').toBe(true);
 
 			const ratio = moon.width / await pictureWidth(page) / want;
 			expect(ratio, 'Moon size against the picture').toBeGreaterThan(0.98);
@@ -73,14 +84,18 @@ for (const viewport of [{ width: 1400, height: 850 }, { width: 390, height: 844 
 			const later = await page.locator('.osd-moon').boundingBox();
 			expect(later.width).toBeLessThanOrEqual(moon.width * 1.02);
 
+			// The readout follows the view out, and back.
+			const percent = async () => parseInt(await page.locator('#osd-coords-zoom').textContent(), 10);
+			expect(await percent()).toBeLessThan(97);
 			await button.click();
 			await expect(page.locator('.osd-moon')).toHaveCount(0);
 			await expect(button).toHaveAttribute('aria-pressed', 'false');
+			expect(await percent()).toBe(100);
 		});
 	}
 }
 
-test('keyboard: Enter toggles; closing and reopening starts without the Moon', async ({ page }) => {
+test('keyboard: Enter toggles; after closing and reopening, one press shows it again', async ({ page }) => {
 	const button = await open(page, 'veil-nebula');
 	await button.focus();
 	await page.keyboard.press('Enter');
@@ -90,4 +105,60 @@ test('keyboard: Enter toggles; closing and reopening starts without the Moon', a
 	await expect(page.locator('.osd-moon')).toHaveCount(0);
 	await expect(page.locator('.osd-moon-btn')).toHaveCount(1);
 	await expect(page.locator('.osd-objects-btn')).toHaveCount(1);
+	await page.waitForTimeout(1500);
+	await page.locator('.osd-moon-btn').click();
+	await expect(page.locator('.osd-moon')).toHaveCount(1);
+});
+
+test('keyboard: the toolbar does not fade while the Moon button has focus', async ({ page }) => {
+	const button = await open(page, 'veil-nebula');
+	// The pointer comes and goes, which starts OSD's fade.
+	await page.locator('#osd-viewer').hover();
+	await page.mouse.move(700, 10);
+	await button.focus();
+	await page.waitForTimeout(4500);
+	const opacity = await button.evaluate((el) => {
+		let o = 1;
+		for (let n = el; n; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity);
+		return o;
+	});
+	expect(opacity).toBe(1);
+});
+
+test('Objects on: the filter chips leave the Moon button free', async ({ page }) => {
+	const button = await open(page, 'veil-nebula');
+	await page.waitForTimeout(6000);       // past the first-open label flash
+	await page.locator('.osd-objects-btn').click();
+	await expect(page.locator('.osd-filter-chips')).toBeVisible();
+	// click() itself fails when another element would receive the click.
+	await button.click({ timeout: 3000 });
+	await expect(page.locator('.osd-moon')).toHaveCount(1);
+});
+
+test('turning the phone moves the Moon to the other side; Home takes it away', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const button = await open(page, 'veil-nebula');
+	await button.click();
+	for (const size of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
+		await page.setViewportSize(size);
+		const { moon, label, view } = await settled(page);
+		expect(inside(moon, view), `Moon in view at ${size.width}`).toBe(true);
+		expect(inside(label, view), `label in view at ${size.width}`).toBe(true);
+		await expect(page.locator('.osd-moon')).toHaveCount(1);
+	}
+	await page.getByTitle('Go home').first().click();
+	await expect(page.locator('.osd-moon')).toHaveCount(0);
+	await expect(button).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a revision that fails to load says so, and the viewer opens again', async ({ page }) => {
+	await page.route('**/tarantula-nebula-v1.dzi', (route) => route.abort());
+	await open(page, 'tarantula-nebula');
+	await page.waitForTimeout(1000);
+	await page.locator('.revision-btn', { hasText: 'v1' }).click();
+	await expect(page.locator('.osd-error')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await page.locator('.zoom-trigger').first().click();
+	await expect(page.locator('.osd-moon-btn')).toBeVisible({ timeout: 15000 });
+	await expect(page.locator('.osd-error')).toHaveCount(0);
 });

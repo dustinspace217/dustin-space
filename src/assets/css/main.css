@@ -1827,9 +1827,20 @@ p + p {
 	top: calc(100% + 8px);
 	left: 50%;
 	transform: translateX(-50%);
+	padding: 1px 6px;
 	white-space: nowrap;
+	text-align: center;
 	font-size: 0.8125rem;
-	color: rgba(255, 255, 255, 0.85);
+	line-height: 1.35;
+	color: rgba(255, 255, 255, 0.9);
+	/* Wider than a small Moon, so it can reach over the picture's edge. */
+	background: rgba(0, 0, 0, 0.8);
+}
+
+.osd-moon-label small {
+	display: block;
+	font-size: 0.6875rem;
+	color: rgba(255, 255, 255, 0.65);
 }
 
 /* Small circle marking the annotation point */
@@ -2031,15 +2042,16 @@ p + p {
 .osd-filter-chips {
 	position: absolute;
 	/* Anchored inside #osd-viewer (position:relative — detail.js appends
-	   the bar there). The native button group renders at top-left 0,0,
-	   140px wide × 43px tall (measured 2026-08-07); left:148px starts the
-	   bar one gap after the buttons, top:3px centers the 37px-tall bar
+	   the bar there). The button group renders at top-left 0,0, five
+	   buttons of 35px (zoom in, zoom out, home, Objects, Moon), 43px tall;
+	   left:183px starts the bar one gap after them. ADDING A BUTTON means
+	   moving this: the bar covers whatever it overlaps. And top:3px centers the 37px-tall bar
 	   against the 43px button row. max-width leaves the bar its remaining
 	   row width so overflow chips wrap below rather than clipping on
 	   narrow screens. */
 	top: 3px;
-	left: 148px;
-	max-width: calc(100% - 156px);
+	left: 183px;
+	max-width: calc(100% - 191px);
 	z-index: 10;
 	display: flex;
 	flex-wrap: wrap;
@@ -4152,6 +4164,13 @@ p + p {
 /* Italic text (used for notes/caveats in guides) */
 .prose em {
 	color: var(--text-muted);
+}
+
+/* The site's links carry no underline. Inside running text that leaves only
+   color to tell them apart, which not everyone can see. */
+.prose a {
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 
 /* Pictures in a guide. .guide-pair and .guide-trio set figures side by side

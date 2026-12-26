@@ -151,12 +151,10 @@
 		var objectsBtn = null;
 		var osdObjectsButton = null;
 
-		// Moon-to-scale overlay. moonWidth is the Moon's width in picture widths
-		// for the open variant (null = unknown); moonEl is set only while it shows;
+		// Moon-to-scale overlay. moonEl is set only while it shows;
 		// moonOldMinZoom is OSD's zoom-out floor to restore afterwards.
 		var osdMoonButton  = null;
 		var moonEl         = null;
-		var moonWidth      = null;
 		var moonOldMinZoom = null;
 
 		// Revision filmstrip containers — rendered in image.njk, populated by JS
@@ -661,6 +659,7 @@
 				// small overlay at the bottom-left of the lightbox. Only active
 				// when the variant has sky data (raDeg, decDeg, fovW, fovH).
 				setupCoordOverlay();
+				watchMoon();
 
 				// Tile load error — reset viewer so the next openLightbox() call
 				// reinitialises OSD. Also reset annotation/toggle state so the
@@ -829,15 +828,16 @@
 			}
 			gridCanvas = null;
 			gridCtx = null;
-			// Objects toolbar button (its OSD MouseTracker dies with destroy()).
-			if (osdObjectsButton && typeof osdObjectsButton.destroy === 'function') {
-				osdObjectsButton.destroy();
-			}
-			osdObjectsButton = null;
-			objectsBtn = null;
 			// Overlays + pending flash timers (viewer still alive for removeOverlay).
 			clearAnnotations();
-			// After clearAnnotations, whose clearMoon still touches this button.
+			// Our toolbar buttons, after clearAnnotations, whose clearMoon still
+			// touches one. They must leave OSD's button group before
+			// viewer.destroy(): a button that is destroyed but still listed there
+			// makes that call throw, and the visitor gets a blank viewer instead
+			// of the error message.
+			removeToolbarButton(osdObjectsButton);
+			osdObjectsButton = null;
+			objectsBtn = null;
 			removeToolbarButton(osdMoonButton);
 			osdMoonButton = null;
 			// Finally the viewer itself.
@@ -1427,6 +1427,15 @@
 				}
 			});
 
+			// OSD fades its toolbar out two seconds after the pointer leaves it or
+			// focus leaves one of its own buttons. It cannot know that focus went
+			// to ours, so without this the focused button would fade from view.
+			el.addEventListener('focus', function () {
+				if (!viewer) return;
+				viewer.controlsShouldFade = false;
+				viewer.controls.forEach(function (c) { if (c.autoFade) c.setOpacity(1); });
+			});
+
 			// OSD 6.x renamed viewer.buttons → viewer.buttonGroup.
 			var btnGroup = viewer.buttonGroup || viewer.buttons;
 			if (btnGroup && btnGroup.element) {
@@ -1505,18 +1514,32 @@
 		 * setupMoonButton — (re)build the Moon toggle for a variant. Same life
 		 * as setupObjectsButton: called after every tile-source open. No button
 		 * when the picture's width on the sky is unknown.
+		 *
+		 * The answer is in the button's name, not only in the picture, so that a
+		 * screen reader user learns it too.
 		 */
 		function setupMoonButton(variant) {
 			removeToolbarButton(osdMoonButton);
 			osdMoonButton = null;
-			moonWidth = DSWcs.moonWidthFrac(variant.wcs, variant.sky);
-			if (!moonWidth || !viewer) return;
-			osdMoonButton = addToolbarButton('moon', 'Show the Moon to scale', 'Show the Moon at the same scale', toggleMoon);
+			var width = DSWcs.moonWidthFrac(variant.sky && variant.sky.fovW);
+			if (!width || !viewer) return;
+			var fact = width < 1
+				? 'This picture is ' + (1 / width).toFixed(1) + ' Moons wide'
+				: 'The Moon is ' + width.toFixed(1) + ' times as wide as this picture';
+			osdMoonButton = addToolbarButton('moon', 'Show the Moon to scale', 'Show the Moon to scale. ' + fact, toggleMoon);
 			osdMoonButton.element.classList.add('osd-moon-btn');
 		}
 
+		/** toggleMoon — the Moon button's action. */
+		function toggleMoon() {
+			if (!moonEl) { showMoon(); return; }
+			clearMoon();
+			// Back to the picture alone, unless the visitor has zoomed in since.
+			if (viewer.viewport.getZoom() < viewer.viewport.getHomeZoom()) viewer.viewport.goHome();
+		}
+
 		/**
-		 * toggleMoon — show or hide the Moon beside the picture.
+		 * showMoon — put the Moon beside the picture and fit both in view.
 		 *
 		 * WHY beside and not on top: the Moon would cover what it is meant to
 		 * measure, and for Tarantula and Whirlpool it is larger than the whole
@@ -1526,28 +1549,20 @@
 		 *
 		 * All numbers are OSD viewport units: the picture is 1 wide.
 		 */
-		function toggleMoon() {
+		function showMoon() {
 			var item = viewer && viewer.world.getItemAt(0);
-			if (!item) return;             // tiles are still opening
-			if (moonEl) {
-				clearMoon();
-				// Back to the picture alone, unless the visitor has zoomed in since.
-				if (viewer.viewport.getZoom() < viewer.viewport.getHomeZoom()) viewer.viewport.goHome();
-				return;
-			}
+			if (!item || !activeVariant) return;             // tiles are still opening
 
 			var pic  = item.getBounds();
-			var size = moonWidth * pic.width;
+			var size = DSWcs.moonWidthFrac(activeVariant.sky.fovW) * pic.width;
 			var gap  = 0.05 * Math.max(pic.width, size);
 			var right = new OpenSeadragon.Rect(pic.width + gap, (pic.height - size) / 2, size, size);
 			var below = new OpenSeadragon.Rect((pic.width - size) / 2, pic.height + gap, size, size);
 			// The box around picture and Moon that needs less zooming out wins.
+			// need = how wide the view must be to hold it.
 			var aspect = viewer.viewport.getAspectRatio();
-			var need = function (moon) {
-				var all = pic.union(moon);
-				return Math.max(all.width, all.height * aspect);
-			};
-			var place = need(right) <= need(below) ? right : below;
+			var need = function (box) { return Math.max(box.width, box.height * aspect); };
+			var place = need(pic.union(right)) <= need(pic.union(below)) ? right : below;
 
 			moonEl = document.createElement('div');
 			moonEl.className = 'osd-moon';
@@ -1556,22 +1571,47 @@
 			var label = document.createElement('span');
 			label.className = 'osd-moon-label';
 			label.textContent = 'The Moon, to scale';
+			var credit = document.createElement('small');
+			credit.textContent = 'NASA/GSFC/ASU';
+			label.appendChild(credit);
 			moonEl.appendChild(label);
 			viewer.addOverlay({ element: moonEl, location: place });
+
+			// Room around both, and at least 60 screen pixels of it: the label
+			// hangs under the Moon at a fixed size, whatever the zoom.
+			var frame = pic.union(place);
+			var pixel = need(frame) / viewer.viewport.getContainerSize().x;
+			var pad = Math.max(0.06 * Math.max(frame.width, frame.height), 60 * pixel);
+			frame = new OpenSeadragon.Rect(frame.x - pad, frame.y - pad, frame.width + 2 * pad, frame.height + 2 * pad);
 
 			// OSD stops zooming out at 0.9 of the home view, and would spring back
 			// to that on the next scroll. Lower the floor just enough for this box;
 			// clearMoon puts it back.
-			var frame = pic.union(place);
-			var pad = 0.06 * Math.max(frame.width, frame.height);
-			frame = new OpenSeadragon.Rect(frame.x - pad, frame.y - pad, frame.width + 2 * pad, frame.height + 2 * pad);
-			var zoomToFit = 1 / Math.max(frame.width, frame.height * aspect);
 			moonOldMinZoom = viewer.viewport.minZoomImageRatio;
-			viewer.viewport.minZoomImageRatio = Math.min(moonOldMinZoom, 0.95 * zoomToFit / viewer.viewport.getHomeZoom());
+			viewer.viewport.minZoomImageRatio = Math.min(moonOldMinZoom, 0.95 / need(frame) / viewer.viewport.getHomeZoom());
 			viewer.viewport.fitBounds(frame);
 
 			osdMoonButton.element.setAttribute('aria-pressed', 'true');
 			osdMoonButton.element.classList.add('osd-moon-btn--active');
+		}
+
+		/**
+		 * watchMoon — keep the Moon right when the view changes under it. Called
+		 * once per viewer, right after it is created.
+		 */
+		function watchMoon() {
+			// OSD's Home button shows the picture alone, so the Moon goes too.
+			viewer.addHandler('home', clearMoon);
+			// Turning a phone changes which side has room. OSD raises 'resize'
+			// before it applies its own zoom, so wait for the next frame, then
+			// place the Moon again. A closed lightbox also counts as a resize.
+			viewer.addHandler('resize', function () {
+				requestAnimationFrame(function () {
+					if (!moonEl || lightbox.hidden) return;
+					clearMoon();
+					showMoon();
+				});
+			});
 		}
 
 		/**
@@ -1677,11 +1717,12 @@
 			 */
 			function updateZoom() {
 				if (!viewer) return;
-				// OSD's getZoom(true) returns the "home" zoom at ~1.0 when the
-				// image fits the viewport. We normalize to that as 100%.
+				// The home zoom, where the image fits the viewport, is our 100%.
+				// getZoom() is where the view is heading. getZoom(true), the value
+				// on screen, is one step behind here: OSD raises 'zoom' as the
+				// animation starts.
 				var homeZoom = viewer.viewport.getHomeZoom();
-				var currentZoom = viewer.viewport.getZoom(true);
-				var pct = Math.round((currentZoom / homeZoom) * 100);
+				var pct = Math.round((viewer.viewport.getZoom() / homeZoom) * 100);
 				zoomEl.textContent = pct + '%';
 			}
 

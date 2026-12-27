@@ -5,15 +5,14 @@ description: "Software projects and upstream contributions — KDE widgets, GPU 
 permalink: /projects/
 ---
 
+{% from "partials/corner-card.njk" import cornerCard %}
 {#
 	PROJECTS PAGE — driven from src/_data/projects.json.
 
-	Projects split into two sections: the ones I drive, and "Claude's Corner" — the
-	entries flagged "claudeDriven": true in the JSON, free-exploration explorables Claude
-	picked and built on its own. The row markup lives in the projectRow macro so it isn't
-	duplicated across the two sections; adding a project is still one JSON entry (set
-	claudeDriven to route it into the corner). The filtering uses a simple `if` on each
-	pass rather than selectattr — no dependency on a Jinja-only filter.
+	The projects I drive are full rows here. Entries flagged "claudeDriven": true are LLM
+	Corner pieces: the first three in the file (the newest) show here as short cards, and
+	all of them are on /corner/ (src/corner/index.njk). Adding either kind is one JSON
+	entry; a Corner entry goes at the top of the others and also needs "model" and "summary".
 
 	Layout: each project is a full-width row — metadata column on the left, narrative
 	description on the right. Rows over cards because the descriptions are the point.
@@ -28,10 +27,6 @@ permalink: /projects/
 		</p>
 		<h2 class="project-name">{{ project.name }}</h2>
 		<p class="project-tech">{{ project.tech | join(" · ") }}</p>
-		{# Model attribution for Claude's Corner entries — which model actually
-		   wrote each project, verified from session records (per-message model
-		   fields), not from memory. Only renders when the data provides it. #}
-		{% if project.builtBy %}<p class="project-builtby">{{ project.builtBy }}</p>{% endif %}
 		<ul class="project-links">
 			{# target="_blank" only for EXTERNAL links (QA AA-3): same-site links like
 			   the Corner explorables' /descent/ were inheriting the new-tab behaviour,
@@ -100,9 +95,13 @@ permalink: /projects/
 					A look at what an AI makes when it's the one driving.
 				</p>
 			</div>
-			<div class="projects-list">
-				{% for project in projects %}{% if project.claudeDriven %}{{ projectRow(project) }}{% endif %}{% endfor %}
+			{# A list, not a plain counter: Nunjucks can't change an outer variable from inside a loop. #}
+			{% set corner = [] %}
+			{% for project in projects %}{% if project.claudeDriven %}{% set _ = corner.push(project) %}{% endif %}{% endfor %}
+			<div class="corner-grid">
+				{% for project in corner.slice(0, 3) %}{{ cornerCard(project, "h3") }}{% endfor %}
 			</div>
+			<p class="corner-all"><a href="/corner/">See all {{ corner.length }} pieces&nbsp;<span aria-hidden="true">&rarr;</span></a></p>
 		</section>
 
 	</div>

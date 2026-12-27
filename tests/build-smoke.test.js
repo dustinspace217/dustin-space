@@ -7,7 +7,8 @@
  * (numbered 1-6 in the test body; the list below covers the original three):
  *   1. the homepage renders with the hero wordmark (<h1 class="hero-logo">,
  *      added this session) — catches a broken index template or missing partial;
- *   2. the projects page renders exactly one <article> per projects.json entry
+ *   2. the projects page renders one <article> per project of Dustin's plus the newest
+ *      three LLM Corner pieces, and /corner/ renders every Corner piece
  *      (count DERIVED from the data, never hardcoded) — catches a template that
  *      drops or duplicates rows when the data grows;
  *   3. the projects page does NOT pull in gallery.js — that script is gated on
@@ -112,7 +113,7 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 		assert.equal((homeHead.match(/<link rel="preload" as="image"/g) || []).length, 2,
 			'both responsive homepage preloads must be inside the actual head');
 
-		// 2. Projects page renders exactly one <article> per projects.json entry.
+		// 2. Projects page: Dustin's projects plus the newest three Corner pieces; all pieces on /corner/.
 		//    Count is derived from the data, so adding a project keeps this honest.
 		//    The regex requires a tag-terminating char after "article" (`<article>`,
 		//    `<article class=…`, `<article/>`) so a hypothetical custom element like
@@ -122,8 +123,13 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 		assert.ok(fs.existsSync(projectsPath), 'projects/index.html was not generated');
 		const projectsHtml = fs.readFileSync(projectsPath, 'utf8');
 		const articleCount = (projectsHtml.match(/<article[\s/>]/g) || []).length;
-		assert.equal(articleCount, projects.length,
-			`projects page has ${articleCount} <article> rows but projects.json has ${projects.length} entries`);
+		const pieces = projects.filter((p) => p.claudeDriven);
+		assert.equal(articleCount, projects.length - pieces.length + 3,
+			`projects page has ${articleCount} <article>s, expected ${projects.length - pieces.length} projects and 3 Corner cards`);
+		const cornerHtml = fs.readFileSync(path.join(siteDir, 'corner', 'index.html'), 'utf8');
+		const cornerLinks = [...cornerHtml.matchAll(/corner-card-name"><a href="([^"]+)"/g)].map((m) => m[1]);
+		assert.deepEqual(cornerLinks, pieces.map((p) => p.links[0].url), '/corner/ must link every piece once, in file order');
+		assert.ok(projectsHtml.includes(`See all ${pieces.length} pieces`), 'the link to /corner/ must give the real count');
 
 		// 3. Projects page must not pull in the gallery.js SCRIPT (gated on galleryPage
 		//    front matter). Match the <script src="…gallery.js…"> tag, not the bare

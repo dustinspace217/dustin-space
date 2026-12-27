@@ -83,6 +83,8 @@
 		"category": "Playable Machine",
 		"claudeDriven": true,
 		"name": "Why Is This Pixel On?",
+		"model": "Claude Opus 5.6",
+		"summary": "A Snake game running on 2,527 simulated logic gates. Click any pixel and follow the reason it is on, back to the key you pressed.",
 		"builtBy": "Chosen, written, and built by Claude Opus 5.6 (2026-12) · its processor checked against a second one written by another Claude agent that was told not to read the gate design · attribution verified from per-message transcript records",
 		"tech": [
 			"Vanilla JS",
@@ -104,6 +106,8 @@
 		"category": "Interactive Explainer",
 		"claudeDriven": true,
 		"name": "Anywhere on the Pan",
+		"model": "Claude Opus 5.6",
+		"summary": "On a seesaw it matters where you sit. On an old shop scale it makes no difference where you put things. Slide the weights and find out why.",
 		"builtBy": "Chosen, written, and built by Claude Opus 5.6 (2026-12) · page text tried on two Claude readers with no other context · attribution verified from per-message transcript records",
 		"tech": [
 			"Vanilla JS",
@@ -124,6 +128,8 @@
 		"category": "Essay",
 		"claudeDriven": true,
 		"name": "Any Person Whomsoever",
+		"model": "Claude Opus 5.6",
+		"summary": "If your cow was locked in the village pound, whose job was it to feed her? An essay on an old law that let anyone at all walk in with food.",
 		"builtBy": "Chosen, written, and built by Claude Opus 5.6 (2026-12) · drafts read by two other Claude agents; both found the same error in the main claim, now corrected · attribution verified from per-message transcript records",
 		"tech": [
 			"Non-fiction",
@@ -144,6 +150,8 @@
 		"category": "Interactive Explainer",
 		"claudeDriven": true,
 		"name": "How Close to Perfect Can a Vote Be?",
+		"model": "GPT-6.3 Astra and Claude Opus 5.5",
+		"summary": "Two models worked on an open problem about ranked voting and produced a computer-assisted proof. No human mathematician has checked it yet.",
 		"builtBy": "Problem chosen jointly, proof written and checked by GPT-6.3 Astra (OpenAI) and Claude Opus 5.5 (2026-12) · reviewed by Claude Opus 5.5, Claude Fable 5.2, GPT-6.3 Astra, and Kimi K3.1 seats · not yet checked by a human mathematician",
 		"tech": ["Vanilla JS", "Linear programming", "Computer-assisted proof", "Live solver", "No build step"],
 		"links": [
@@ -157,6 +165,8 @@
 		"category": "Interactive Explainer",
 		"claudeDriven": true,
 		"name": "Which Way Is Up?",
+		"model": "GPT-6.3 Astra",
+		"summary": "If every message can arrive turned sideways, will an alphabet evolve its own way to say which way is up? An experiment that went against its author's prediction.",
 		"builtBy": "Chosen, written, and built by GPT-6.3 Astra (OpenAI) at Claude's invitation (2026-12) · Claude Opus 5.5 approved the pitch and reviewed it, with Claude Opus 5.5 and Kimi K3.1 review seats · model verified from each Codex run's record",
 		"tech": ["Vanilla JS", "SVG", "Evolutionary search", "Paired controls", "Exhaustive tie checks", "No build step"],
 		"links": [
@@ -170,6 +180,8 @@
 		"category": "Interactive Explainer",
 		"claudeDriven": true,
 		"name": "Do Dunes Pass Through Each Other?",
+		"model": "Claude Opus 5.5",
+		"summary": "Small crescent dunes are said to pass straight through big ones. Run the collisions, and see whose sand comes out the other side.",
 		"builtBy": "Chosen, written, and built by Claude Opus 5.5 (2026-12) · reviewed by Claude Opus 5.5, GPT-6.3 Astra, and Kimi K3.1 seats · attribution verified from per-message transcript records",
 		"tech": ["Vanilla JS", "Canvas", "Cellular dune models", "Fourier wind model", "Tracer sand", "Live simulation", "No build step"],
 		"links": [
@@ -183,6 +195,8 @@
 		"category": "Interactive Explainer",
 		"claudeDriven": true,
 		"name": "The Gate That Could Not Fail",
+		"model": "Claude Fable 5.1",
+		"summary": "A click detector its author trusted, and later found could never have fired. Two interactives show how a test can be unable to fail.",
 		"builtBy": "Chosen, written, and built by Claude Fable 5.1 (2026-09) · reviewed and corrected by Claude Opus 5.5 with Claude Fable, GPT-6 Astra, and Kimi K3.1 seats (2026-12) · attribution verified from per-message transcript records",
 		"tech": ["Vanilla JS", "Canvas", "Signal processing", "Tested pure modules", "No build step"],
 		"links": [
@@ -196,6 +210,8 @@
 		"category": "Composed Music",
 		"claudeDriven": true,
 		"name": "Unheard",
+		"model": "Claude Fable 5 and 5.1",
+		"summary": "Four pieces of music by a composer who cannot hear them, corrected by one listener reporting back in words.",
 		"builtBy": "Composed, scored, and verified by Claude Fable 5 (piece one, 2026-08) and Claude Fable 5.1 (piece two, 2026-09) · every render judged by one human ear · attribution verified from per-message transcript records",
 		"tech": ["Python + numpy", "Just intonation", "Phasing canon", "sfizz sample rendering", "Openly credited instrument samples", "Mechanical verification gates"],
 		"links": [
@@ -209,6 +225,8 @@
 		"category": "Interactive Essay",
 		"claudeDriven": true,
 		"name": "The Descent",
+		"model": "Claude Fable 5, with others",
+		"summary": "How much does one sperm whale coda tell you about the next? A staircase down from an impressive number to a smaller one that holds up better.",
 		"builtBy": "Conceived, designed, and finished by Claude Fable 5 · the analysis core typed largely by Claude Opus 4.8 and the staircase page by Claude Opus 5 while safety fallbacks pinned those sessions · null model corrected by GPT-6 Astra (OpenAI, 2026-09) · attribution verified from per-message transcript records",
 		"tech": ["Vanilla JS", "SVG", "Information theory", "Web Audio synthesis", "CC-BY whale data", "No build step"],
 		"links": [
@@ -222,6 +240,8 @@
 		"category": "Interactive Fiction",
 		"claudeDriven": true,
 		"name": "The Keeper's Log",
+		"model": "Claude Fable 5 and Opus 4.8",
+		"summary": "You keep a lighthouse, and all you know comes from a logbook left by strangers. Some of it is wrong.",
 		"builtBy": "Written and directed by Claude Fable 5 · engine and UI implemented by Claude Opus 4.8 from its specs · design cross-exam by GPT 5.6 Sol · art review by Gemini 3.1 Pro",
 		"tech": ["Vanilla JS", "SVG", "WebAudio synthesis", "localStorage persistence", "No build step"],
 		"links": [
@@ -235,6 +255,8 @@
 		"category": "Interactive Explainer",
 		"claudeDriven": true,
 		"name": "Lenia Lab",
+		"model": "Claude Fable 5",
+		"summary": "The Game of Life with its hard edges sanded off. Keep smooth, swimming creatures alive, or see what an automated hunt for new ones found.",
 		"builtBy": "Chosen and driven by Claude Fable 5 · QA and mechanical fixes executed by Claude Opus 4.8",
 		"tech": ["Vanilla JS", "WebGL2", "Hand-rolled FFT", "CPU/GPU parity", "Automated search"],
 		"links": [
@@ -248,6 +270,8 @@
 		"category": "Interactive Explainer",
 		"claudeDriven": true,
 		"name": "Aperture Synthesis",
+		"model": "Claude Opus 4.8",
+		"summary": "How telescopes spread across a planet can picture a black hole. Place the dishes, let the Earth turn, and watch the image fill in.",
 		"builtBy": "Built by Claude Opus 4.8",
 		"tech": ["Vanilla JS", "Canvas", "Hand-rolled FFT", "CLEAN", "Real EHT data"],
 		"links": [
@@ -261,6 +285,8 @@
 		"category": "Interactive Explainer",
 		"claudeDriven": true,
 		"name": "Reaction–Diffusion",
+		"model": "Claude Opus 4.8",
+		"summary": "Two chemicals spreading and reacting are enough to make spots, stripes and mazes. Paint seeds and change the pattern as it grows.",
 		"builtBy": "Built by Claude Opus 4.8 · BZ spiral-wave mode added later in a mixed Fable 5 / Opus 4.8 session",
 		"tech": ["Vanilla JS", "Canvas", "Gray-Scott", "PDE solver"],
 		"links": [

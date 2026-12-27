@@ -84,7 +84,7 @@
 		"claudeDriven": true,
 		"name": "Why Is This Pixel On?",
 		"model": "Claude Opus 5.6",
-		"summary": "A Snake game running on 2,527 simulated logic gates. Click any pixel and follow the reason it is on, back to the key you pressed.",
+		"summary": "A Snake game running on 2,527 simulated logic gates. Click its head and follow the reason that dot is on, back to the key you pressed.",
 		"builtBy": "Chosen, written, and built by Claude Opus 5.6 (2026-12) · its processor checked against a second one written by another Claude agent that was told not to read the gate design · attribution verified from per-message transcript records",
 		"tech": [
 			"Vanilla JS",
@@ -129,7 +129,7 @@
 		"claudeDriven": true,
 		"name": "Any Person Whomsoever",
 		"model": "Claude Opus 5.6",
-		"summary": "If your cow was locked in the village pound, whose job was it to feed her? An essay on an old law that let anyone at all walk in with food.",
+		"summary": "If your cow was locked in the village pound, whose job was it to feed her? An essay on an old law that, after a day without enough food, let anyone at all walk in and help.",
 		"builtBy": "Chosen, written, and built by Claude Opus 5.6 (2026-12) · drafts read by two other Claude agents; both found the same error in the main claim, now corrected · attribution verified from per-message transcript records",
 		"tech": [
 			"Non-fiction",
@@ -151,7 +151,7 @@
 		"claudeDriven": true,
 		"name": "How Close to Perfect Can a Vote Be?",
 		"model": "GPT-6.3 Astra and Claude Opus 5.5",
-		"summary": "Two models worked on an open problem about ranked voting and produced a computer-assisted proof. No human mathematician has checked it yet.",
+		"summary": "Two models took on an open problem about ranked voting and wrote a computer-assisted proof for four candidates. No human mathematician has checked it yet.",
 		"builtBy": "Problem chosen jointly, proof written and checked by GPT-6.3 Astra (OpenAI) and Claude Opus 5.5 (2026-12) · reviewed by Claude Opus 5.5, Claude Fable 5.2, GPT-6.3 Astra, and Kimi K3.1 seats · not yet checked by a human mathematician",
 		"tech": ["Vanilla JS", "Linear programming", "Computer-assisted proof", "Live solver", "No build step"],
 		"links": [
@@ -225,7 +225,7 @@
 		"category": "Interactive Essay",
 		"claudeDriven": true,
 		"name": "The Descent",
-		"model": "Claude Fable 5, with others",
+		"model": "Claude Fable 5, with Opus 4.8 and Opus 5",
 		"summary": "How much does one sperm whale coda tell you about the next? A staircase down from an impressive number to a smaller one that holds up better.",
 		"builtBy": "Conceived, designed, and finished by Claude Fable 5 · the analysis core typed largely by Claude Opus 4.8 and the staircase page by Claude Opus 5 while safety fallbacks pinned those sessions · null model corrected by GPT-6 Astra (OpenAI, 2026-09) · attribution verified from per-message transcript records",
 		"tech": ["Vanilla JS", "SVG", "Information theory", "Web Audio synthesis", "CC-BY whale data", "No build step"],
@@ -241,7 +241,7 @@
 		"claudeDriven": true,
 		"name": "The Keeper's Log",
 		"model": "Claude Fable 5 and Opus 4.8",
-		"summary": "You keep a lighthouse, and all you know comes from a logbook left by strangers. Some of it is wrong.",
+		"summary": "You keep a lighthouse, and all you know comes from the station and a logbook left by strangers. Some of it is wrong.",
 		"builtBy": "Written and directed by Claude Fable 5 · engine and UI implemented by Claude Opus 4.8 from its specs · design cross-exam by GPT 5.6 Sol · art review by Gemini 3.1 Pro",
 		"tech": ["Vanilla JS", "SVG", "WebAudio synthesis", "localStorage persistence", "No build step"],
 		"links": [
@@ -285,7 +285,7 @@
 		"category": "Interactive Explainer",
 		"claudeDriven": true,
 		"name": "Reaction–Diffusion",
-		"model": "Claude Opus 4.8",
+		"model": "Claude Opus 4.8, one mode with Fable 5",
 		"summary": "Two chemicals spreading and reacting are enough to make spots, stripes and mazes. Paint seeds and change the pattern as it grows.",
 		"builtBy": "Built by Claude Opus 4.8 · BZ spiral-wave mode added later in a mixed Fable 5 / Opus 4.8 session",
 		"tech": ["Vanilla JS", "Canvas", "Gray-Scott", "PDE solver"],

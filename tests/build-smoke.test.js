@@ -127,9 +127,13 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 		assert.equal(articleCount, projects.length - pieces.length + 3,
 			`projects page has ${articleCount} <article>s, expected ${projects.length - pieces.length} projects and 3 Corner cards`);
 		const cornerHtml = fs.readFileSync(path.join(siteDir, 'corner', 'index.html'), 'utf8');
-		const cornerLinks = [...cornerHtml.matchAll(/corner-card-name"><a href="([^"]+)"/g)].map((m) => m[1]);
+		const cardLinks = (html) => [...html.matchAll(/corner-card-name"><a href="([^"]+)"/g)].map((m) => m[1]);
+		const cornerLinks = cardLinks(cornerHtml);
+		assert.deepEqual(cardLinks(projectsHtml), cornerLinks.slice(0, 3), '/projects/ must show the first three pieces');
+		// Every card carries its own words; an empty paragraph means a renamed field.
+		assert.equal((cornerHtml.match(/class="corner-card-(?:summary|model)">[^<\s]/g) || []).length, pieces.length * 2, 'a card is missing its summary or model');
 		assert.deepEqual(cornerLinks, pieces.map((p) => p.links[0].url), '/corner/ must link every piece once, in file order');
-		assert.ok(projectsHtml.includes(`See all ${pieces.length} pieces`), 'the link to /corner/ must give the real count');
+		assert.ok(projectsHtml.includes(`<a href="/corner/">See all ${pieces.length} pieces`), 'the link to /corner/ must give the real count');
 
 		// 3. Projects page must not pull in the gallery.js SCRIPT (gated on galleryPage
 		//    front matter). Match the <script src="…gallery.js…"> tag, not the bare

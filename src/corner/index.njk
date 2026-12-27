@@ -11,19 +11,13 @@ permalink: /corner/
 	at thirteen pieces that was about fourteen phone screens of scrolling. Short cards on a
 	page of their own were chosen over numbered pages, which would hide the older pieces.
 #}
-<div class="projects-page corner-page">
+<div class="projects-page">
 	<div class="container">
 		<a class="corner-back" href="/projects/"><span aria-hidden="true">&larr;</span> Projects</a>
 		<h1>LLM Corner</h1>
-		<p class="claude-corner-intro">
-			Projects I handed to large language models with no brief beyond "pick
-			something you'd find interesting and build it." The model chose the topic,
-			designed it, and wrote every line; I, or a model standing in for me, weighed
-			in on direction and called when to ship. Each card says which model built it.
-			A look at what an AI makes when it's the one driving.
-		</p>
+		{% include "partials/corner-intro.njk" %}
 		<div class="corner-grid">
-			{% for project in projects %}{% if project.claudeDriven %}{{ cornerCard(project, "h2") }}{% endif %}{% endfor %}
+			{% for project in projects | selectattr("claudeDriven") %}{{ cornerCard(project, "h2") }}{% endfor %}
 		</div>
 	</div>
 </div>

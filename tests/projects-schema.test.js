@@ -89,7 +89,8 @@ for (const [i, project] of projects.entries()) {
 				assert.equal(typeof project[key], 'string', `${key} must be a string`);
 				assert.ok(project[key].trim().length > 0, `${key} must be non-empty`);
 			}
-			assert.ok(project.links.length > 0, 'a Corner piece needs a link to open');
+			assert.equal(project.links.length, 1, 'a Corner card shows exactly one link: its title');
+			assert.equal(project.image, undefined, 'a Corner card has no place for an image');
 			// Short is the point of the card; the long version goes in description.
 			assert.ok(project.summary.length <= 180, `summary is ${project.summary.length} characters, over 180`);
 		}

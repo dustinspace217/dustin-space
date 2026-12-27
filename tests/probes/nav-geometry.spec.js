@@ -251,3 +251,47 @@ test.describe('boundary edge cases', () => {
 		await expect(page.locator('#nav-toggle-btn')).toBeVisible();
 	});
 });
+
+test.describe('the hero title when only the height of the window changes', () => {
+	const top = (page) => page.locator('.hero-logo').evaluate((el) => el.getBoundingClientRect().top);
+
+	test('@ci with a mouse, the title moves with the text around it', async ({ page }) => {
+		await page.setViewportSize({ width: 1400, height: 1000 });
+		await page.goto(BASE_URL + '/');
+		const before = await top(page);
+		for (const height of [650, 900]) {
+			await page.setViewportSize({ width: 1400, height });
+			await expect.poll(async () => {
+				const title = await page.locator('.hero-logo').boundingBox();
+				const below = await page.locator('.hero-tagline').boundingBox();
+				return below.y - (title.y + title.height);
+			}, `at ${height}px the title ends just above the line below it`).toBeGreaterThanOrEqual(0);
+			const moved = await top(page);
+			await page.reload();
+			expect(Math.abs(moved - await top(page)), `at ${height}px it is where a fresh load puts it`).toBeLessThanOrEqual(1);
+			expect(Math.abs(moved - before)).toBeGreaterThan(20);
+		}
+		// Scrolled down, it stays in the header.
+		await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
+		const inHeader = () => page.evaluate(() => {
+			const title = document.querySelector('.hero-logo').getBoundingClientRect();
+			return title.top >= 0 && title.bottom <= document.getElementById('site-header').getBoundingClientRect().bottom;
+		});
+		await expect.poll(inHeader).toBe(true);
+		await page.setViewportSize({ width: 1400, height: 650 });
+		await page.waitForTimeout(200);
+		expect(await inHeader()).toBe(true);
+	});
+
+	test('@ci on a phone, the title stays put when the address bar comes and goes', async ({ browser }) => {
+		const context = await browser.newContext({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true });
+		const page = await context.newPage();
+		await page.goto(BASE_URL + '/');
+		expect(await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches), 'emulated as a touch screen').toBe(false);
+		const before = await top(page);
+		await page.setViewportSize({ width: 390, height: 840 });
+		await page.waitForTimeout(200);
+		expect(await top(page)).toBe(before);
+		await context.close();
+	});
+});

@@ -629,19 +629,22 @@ homePage: true
 	// earlier "if mobile, tear down state" branch was removed when we
 	// enabled the animation on mobile — both form factors now run it.
 	//
-	// Width-only gate: mobile browsers fire resize events constantly during
-	// the address-bar dance (Firefox Android especially), where only the
-	// height changes. Running the full recalc + transform reset on those
-	// events caused a one-frame flash where the title rendered at scale 1
-	// without translateX(-50%) — visible as "title becomes huge and shoved
-	// right" on slow scroll-up. Skipping height-only resizes eliminates the
-	// flash entirely; address-bar dance only changes height, never width,
-	// so this is safe for that case while still catching real resizes
-	// (orientation change, window resize, devtools open) which all do
-	// change width.
+	// Width-only gate on touch screens: mobile browsers fire resize events
+	// constantly during the address-bar dance (Firefox Android especially),
+	// where only the height changes. Running the full recalc + transform
+	// reset on those events caused a one-frame flash where the title rendered
+	// at scale 1 without translateX(-50%) — visible as "title becomes huge
+	// and shoved right" on slow scroll-up. Skipping height-only resizes
+	// eliminates the flash entirely.
+	//
+	// With a mouse there is no such dance, and a change of height is a real
+	// one: a window dragged shorter, or devtools at the bottom. The hero is
+	// as high as the window and centers its content, so the title has to be
+	// placed again, or it lands on the button below it (issue #238).
+	var withMouse = window.matchMedia('(hover: hover) and (pointer: fine)');
 	var lastResizeWidth = window.innerWidth;
 	window.addEventListener('resize', function () {
-		if (window.innerWidth === lastResizeWidth) {
+		if (window.innerWidth === lastResizeWidth && !withMouse.matches) {
 			// Height-only change (mobile address-bar dance). Just re-run
 			// update() to re-apply the current scroll position transform —
 			// no measurement work, no transform clear, no flash.

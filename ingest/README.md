@@ -15,8 +15,8 @@ When you submit an image, the server runs these steps in order:
 5. **Thumbnail WebP** — converts the JPG to a 600px-wide WebP at Q=80, saved to the same folder. Used in the gallery grid.
 6. **DZI tile generation** — if a TIF is provided, `vips` slices it into a deep-zoom tile tree. These tiles power the OpenSeadragon zoomable viewer.
 7. **R2 upload** — uploads the DZI tiles to the Cloudflare R2 bucket (`dustinspace`) using the S3-compatible API. Skipped if no TIF was provided.
-8. **Sky map** — cuts the picture into tiles for the map on "Where This Light Comes From", matches the sky around it to its brightness, uploads the tiles to R2, and adds a line to `src/_data/skyTiles.json`. Needs a plate solution and a TIF; takes from ten seconds to two minutes. Runs for a new picture and for a final new version of one. If it fails, the picture is published all the same: the map shows where it is, but doesn't zoom into it, and the log says how to add that later.
-9. **images.json** — prepends a new entry to `src/_data/images.json`. The site rebuilds from this file.
+8. **Sky map** — cuts the picture into tiles for the map on "Where This Light Comes From", matches the sky around it to its brightness, and uploads the tiles to R2. Needs a plate solution and a TIF; takes from ten seconds to two minutes. Runs for a new picture, and for a final new version of its main variant, the one the map shows. If it fails, the picture is published all the same: the map shows where it is, but doesn't zoom into it, and the log says how to add that later.
+9. **images.json** — prepends a new entry to `src/_data/images.json`, and adds a line to `src/_data/skyTiles.json` for the sky map. The site rebuilds from this file.
 10. **Git commit + push** — stages the new images and updated JSON, commits, and pushes to GitHub. Cloudflare Pages deploys the live site from `main` only; a push from another branch is reported as such.
 
 Progress for every step streams live to the browser while the job runs.
@@ -85,7 +85,7 @@ Then open [http://localhost:3333](http://localhost:3333) in a browser.
 
 The server checks for required tools at startup and prints a summary. If `vips` or `git` is missing it will warn you — those must be present before starting a job.
 
-The server does not need to be restarted between jobs. It handles one job at a time (a mutex prevents two jobs from writing to `images.json` simultaneously).
+The server does not need to be restarted between jobs. Two jobs can run side by side; only their writing to `images.json` waits for each other. Don't start two for the same picture: their tiles would overwrite each other on R2.
 
 ---
 

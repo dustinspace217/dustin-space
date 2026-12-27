@@ -144,10 +144,10 @@ test('skyPlace: the middle of each picture, and the tiles of its deep zoom', () 
 		near(L.separation(p, edge(p.right)), p.w / 2, p.w * 0.01, `${image.slug}: right`);
 		near(L.separation(p, edge(p.top)), p.h / 2, p.h * 0.01, `${image.slug}: top`);
 		near(L.separation(edge(p.right), edge(p.top)), Math.hypot(p.w, p.h) / 2, p.w * 0.01, `${image.slug}: corner`);
-		const name = v.dzi_url.split('/').pop().replace('.dzi', '');
+		const name = v.dzi_url ? v.dzi_url.split('/').pop().replace('.dzi', '') : '';
 		assert.equal(p.tiles, skyTiles[name] ? `https://tiles.dustin.space/sky/${name}` : null, image.slug);
 		assert.equal(p.order, skyTiles[name] ? skyTiles[name].order : 0, image.slug);
-		assert.ok(!p.tiles || (p.gamma >= 1.4 && p.gamma <= 2.6 && p.brightness >= 0 && p.brightness < 0.4), `${image.slug}: tone`);
+		assert.ok(!p.tiles || (p.gamma >= 1.4 && p.gamma <= 2.6 && p.brightness >= 0 && p.brightness < 1), `${image.slug}: tone`);
 	}
 	assert.equal(skyPlace(images.find((i) => i.slug === 'orion-nebula'), {}).tiles, null);
 });

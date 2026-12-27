@@ -1206,7 +1206,7 @@ test('ingest: a new picture can be zoomed into on the sky map, and that goes out
 	assert.deepEqual(asked[0].wcs, f.gallery.loadGallery()[0].variants[0].wcs);
 	assert.deepEqual(uploads, ['nebula.dzi', 'sky/nebula/properties']);
 	assert.deepEqual(sky(), { older: { order: 8, gamma: 1.4, brightness: 0.1 }, nebula: { order: 9, gamma: 1.4, brightness: 0.2 } });
-	assert.deepEqual(warnings(result), ['a remark']);
+	assert.deepEqual(warnings(result), ['a remark. To match it later: "uv run tools/sky_tiles.py nebula --out /tmp/sky-tiles", then put the line it prints into src/_data/skyTiles.json.']);
 	assert.ok(git(f.root, ['diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD']).split('\n').includes('src/_data/skyTiles.json'));
 	assert.equal(fs.readFileSync(skyPath, 'utf8').split('\n').length, 5, 'one line for each, like the file in the repo');
 	const init = result.events.find(event => event.type === 'init'), steps = result.events.filter(event => event.type === 'step').length;
@@ -1221,7 +1221,8 @@ test('ingest: trouble with the sky tiles is told, and the picture is published a
 		'crash':   [{ run: async command => ({ stdout: '', stderr: 'Traceback\nValueError: no such tile\n', error: command === 'uv' ? new Error('exit 1') : null }) }, /ValueError: no such tile/],
 		'silent':  [{ run: async () => ({ stdout: '', stderr: '', error: null }) }, /gave no numbers for "silent"/],
 		'upload':  [{ uploadDziToR2: async dir => ({ uploadedKeys: ['a'], failed: fs.existsSync(path.join(dir, 'sky')) ? ['b', 'c'] : [] }) }, /2 of its files could not be uploaded/],
-		'cropped': [{ getImageDimensions: async file => /\.tif$/.test(file) ? { width: 4800, height: 3000 } : { width: 2400, height: 1600 } }, /another shape/],
+		'slow':    [{ run: async command => ({ stdout: '', stderr: '', error: command === 'uv' ? Object.assign(new Error('Command failed'), { killed: true }) : null }) }, /took longer than 15 minutes/],
+		'milky-way-soft': [{}, /belongs to the background of the map/],
 	};
 	for (const [slug, [overrides, reason]] of Object.entries(cases)) {
 		const result = await job({ mode: 'new-target', slug }, overrides);
@@ -1234,23 +1235,63 @@ test('ingest: trouble with the sky tiles is told, and the picture is published a
 	}
 	assert.deepEqual(sky(), before);
 	assert.equal(asked.length, 1, 'only "upload" got as far as having tiles');
+
+	// Cut to another shape it would lie in the wrong place, by hand too: no recipe for that.
+	const cropped = await job({ mode: 'new-target', slug: 'cropped' }, { getImageDimensions: async file => /\.tif$/.test(file) ? { width: 4800, height: 3000 } : { width: 2400, height: 1600 } });
+	assert.equal(cropped.error, undefined);
+	assert.equal(asked.length, 1);
+	assert.equal(warnings(cropped).filter(text => /its shape differs from the plate-solved picture/.test(text)).length, 1);
+	assert.ok(!warnings(cropped).some(text => /sky_tiles\.py/.test(text)));
+});
+
+test('ingest: a broken skyTiles.json does not stop a publish either', async t => {
+	const { f, skyPath, warnings, job } = skyFixture(t);
+	const { runOrThrow, calls } = gitFixture(f);
+	fs.writeFileSync(skyPath, '{ "older": { "order": 8, }');
+	const result = await job({ mode: 'new-target', slug: 'nebula', gitpush: 'true' }, { runOrThrow, validateBuild: async () => ({ ok: true }) });
+	assert.equal(result.error, undefined);
+	assert.ok(calls.includes('push'));
+	assert.equal(warnings(result).filter(text => /skyTiles\.json could not be written/.test(text)).length, 1);
+	assert.equal(fs.readFileSync(skyPath, 'utf8'), '{ "older": { "order": 8, }', 'left for a person to put right');
+});
+
+test('ingest: a line left by an earlier try goes when the new one has no sky tiles', async t => {
+	const { skyPath, sky, job } = skyFixture(t);
+	fs.writeFileSync(skyPath, JSON.stringify({ older: { order: 8, gamma: 1.4, brightness: 0.1 }, nebula: { order: 3, gamma: 1.4, brightness: 0 } }));
+	const result = await job({ mode: 'new-target', slug: 'nebula' }, { run: async () => ({ stdout: '', stderr: '', error: null }) });
+	assert.equal(result.error, undefined);
+	assert.deepEqual(Object.keys(sky()), ['older']);
+});
+
+test('ingest: a job that stops later says that the line for the sky map has to go too', async t => {
+	const { warnings, job } = skyFixture(t);
+	const result = await job({ mode: 'new-target', slug: 'nebula', gitpush: 'true' }, { validateBuild: async () => ({ ok: false, error: 'made up' }) });
+	assert.match(result.error, /Production build failed/);
+	assert.ok(warnings(result).some(text => /To remove it: .*Take the line "nebula" out of .*skyTiles\.json as well/.test(text)));
+});
+
+test('ingest: the tool still prints the line that is read here', () => {
+	const source = fs.readFileSync(path.join(__dirname, '../tools/sky_tiles.py'), 'utf8');
+	assert.ok(source.includes(`print(f'for src/_data/skyTiles.json:  "{name}": {line}')`));
+	assert.ok(source.includes(`print(f'note: `));
 });
 
 test('ingest: only what the sky map shows gets sky tiles', async t => {
 	const { f, asked, sky, job } = skyFixture(t);
+	const good = async (...form) => assert.equal((await job(...form)).error, undefined, JSON.stringify(form[0]));
 	const made = () => asked.splice(0).map(variant => path.basename(variant.dzi_url, '.dzi'));
-	await job({ mode: 'new-target', slug: 'nebula' });
+	await good({ mode: 'new-target', slug: 'nebula' });
 	assert.deepEqual(made(), ['nebula']);
 	const revision = { mode: 'add-revision', parentSlug: 'nebula', parentVariantId: 'default' };
-	await job({ ...revision, revisionId: 'try', isFinal: 'false' });
-	await job({ mode: 'add-variant', parentSlug: 'nebula', variantId: 'wide' });
-	await job({ ...revision, parentVariantId: 'wide', revisionId: 'v2', isFinal: 'true' });
-	await job({ mode: 'new-target', slug: 'unsolved', platesolve: 'false' });
-	await job({ mode: 'new-target', slug: 'no-zoom', dzi: 'false' });
+	await good({ ...revision, revisionId: 'try', isFinal: 'false' });
+	await good({ mode: 'add-variant', parentSlug: 'nebula', variantId: 'wide' });
+	await good({ ...revision, parentVariantId: 'wide', revisionId: 'v2', isFinal: 'true' });
+	await good({ mode: 'new-target', slug: 'unsolved', platesolve: 'false' });
+	await good({ mode: 'new-target', slug: 'no-zoom', dzi: 'false' });
 	assert.deepEqual(made(), []);
 	// The final version replaces the picture there, and brings its own tiles.
 	const { wcs } = f.gallery.loadGallery().find(target => target.slug === 'nebula').variants.find(variant => variant.id === 'default');
-	await job({ ...revision, revisionId: 'v2', isFinal: 'true' });
+	await good({ ...revision, revisionId: 'v2', isFinal: 'true' });
 	assert.deepEqual(asked.map(variant => variant.wcs), [wcs]);
 	assert.deepEqual(made(), ['nebula-default-v2']);
 	assert.deepEqual(Object.keys(sky()), ['older', 'nebula', 'nebula-default-v2']);

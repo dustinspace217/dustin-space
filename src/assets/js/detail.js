@@ -1247,7 +1247,9 @@
 			var botRightIm = viewer.viewport.viewportToImageCoordinates(botRightVp);
 
 			// Convert all 4 corners to sky. Use min/max to find the bounding
-			// box of (potentially-rotated) sky region currently visible.
+			// box of (potentially-rotated) sky region currently visible. Lines of
+			// equal declination bulge a little past the corners; rounding the range
+			// outward to whole grid lines (below) covers that.
 			var corners = [
 				DSWcs.pixelFracToSky(topLeftIm.x  / contentSize.x, topLeftIm.y  / contentSize.y, wcs),
 				DSWcs.pixelFracToSky(botRightIm.x / contentSize.x, topLeftIm.y  / contentSize.y, wcs),
@@ -1796,14 +1798,11 @@
 		 * lightbox. Shows RA/Dec of the cursor position (when the variant
 		 * has sky data) and zoom percentage (always).
 		 *
-		 * Pixel → sky conversion uses a simple linear model:
+		 * Pixel → sky conversion uses the plate solution (DSWcs.pixelFracToSky).
+		 * A picture without one gets a rough linear model instead:
 		 *   - Image center (0.5, 0.5) maps to (raDeg, decDeg)
 		 *   - FOV width/height in degrees maps to (0…1, 0…1) in image fraction
-		 *   - RA offset is divided by cos(dec) for the tangent-plane correction
-		 *
-		 * This is accurate for small FOVs (<5°) and images aligned to celestial
-		 * north. Full WCS (CD matrix) would give rotation-aware transforms but
-		 * isn't available yet — see project_dustin_space_wcs_grid.md.
+		 *   - RA offset is divided by cos(dec)
 		 *
 		 * Called once when the OSD viewer is first created.
 		 */
@@ -1852,8 +1851,8 @@
 					return DSWcs.pixelFracToSky(fx, fy, placed.wcs);
 				}
 
-				// Fallback: tangent-plane approximation from sky.fovW/H. Accurate
-				// for narrow FOVs (<5°) when the image is roughly north-up.
+				// Fallback: flat-sky approximation from sky.fovW/H. Good enough
+				// for narrow FOVs when the image is roughly north-up.
 				var sky = placed.sky;
 				if (!sky || sky.raDeg == null || sky.decDeg == null || !sky.fovW || !sky.fovH) return null;
 				var dx = fx - 0.5;
@@ -1912,7 +1911,7 @@
 						var webPoint = new OpenSeadragon.Point(event.position.x, event.position.y);
 						var viewportPoint = viewer.viewport.pointFromPixel(webPoint);
 						var sky = viewportToSky(viewportPoint);
-						if (sky) {
+						if (sky && Number.isFinite(sky.ra)) {   // NaN: an unusable plate solution
 							// DSWcs.* — both formatters moved to wcs.js (W7) and carry
 							// the 60.0-rollover carry. Bare formatRA() was a
 							// ReferenceError; the local formatDec() shipped the

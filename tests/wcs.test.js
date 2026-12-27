@@ -109,11 +109,30 @@ test('rotated: round-trip holds for a 30° field rotation', () => {
 	assert.ok(Math.abs(back.y - fy) < 1e-9, 'y round-trips under rotation');
 });
 
+test('wide field: the corners are where astropy puts them', () => {
+	// A turned field 3.5 degrees wide near 0h at declination +68, where treating the sky
+	// as flat is off by a tenth of a degree. Values from astropy.wcs, projection TAN.
+	var wcs = { raDeg: 359, decDeg: 68, crpix1: 1200.5, crpix2: 800.5, cd11: -1.4e-3, cd12: 4e-4, cd21: -4e-4, cd22: -1.4e-3, imgW: 2400, imgH: 1600 };
+	for (const [fx, fy, ra, dec] of [
+		[0, 0, 2.892439960939953, 69.55541458360568], [1, 0, 353.5248371026755, 68.55004809568086],
+		[0, 1, 4.179648108123899, 67.27571153059272], [0.25, 0.9375, 1.8933249009664337, 67.23307396889867],
+	]) {
+		var sky = DSWcs.pixelFracToSky(fx, fy, wcs), at = DSWcs.skyToPixelFrac(ra, dec, wcs);
+		assert.ok(Math.abs(sky.ra % 360 - ra) < 1e-9 && Math.abs(sky.dec - dec) < 1e-9, `${fx}, ${fy}: ${sky.ra}, ${sky.dec}`);
+		assert.ok(Math.abs(at.x - fx) < 1e-9 && Math.abs(at.y - fy) < 1e-9, `${ra}, ${dec}: ${at.x}, ${at.y}`);
+	}
+});
+
+test('a point on the far side of the sky has no place in the picture', () => {
+	assert.equal(DSWcs.skyToPixelFrac(0, 0, wellConditioned()), null);
+});
+
 // ── 3. degenerate ────────────────────────────────────────────────────────────
 
 test('degenerate: skyToPixelFrac returns null (not NaN/Infinity)', () => {
 	var wcs = degenerate();
 	assert.equal(DSWcs.skyToPixelFrac(10, 10, wcs), null);
+	assert.ok(Number.isNaN(DSWcs.pixelFracToSky(0.5, 0.5, wcs).ra), 'and the way back gives no numbers either');
 });
 
 test('degenerate: precomputeWcs marks _degenerate and stays idempotent', () => {

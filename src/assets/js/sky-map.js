@@ -206,7 +206,7 @@
 		L.placeLabels(on.map(function (p) { return p.at; }), v.width, texts).forEach(function (side, i) {
 			var p = on[i];
 			p.mark.style.transform = 'translate(' + p.at.x + 'px,' + p.at.y + 'px)';
-			trueSize(p);
+			trueSize(p, v);
 			p.mark.dataset.side = side || '';
 		});
 	}
@@ -216,11 +216,13 @@
 	 * it lies there. Never smaller than two pixels, or the smallest would not be there
 	 * at all. The ring around it goes once the picture is larger.
 	 */
-	function trueSize(p) {
+	function trueSize(p, v) {
 		var right = aladin.world2pix(p.right[0], p.right[1]), top = aladin.world2pix(p.top[0], p.top[1]);
 		if (!right || !top) return;
 		var a = [right[0] - p.at.x, right[1] - p.at.y], b = [top[0] - p.at.x, top[1] - p.at.y];      // half its width and height
 		var long = 2 * Math.max(Math.hypot(a[0], a[1]), Math.hypot(b[0], b[1])), k = Math.max(1, 2 / long) / 50;
+		// At the rim of the oval a point on its edge can already lie on the other side of the map.
+		if (long > 4 * Math.max(p.w, p.h) / v.fov * v.width) return;
 		// Its element is 100 x 100 pixels around the middle: 50 to the right is a, 50 down is -b.
 		p.image.style.transform = 'matrix(' + [a[0] * k, a[1] * k, -b[0] * k, -b[1] * k, 0, 0].map(function (n) { return n.toFixed(5); }) + ')';
 		p.mark.classList.toggle('is-large', long > 30);
@@ -272,7 +274,11 @@
 	 */
 	function hold(x, y) {
 		if (!aladin) return;
-		var p = pictures.find(function (q) { return q.at && Math.hypot(q.at.x - x, q.at.y - y) <= 18; });
+		var p = null, nearest = 18;                 // the ring and a little more
+		pictures.forEach(function (q) {
+			var away = q.at ? Math.hypot(q.at.x - x, q.at.y - y) : Infinity;
+			if (away <= nearest) { p = q; nearest = away; }
+		});
 		var at = p || skyAt(x, y);
 		held = at ? { x: p ? p.at.x : x, y: p ? p.at.y : y, ra: at.ra, dec: at.dec, fov: aladin.getFov()[0] } : null;
 	}
@@ -289,7 +295,11 @@
 		if (!part) return;
 		held.fov = v.fov;
 		// On the way out to the whole sky there is no need: it would only end up askew.
-		if (part < 0 && v.fov > 60) return;
+		if (part < 0 && v.fov > 60) {
+			var here = skyAt(held.x, held.y);        // from now on this place, should two fingers turn back
+			if (here) { held.ra = here.ra; held.dec = here.dec; }
+			return;
+		}
 		var missing = function () {
 			var now = aladin.world2pix(held.ra, held.dec);
 			return now ? [now[0] - held.x, now[1] - held.y] : [Infinity, Infinity];

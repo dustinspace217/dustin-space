@@ -139,6 +139,7 @@
 		var parts = pictures.map(function (p) { return p.tiles ? presence(view, p) : 0; });
 		var sum = Math.max(1, parts.reduce(function (a, b) { return a + b; }, 0));
 		return pictures.reduce(function (t, p, i) {
+			if (!parts[i]) return t;       // one without tiles has no numbers either
 			return { gamma: t.gamma + parts[i] / sum * (p.gamma - gamma), brightness: t.brightness + parts[i] / sum * p.brightness };
 		}, { gamma: gamma, brightness: 0 });
 	}

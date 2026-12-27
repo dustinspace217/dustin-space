@@ -4757,6 +4757,7 @@ p + p {
 .smap-marks img {                    /* at its true size: trueSize() in sky-map.js */
 	position: absolute; left: -50px; top: -50px;
 	width: 100px; height: 100px; max-width: none;
+	pointer-events: none;            /* it can grow large, and the map under it is to be dragged */
 }
 .smap-marks span {
 	position: absolute; top: -10px; left: 22px;

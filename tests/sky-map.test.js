@@ -102,7 +102,7 @@ test('skyPlace: the middle of each picture, and the tiles of its deep zoom', () 
 		near(L.separation(p, { ra: w.ra_deg, dec: w.dec_deg }), away, 0.002, `${image.slug}: ${p.ra} ${p.dec}`);
 		assert.ok(p.ra >= 0 && p.ra < 360, image.slug);
 		const name = v.dzi_url.split('/').pop().replace('.dzi', '');
-		assert.equal(p.tiles, skyTiles[name] ? `https://tiles.dustin.space/sky/${name}` : null, image.slug);
+		assert.equal(p.tiles, skyTiles[name] ? `https://tiles.dustin.space/sky/soft/${name}` : null, image.slug);
 		assert.equal(p.order, skyTiles[name] ? skyTiles[name].order : 0, image.slug);
 		assert.ok(!p.tiles || (p.gamma >= 1.4 && p.gamma <= 2.6 && p.brightness >= 0 && p.brightness < 0.4), `${image.slug}: tone`);
 	}

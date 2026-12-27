@@ -14,7 +14,8 @@ each of them into four again and again ("orders"), and every diamond is one
 512 x 512 tile. IVOA standard: https://www.ivoa.net/documents/HiPS/
 
 Source: the deep-zoom tiles that the site already serves, so the map shows
-exactly the published picture. They are put together again, and for each pixel of
+exactly the published picture, only that its rim fades into the sky around it.
+They are put together again, and for each pixel of
 a sky tile the plate solution in images.json says where it is in the picture.
 It leaves out how the lens bends the picture: near the edges a star can be up to
 half an arcminute off its place, a third of a percent of M101's width.
@@ -53,6 +54,7 @@ TILE = 512                             # pixels on each side of a sky tile
 TILES_URL = 'https://tiles.dustin.space'
 BUCKET = 'dustinspace'
 WORKERS = 10
+RIM = .1                               # of the shorter side: there the picture fades into the survey
 GAMMA = 1.4                            # of the survey where there is no picture; the same as in sky-map.js
 
 
@@ -192,7 +194,10 @@ def finest_tiles(picture, solution, order, folder):
         rgba = np.zeros((TILE, TILE, 4), np.uint8)
         for c in range(3):
             rgba[..., c][inside] = map_coordinates(part[..., c], [y[inside] - top, x[inside] - left], order=1, mode='nearest').round()
-        rgba[..., 3][inside] = 255
+        # From nothing at the edge to all of it, gently at both ends.
+        depth = np.minimum(np.minimum(x, width - 1 - x), np.minimum(y, height - 1 - y))[inside] + .5
+        part = np.clip(depth / (RIM * min(width, height)), 0, 1)
+        rgba[..., 3][inside] = (255 * part * part * (3 - 2 * part)).round()
         save(folder, order, int(number), rgba)
         return int(number)
 
@@ -292,7 +297,7 @@ def main():
         files = [p for p in folder.rglob('*') if p.is_file()]
         print(f'{name}: {len(files)} files, {sum(p.stat().st_size for p in files) / 1e6:.1f} MB', flush=True)
         if args.upload:
-            upload(folder, name)
+            upload(folder, f'soft/{name}')         # sky/<name> has the same without the rim
         order = int(re.search(r'hips_order += (\d+)', (folder / 'properties').read_text())[1])
         gamma, brightness = survey_tone(variant)
         line = json.dumps({'order': order, 'gamma': gamma, 'brightness': brightness})

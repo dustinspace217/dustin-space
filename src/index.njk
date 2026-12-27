@@ -314,19 +314,15 @@ homePage: true
 
 	Two-phase animation:
 
-	  PHASE 1 — Logo stays in normal document flow (scrolls with the page,
-	  stays above the tagline). As the user scrolls, a CSS scale() transform
-	  shrinks the logo visually without affecting its layout size, so the
-	  tagline position never shifts. transform-origin is "top center" so
-	  the logo shrinks downward from its top edge.
+	  From the start the logo is position:fixed, and an empty spacer div holds
+	  its place above the tagline, so the content below doesn't move.
 
-	  PHASE 2 — When the logo has naturally scrolled to the height of the
-	  nav bar (meaning phase1End pixels have been scrolled), the logo switches
-	  to position:fixed at the nav bar. Because the logo was already at that
-	  viewport Y when the switch happens, there is no jump.
+	  PHASE 1 — A translateY() transform moves the logo with the page as if it
+	  were in normal flow, and scale() shrinks it. transform-origin is "top
+	  center" so the logo shrinks towards its top edge.
 
-	  A spacer div is inserted at the Phase 1→2 transition so the content
-	  below (tagline, CTA) doesn't jump when the logo leaves normal flow.
+	  PHASE 2 — After phase1End pixels of scrolling, the logo has reached the
+	  nav bar and stays there. It is already at that place, so there is no jump.
 
 	  The animation runs on BOTH desktop and mobile (mobile re-enabled
 	  2026-04-22). The 768px below is NOT an on/off switch for it: inside

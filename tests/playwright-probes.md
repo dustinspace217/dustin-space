@@ -1,9 +1,10 @@
 # Playwright probes
 
-Browser-driven, on-demand probes. Two spec files live under `tests/probes/`:
-`nav-geometry.spec.js` (header/hero geometry) and `now-imaging.spec.js` (the
-homepage "Currently imaging" card). Both are excluded from `npm test`; both are
-driven by `tests/probes/playwright.config.js`.
+Browser-driven probes, one spec file per subject under `tests/probes/`. They are
+excluded from `npm test` and driven by `tests/probes/playwright.config.js`. This
+page describes `nav-geometry.spec.js` (header and hero title) and
+`now-imaging.spec.js` (the "Currently imaging" card on the home page); the other
+files explain themselves at the top.
 
 ## Header-geometry probes
 

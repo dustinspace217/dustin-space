@@ -169,4 +169,6 @@ test('viewerData: names change, and what is missing becomes null or empty', () =
 	});
 	assert.deepEqual(bare, { id: 'b', dziUrl: null, annotatedDziUrl: null, annotations: [], sky: null, wcs: null, revisions: [] });
 	assert.equal(noTarget.sky, null, 'no target, no sky atlas');
+	const [unsolved] = viewerData({ variants: [{ id: 'd', sky: { ...sky, fov_w: 1, fov_h: 2, fov_deg: 3 } }] }).variants;
+	assert.deepEqual([unsolved.sky.fovW, unsolved.sky.fovH, unsolved.sky.fovDeg], [1, 2, 3]);
 });

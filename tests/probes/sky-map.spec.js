@@ -188,6 +188,14 @@ test('@ci sky map: the flight arrives, and a turn of the wheel goes deeper', asy
 	await expect.poll(async () => { await page.mouse.wheel(0, -400); return deepest(); }, { timeout: 15000 }).toBeGreaterThan(before + 1);
 });
 
+test('@ci sky map: the link on a picture page leads to that picture on the map', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page);                    // the stand-in sky, for the next page too
+	await page.goto('/gallery/veil-nebula/');
+	await page.getByRole('link', { name: 'See it on the map of the whole sky' }).click();
+	await expect(page.locator('#smap-card-title')).toHaveText('The Veil Nebula', { timeout: 30000 });
+});
+
 test('@ci sky map: with the keyboard, the focus goes along', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await open(page);

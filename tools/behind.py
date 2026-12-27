@@ -41,7 +41,7 @@ SLUG = 'm101-pinwheel-galaxy'
 NEAR = 1.6               # arcseconds between the catalogue position and the point of light
 FAINTEST = 22            # brightness above the background, of 255; fainter ones can't be made out by eye
 # Quasars were looked at one by one. This is the one that can't be made out; the
-# farthest (SDSS, z = 4.2) is fainter than FAINTEST but clearly there, and orange.
+# farthest (SDSS, z = 4.2) is fainter than FAINTEST but clearly there, and orange-red.
 NOT_SEEN = {1.818}
 # "Galaxies" beyond redshift 1 would have to be quasars: three, doubtful, left out.
 GALAXY_LIMIT = 1.0
@@ -160,7 +160,8 @@ def main():
             continue
         found['quasars' if quasar else 'galaxies'].append(
             [round(float(lights['x'][k] + .5) / width, 5), round(float(lights['y'][k] + .5) / height, 5), round(travel_time(z), 2)])
-    result = {'name': 'M101', 'picture': variant['dzi_url'].rsplit('/', 1)[1], **{k: sorted(v, key=lambda o: -o[2]) for k, v in found.items()}}
+    # farthestLooks: for the eye, because it is faint. Look again if the farthest one changes.
+    result = {'name': 'M101', 'farthestLooks': 'faint orange-red speck', 'picture': variant['dzi_url'].rsplit('/', 1)[1], **{k: sorted(v, key=lambda o: -o[2]) for k, v in found.items()}}
     text = json.dumps({SLUG: result}, separators=(',', ':')).replace('],[', '],\n[').replace('"galaxies"', '\n"galaxies"').replace('"quasars"', '\n"quasars"')
     (ROOT / 'src/_data/behind.json').write_text(text + '\n')
     print(f"{len(found['galaxies'])} galaxies, {len(found['quasars'])} quasars; the farthest {result['quasars'][0][2]} billion years")

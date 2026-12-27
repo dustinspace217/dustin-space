@@ -15,6 +15,13 @@ async function openViewer(page, slug, width, height) {
 	await page.locator('.zoom-trigger').first().click();
 	await expect(page.locator('.osd-moon-btn')).toBeVisible({ timeout: 15000 });
 }
+const oldest = (({ quasars, galaxies }) => [...quasars, ...galaxies].sort((a, b) => b[2] - a[2])[0].slice(0, 2))(require('../../src/_data/behind.json')['m101-pinwheel-galaxy']);
+/** middle: the place in the picture that is in the middle of the viewer, in thousandths of its size. */
+const middle = (page) => page.evaluate(() => {
+	const viewer = OpenSeadragon.getViewer('osd-viewer'), item = viewer.world.getItemAt(0), size = item.getContentSize();
+	const at = item.viewportToImageCoordinates(viewer.viewport.getCenter(true));
+	return [at.x / size.x, at.y / size.y].map((n) => Math.round(n * 1000));
+});
 /** inked: how many pixels of the layer are drawn on. */
 const inked = (page) => page.locator('.osd-behind').evaluate((c) => {
 	const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -26,7 +33,7 @@ const inked = (page) => page.locator('.osd-behind').evaluate((c) => {
 test('@ci behind M101: the button rings the galaxies and says what they are, and takes them away again', async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 850 });
 	await openViewer(page, 'm101-pinwheel-galaxy', 6252, 4176);
-	const button = page.locator('.osd-behind-btn'), legend = page.locator('.osd-behind-legend');
+	const button = page.locator('.osd-behind-btn'), legend = page.locator('.osd-behind-legend').first();
 	await expect(button).toHaveAttribute('aria-label', 'Show What’s Behind It');
 	expect(await inked(page), 'nothing is drawn before').toBe(0);
 	await button.focus();
@@ -40,10 +47,63 @@ test('@ci behind M101: the button rings the galaxies and says what they are, and
 	const before = await page.locator('.osd-behind').evaluate((c) => c.toDataURL());
 	await page.locator('[title="Zoom in"]').click();
 	await expect.poll(() => page.locator('.osd-behind').evaluate((c) => c.toDataURL())).not.toBe(before);
+	// The farthest one, with the keyboard: Tab leads from the toolbar to its button.
+	const far = page.getByRole('button', { name: 'Show the farthest' });
+	await button.focus();
+	for (let k = 0; k < 12 && !(await far.evaluate((el) => el === document.activeElement)); k++) await page.keyboard.press('Tab');
+	await expect(far).toBeFocused();
+	await page.keyboard.press('Enter');
+	const story = page.locator('.osd-behind-legend', { hasText: 'before there was a Sun' });
+	await expect(story).toBeVisible({ timeout: 10000 });
+	await expect(page.locator('#osd-viewer [role="status"]')).toHaveText(/12\.3 billion years ago/);
+	await expect(far).toBeFocused();
+	// The viewer's middle is the oldest place in the data, and a diamond is drawn around it.
+	await expect.poll(() => middle(page)).toEqual(oldest.map((n) => Math.round(n * 1000)));
+	await expect.poll(() => page.locator('.osd-behind').evaluate((c) => {
+		const box = document.getElementById('osd-viewer').getBoundingClientRect(), k = c.width / box.width;
+		const at = (dx, dy) => c.getContext('2d').getImageData(Math.round((box.width / 2 + dx) * k) - 2, Math.round((box.height / 2 + dy) * k) - 2, 5, 5).data.some((v, i) => i % 4 === 3 && v > 60);
+		return [at(27, 0), at(-27, 0), at(0, 27), at(0, -27), at(0, 0)].join();
+	}), { timeout: 10000 }).toBe('true,true,true,true,false');
+	// Moved away, "in the middle" is no longer true.
+	const v = await page.locator('#osd-viewer').boundingBox();
+	await page.mouse.move(v.x + v.width / 2, v.y + v.height / 3);
+	await page.mouse.down();
+	await page.mouse.move(v.x + v.width / 2 + 200, v.y + v.height / 3, { steps: 8 });
+	await page.mouse.up();
+	await expect(story).toBeHidden();
+	await expect(page.locator('#osd-viewer [role="status"]')).toHaveText('');
+	// The whole picture again: the explanation is back, also for screen readers.
+	await page.locator('[title="Go home"]').click();
+	await expect(page.locator('#osd-viewer [role="status"]')).toHaveText(/590 galaxies/, { timeout: 10000 });
 	await button.click();
+	await expect(far).toBeHidden();
 	await expect(button).toHaveAttribute('aria-pressed', 'false');
 	await expect(page.locator('.osd-behind')).toBeHidden();
 	await expect(legend).toBeHidden();
+});
+
+test('@ci behind M101: on a phone on its side nothing covers the farthest one', async ({ page }) => {
+	await page.setViewportSize({ width: 844, height: 390 });
+	await openViewer(page, 'm101-pinwheel-galaxy', 6252, 4176);
+	await page.locator('.osd-behind-btn').click();
+	const far = page.getByRole('button', { name: 'Show the farthest' });
+	const story = page.locator('.osd-behind-legend', { hasText: 'before there was a Sun' });
+	// The last two are what is left with the browser's address bar, and a very small phone.
+	for (const [width, height] of [[844, 390], [667, 375], [780, 280], [568, 320]]) {
+		await page.setViewportSize({ width, height });
+		await far.click();
+		await expect.poll(() => middle(page), { timeout: 10000 }).toEqual(oldest.map((n) => Math.round(n * 1000)));
+		await expect(story).toBeVisible();
+		const v = await page.locator('#osd-viewer').boundingBox(), x = v.x + v.width / 2, y = v.y + v.height / 2;
+		for (const el of [story, far]) {
+			const b = await el.boundingBox(), where = `${width} x ${height}: ${JSON.stringify(b)}`;
+			expect(b.x > x + 27 || b.x + b.width < x - 27 || b.y > y + 27 || b.y + b.height < y - 27, where).toBe(true);
+			expect(b.x >= v.x && b.x + b.width <= v.x + v.width && b.y >= v.y && b.y + b.height <= v.y + v.height, 'inside the viewer, ' + where).toBe(true);
+		}
+	}
+	// A page magnified to 400%: no room for both, and the text must be readable.
+	await page.setViewportSize({ width: 320, height: 256 });
+	await expect.poll(async () => (await story.boundingBox()).width).toBeGreaterThan(250);
 });
 
 test('@ci behind M101: closed and opened again, there is one layer; other pictures have none', async ({ page }) => {

@@ -1736,7 +1736,7 @@ p + p {
    redraws on every OSD pan/zoom 'animation' event.
 
    Stacking: the last child of #osd-viewer, above everything but the filter
-   chips. pointer-events:none so the
+   chips and the texts and button of behind.js. pointer-events:none so the
    canvas never intercepts mouse drags / scroll-zoom on the viewer.
    ────────────────────────────────────────────────────────────────────── */
 .osd-grid-canvas {
@@ -1744,12 +1744,7 @@ p + p {
 	top: 0;
 	left: 0;
 	pointer-events: none;
-	/* Stacking: above OSD's main canvas (which renders at z-index 0/auto)
-	   and above its navigator minimap, but below the .osd-annotation
-	   overlay divs OSD positions per-image (those use absolute positioning
-	   added after the canvas in DOM order, so they render on top of us
-	   without needing an explicit z-index). 50 is plenty of headroom. */
-	z-index: 50;
+	z-index: 50;                     /* see Stacking above */
 }
 
 /* ── OSD toolbar "Objects" button ──────────────────────────────────────
@@ -1834,8 +1829,9 @@ p + p {
 .osd-behind { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .osd-behind-legend {
 	position: absolute;
+	z-index: 51;                     /* above the grid, whose labels are opaque */
 	left: 50%;
-	bottom: 74px;                    /* above the coordinates and the hint bar */
+	bottom: 116px;                   /* above its button, the coordinates and the hint bar */
 	transform: translateX(-50%);
 	width: max-content;
 	max-width: min(40rem, calc(100% - 24px));
@@ -1849,6 +1845,33 @@ p + p {
 	border-radius: var(--radius-sm);
 	text-shadow: var(--label-outline);
 	pointer-events: none;
+}
+/* Under the text about the galaxies, and there on its own when that has gone. */
+.osd-behind-far {
+	position: absolute;
+	z-index: 51;
+	left: 50%;
+	bottom: 74px;
+	transform: translateX(-50%);
+	padding: 6px 14px;
+	font: 500 0.8125rem/1.4 var(--font-heading);
+	color: var(--text-primary);
+	background: rgba(0, 0, 0, 0.78);
+	border: 1px solid var(--border-nav);
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+}
+.osd-behind-far:hover { border-color: var(--accent); }
+.osd-behind-far[hidden] { display: none; }
+/* A phone on its side: the button goes down beside the coordinates. There is no room
+   above or below the farthest one, so its text stays in the left half, unless that is
+   too narrow to read (a page magnified to 400%). */
+@media (max-height: 480px) {
+	.osd-behind-legend { top: 46px; bottom: auto; }
+	.osd-behind-far { left: calc(50% + 8px); bottom: 6px; transform: none; }
+}
+@media (max-height: 480px) and (min-width: 560px) {
+	.osd-behind-found { left: 8px; max-width: calc(50% - 45px); transform: none; text-align: left; }
 }
 .osd-behind-legend i { display: inline-block; width: 9px; height: 9px; border: 1.5px solid #ffcd78; border-radius: 50%; }
 .osd-behind-legend .is-quasar { border-color: #7fe3f5; border-radius: 0; transform: rotate(45deg); margin: 0 2px; }
@@ -3571,6 +3594,9 @@ p + p {
 	border-bottom: none !important;
 }
 
+.aladin-more { margin-top: var(--space-3); font-size: 0.9375rem; }
+.aladin-more a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+
 /* RA / Dec coordinates line below the info grid */
 .image-coords {
 	display: flex;
@@ -4746,8 +4772,9 @@ p + p {
 	font: inherit; color: var(--accent); text-shadow: inherit; text-decoration: underline; text-underline-offset: 3px;
 }
 .smap-note { position: absolute; inset: auto 0 45%; text-align: center; padding: 0 var(--space-6); color: var(--text-secondary); }
-/* Aladin's gray box with "loading": the map shows that by itself. */
-.smap-map .aladin-status-bar,
+/* Aladin's gray box while it shows "loading" and addresses, here and on the picture
+   pages. It stays for its other messages, such as "saved" after copying a position. */
+.aladin-container .aladin-status-bar:has(.rotating),
 .smap-map[hidden] { display: none; }
 .smap-map:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 

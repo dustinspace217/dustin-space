@@ -1,10 +1,10 @@
 # Two additions: the sky map, and what is behind M101
 
 ## Status (updated 2026-12-27)
-Phase: 2 of 3 (review)
-Done: both built in one pull request; sky tiles of all 12 pictures on R2; scope audit (REWRITE-SMALLER, followed)
-Next: reviews, Dustin's look at the preview, then publish
-Blocked: publishing waits for his yes
+Phase: 3 of 3 (published)
+Done: both live since #248; sky tiles of all 12 pictures on R2; the two extras cut at first are in #249
+Next: nothing planned
+Blocked: nothing
 
 Changed after the scope audit and while building:
 - No sky_tiles_url in images.json and no change to the ingest tool: src/_data/skyTiles.json lists the deep zooms that have tiles, with their depth.

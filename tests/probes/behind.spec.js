@@ -72,6 +72,9 @@ test('@ci behind M101: the button rings the galaxies and says what they are, and
 	await page.mouse.up();
 	await expect(story).toBeHidden();
 	await expect(page.locator('#osd-viewer [role="status"]')).toHaveText('');
+	// The whole picture again: the explanation is back, also for screen readers.
+	await page.locator('[title="Go home"]').click();
+	await expect(page.locator('#osd-viewer [role="status"]')).toHaveText(/590 galaxies/, { timeout: 10000 });
 	await button.click();
 	await expect(far).toBeHidden();
 	await expect(button).toHaveAttribute('aria-pressed', 'false');
@@ -80,18 +83,22 @@ test('@ci behind M101: the button rings the galaxies and says what they are, and
 });
 
 test('@ci behind M101: on a phone on its side nothing covers the farthest one', async ({ page }) => {
-	for (const [width, height] of [[844, 390], [667, 375]]) {
+	await page.setViewportSize({ width: 844, height: 390 });
+	await openViewer(page, 'm101-pinwheel-galaxy', 6252, 4176);
+	await page.locator('.osd-behind-btn').click();
+	const far = page.getByRole('button', { name: 'Show the farthest' });
+	const story = page.locator('.osd-behind-legend', { hasText: 'before there was a Sun' });
+	// The last two are what is left with the browser's address bar, and a very small phone.
+	for (const [width, height] of [[844, 390], [667, 375], [780, 280], [568, 320]]) {
 		await page.setViewportSize({ width, height });
-		await openViewer(page, 'm101-pinwheel-galaxy', 6252, 4176);
-		await page.locator('.osd-behind-btn').click();
-		await page.getByRole('button', { name: 'Show the farthest' }).click();
-		const story = page.locator('.osd-behind-legend', { hasText: 'before there was a Sun' });
-		await expect(story).toBeVisible({ timeout: 10000 });
-		const v = await page.locator('#osd-viewer').boundingBox();
-		for (const el of [story, page.locator('.osd-behind-far')]) {
-			const b = await el.boundingBox(), center = v.y + v.height / 2;
-			expect(b.y > center + 27 || b.y + b.height < center - 27, `${width} x ${height}: ${JSON.stringify(b)}`).toBe(true);
-			expect(b.y >= v.y && b.y + b.height <= v.y + v.height, 'inside the viewer').toBe(true);
+		await far.click();
+		await expect.poll(() => middle(page), { timeout: 10000 }).toEqual(oldest.map((n) => Math.round(n * 1000)));
+		await expect(story).toBeVisible();
+		const v = await page.locator('#osd-viewer').boundingBox(), x = v.x + v.width / 2, y = v.y + v.height / 2;
+		for (const el of [story, far]) {
+			const b = await el.boundingBox(), where = `${width} x ${height}: ${JSON.stringify(b)}`;
+			expect(b.x > x + 27 || b.x + b.width < x - 27 || b.y > y + 27 || b.y + b.height < y - 27, where).toBe(true);
+			expect(b.x >= v.x && b.x + b.width <= v.x + v.width && b.y >= v.y && b.y + b.height <= v.y + v.height, 'inside the viewer, ' + where).toBe(true);
 		}
 	}
 });

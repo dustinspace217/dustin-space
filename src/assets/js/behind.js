@@ -75,7 +75,7 @@
 		legend.className = 'osd-behind-legend osd-overlay--hidden';
 		legend.setAttribute('aria-hidden', 'true');
 		var found = document.createElement('p');         // about the farthest one, while it is in the middle
-		found.className = legend.className;
+		found.className = legend.className + ' osd-behind-found';
 		found.setAttribute('aria-hidden', 'true');
 		found.textContent = farthest(objects[0], data.farthestLooks);
 		var button = document.createElement('button');
@@ -138,6 +138,8 @@
 			var was = there;
 			there = zoom > 3 && Math.hypot(objects[0].x - w / 2, objects[0].y - h / 2) < 40;
 			if (there !== was) spoken.textContent = there ? found.textContent : '';
+			// Back at the whole picture, the explanation is there again for screen readers too.
+			if (zoom <= 3 && !spoken.textContent) spoken.textContent = legend.textContent;
 			legend.classList.toggle('osd-overlay--hidden', zoom > 3);
 			found.classList.toggle('osd-overlay--hidden', !there);
 			// Nothing is drawn under the texts, the buttons and the small overview.

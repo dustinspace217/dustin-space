@@ -1736,7 +1736,7 @@ p + p {
    redraws on every OSD pan/zoom 'animation' event.
 
    Stacking: the last child of #osd-viewer, above everything but the filter
-   chips. pointer-events:none so the
+   chips and the texts and button of behind.js. pointer-events:none so the
    canvas never intercepts mouse drags / scroll-zoom on the viewer.
    ────────────────────────────────────────────────────────────────────── */
 .osd-grid-canvas {
@@ -1868,11 +1868,12 @@ p + p {
 }
 .osd-behind-far:hover { border-color: var(--accent); }
 .osd-behind-far[hidden] { display: none; }
-/* A phone on its side: the text at the top and the button at the bottom leave the
-   middle free, where the farthest one is. */
+/* A phone on its side: there is no room above or below the farthest one, so its text
+   stays in the left half. The button is to the right of the coordinates. */
 @media (max-height: 480px) {
 	.osd-behind-legend { top: 46px; bottom: auto; }
-	.osd-behind-far { bottom: 6px; }
+	.osd-behind-found { left: 8px; max-width: calc(50% - 45px); transform: none; text-align: left; }
+	.osd-behind-far { left: calc(50% + 8px); bottom: 6px; transform: none; }
 }
 .osd-behind-legend i { display: inline-block; width: 9px; height: 9px; border: 1.5px solid #ffcd78; border-radius: 50%; }
 .osd-behind-legend .is-quasar { border-color: #7fe3f5; border-radius: 0; transform: rotate(45deg); margin: 0 2px; }

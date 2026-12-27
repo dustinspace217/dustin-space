@@ -231,6 +231,19 @@ test('ingest: refuses to publish another capture’s JSON without its uncommitte
 	}
 });
 
+test('ingest: a draft without its files does not stop another picture from being published', async t => {
+	const f = fixture(t, [{ slug: 'later', title: 'Later', published: false, variants: [{ id: 'default', thumbnail: '/assets/img/gallery/later-thumb.jpg', preview_url: null, revisions: [] }] }]);
+	git(f.root, ['init', '--quiet']);
+	git(f.root, ['add', 'src/_data/images.json']);
+	git(f.root, ['commit', '--quiet', '-m', 'Fixture']);
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true', dzi: 'false' }, 'a', {
+		validateBuild: async () => ({ ok: true }),
+		runOrThrow: async (command, args) => args[2] === 'push' ? '' : git(f.root, args.slice(2)),
+	});
+	assert.equal(result.error, undefined);
+	assert.match(git(f.root, ['log', '-1', '--format=%s']), /Add image: Nebula/);
+});
+
 test('ingest: a writer waits through commit but finishes during a stalled push', { timeout: 5000 }, async t => {
 	const f = fixture(t);
 	git(f.root, ['init', '--quiet']);
@@ -1091,9 +1104,14 @@ test('ingest: a solved picture is stored with its solution', async t => {
 	assert.equal('wcs' in stored('unsolved'), false);
 
 	// The page compares the shape of what it shows, so a revision leaves this alone.
-	assert.equal((await revise('v2', 'true', solve(null, 1000))).error, undefined);
+	const cropped = result => result.events.some(event => event.type === 'warn' && /cropped differently \(2400 x 1000\) from .* \(2400 x 1600\).*new variant/.test(event.message));
+	const final = await revise('v2', 'true', solve(null, 1000));
+	assert.equal(final.error, undefined);
 	assert.equal(stored().revisions[0].id, 'v2');
 	assert.deepEqual(stored().wcs, first);
+	assert.equal(cropped(final), true);
+	assert.equal(cropped(await revise('draft', 'false', solve(null, 1000))), false, 'a draft is not on the page');
+	assert.equal((await revise('v3', 'true', solve(null))).events.some(event => event.type === 'warn' && /cropped differently/.test(event.message)), false, 'the same shape');
 });
 
 test('ingest: an XISF of another shape than the JPG is not used', async t => {

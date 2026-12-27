@@ -639,8 +639,10 @@ function parseAstapIni(iniPath) {
  * fractions [0..1] from the top-left corner. Values outside 0..1 indicate the
  * sky position falls outside the image frame.
  *
- * Uses the inverse of the CD matrix to go from sky offsets → pixel offsets.
- * The RA offset is corrected for cos(Dec) foreshortening.
+ * The tangent-plane (gnomonic, TAN) projection: xi and eta are the position on the
+ * plane that touches the sky at (ra_deg, dec_deg), and the inverse of the CD matrix
+ * turns them into pixels. src/assets/js/wcs.js has the same function for the page and
+ * explains it.
  *
  * @param {number} raDeg  — target right ascension in decimal degrees
  * @param {number} decDeg — target declination in decimal degrees
@@ -649,7 +651,7 @@ function parseAstapIni(iniPath) {
  * @param {number} imgH   — image height in pixels
  * @returns {{ x: number, y: number } | null} fractional position (0..1 = in
  *   frame), or null when the CD matrix is degenerate (the inverse doesn't
- *   exist). Callers MUST treat null distinctly from "out of frame" — see
+ *   exist) or the point is 90 degrees or more away (no search here goes that far). Callers MUST treat null distinctly from "out of frame" — see
  *   buildAnnotations() which counts and warns on null returns.
  *
  * Why null instead of the previous {x:-1,y:-1} sentinel: buildAnnotations'
@@ -660,12 +662,14 @@ function parseAstapIni(iniPath) {
 function skyToPixelFrac(raDeg, decDeg, wcs, imgW, imgH) {
 	const { ra_deg, dec_deg, crpix1, crpix2, cd11, cd12, cd21, cd22 } = wcs;
 
-	// RA offset in degrees, corrected for cos(Dec) foreshortening.
-	let rawDRA = raDeg - ra_deg;
-	if (rawDRA > 180) rawDRA -= 360;
-	if (rawDRA < -180) rawDRA += 360;
-	const dRA  = rawDRA * Math.cos(dec_deg * Math.PI / 180);
-	const dDec = decDeg - dec_deg;
+	const rad = Math.PI / 180;
+	const dRA = (raDeg - ra_deg) * rad;
+	const [sin0, cos0] = [Math.sin(dec_deg * rad), Math.cos(dec_deg * rad)];
+	const [sinDec, cosDec] = [Math.sin(decDeg * rad), Math.cos(decDeg * rad)];
+	const cosDist = sin0 * sinDec + cos0 * cosDec * Math.cos(dRA);
+	if (!(cosDist > 0)) return null;
+	const xi  = cosDec * Math.sin(dRA) / cosDist / rad;
+	const eta = (cos0 * sinDec - sin0 * cosDec * Math.cos(dRA)) / cosDist / rad;
 
 	// Inverse of the 2×2 CD matrix. Return null on degenerate (matches
 	// the browser-side contract in detail.js skyToPixelFrac). Uses the shared
@@ -673,8 +677,8 @@ function skyToPixelFrac(raDeg, decDeg, wcs, imgW, imgH) {
 	const det  = cd11 * cd22 - cd12 * cd21;
 	if (Math.abs(det) < DET_EPSILON) return null;
 
-	const dx   = ( cd22 * dRA - cd12 * dDec) / det;
-	const dy   = (-cd21 * dRA + cd11 * dDec) / det;
+	const dx   = ( cd22 * xi - cd12 * eta) / det;
+	const dy   = (-cd21 * xi + cd11 * eta) / det;
 
 	// FITS pixels are 1-indexed; subtract 1 to convert to 0-based.
 	const xPx  = crpix1 - 1 + dx;

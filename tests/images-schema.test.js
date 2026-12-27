@@ -34,6 +34,7 @@ const IMAGES_JSON  = path.join(__dirname, '..', 'src', '_data', 'images.json');
 // wholesale revert of the W2 validator should do. The seam is not optional.
 const validator = require('../ingest/lib/validateImages');
 const { fieldOfView } = require('../lib/filters');
+const { skyToPixelFrac } = require('../ingest/lib/platesolve');
 
 test('validateImages module exports the shared validator API', () => {
 	assert.equal(typeof validator.validateImages, 'function',
@@ -228,4 +229,19 @@ test('images.json: the stored preview size is the size of the file', () => {
 	const variants = JSON.parse(fs.readFileSync(IMAGES_JSON, 'utf8')).flatMap(i => i.variants.flatMap(v => [v, ...(v.revisions || [])])).filter(v => v.preview_width);
 	assert.ok(variants.length > 10, `${variants.length} sizes to check`);
 	for (const v of variants) assert.deepEqual([v.preview_width, v.preview_height], webpSize(path.join(__dirname, '../src', v.preview_url)), v.preview_url);
+});
+
+test('images.json: labels sit where the tangent-plane projection puts their object', () => {
+	// Coordinates recovered on 2026-12-26 from the labels themselves; the stars and
+	// round catalogue values among them were recognised. Issue #226.
+	const images = JSON.parse(fs.readFileSync(IMAGES_JSON, 'utf8'));
+	for (const [slug, name, ra, dec] of [
+		['pleiades-cluster', '* q Tau', 56.30206, 24.46728], ['pleiades-cluster', 'IC  354', 58.25, 23],
+		['flaming-star-nebula', 'LBN 172.07-02.72', 78.5, 34.1], ['rosette-nebula', 'LBN 205.92-01.34', 98.5, 5.7],
+	]) {
+		const { wcs, annotations } = images.find(i => i.slug === slug).variants[0];
+		const label = annotations.find(a => a.name === name);
+		const at = skyToPixelFrac(ra, dec, wcs, wcs.img_w, wcs.img_h);
+		assert.ok(Math.hypot(label.x - at.x, label.y - at.y) < 1e-4, `${slug}: ${name}`);
+	}
 });

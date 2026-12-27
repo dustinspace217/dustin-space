@@ -34,11 +34,13 @@
 }(typeof self !== 'undefined' ? self : this, function () {
 	'use strict';
 
+	var RAD = Math.PI / 180;
+
 	/**
 	 * precomputeWcs — lazily attach cached projection invariants to a wcs.
 	 *
-	 * For a given variant, `cos(decDeg)` and the inverse of the CD matrix are
-	 * constants, but skyToPixelFrac would otherwise recompute them on every
+	 * For a given variant, the sine and cosine of `decDeg` and the inverse of the
+	 * CD matrix are constants, but skyToPixelFrac would otherwise recompute them on every
 	 * call (~360 times per grid frame at 60fps during a pan). Cache them once,
 	 * keyed by the wcs object itself.
 	 *
@@ -59,7 +61,8 @@
 		Object.defineProperty(wcs, '_cached',     { value: true,       enumerable: false });
 		Object.defineProperty(wcs, '_degenerate', { value: degenerate, enumerable: false });
 		if (degenerate) return;
-		Object.defineProperty(wcs, '_cosDec', { value: Math.cos(wcs.decDeg * Math.PI / 180), enumerable: false });
+		Object.defineProperty(wcs, '_sinDec', { value: Math.sin(wcs.decDeg * RAD), enumerable: false });
+		Object.defineProperty(wcs, '_cosDec', { value: Math.cos(wcs.decDeg * RAD), enumerable: false });
 		// Pre-divided CD-inverse entries so skyToPixelFrac drops to a
 		// pair of multiplies + adds per coordinate.
 		Object.defineProperty(wcs, '_inv00', { value:  wcs.cd22 / det, enumerable: false });
@@ -71,10 +74,16 @@
 	/**
 	 * skyToPixelFrac — sky (RA, Dec in degrees) → image fraction (0..1).
 	 *
-	 * Inverts the 2x2 CD matrix to convert sky offsets into pixel offsets from
-	 * the reference pixel (crpix1, crpix2, FITS 1-indexed). The cos(dec) factor
-	 * on dRA accounts for RA-line foreshortening toward the poles. Returns null
-	 * if the matrix is degenerate (det ~ 0).
+	 * A camera maps the round sky onto a flat plane that touches it at the
+	 * reference point (raDeg, decDeg): the tangent-plane or gnomonic projection,
+	 * TAN in FITS, which every solver used here assumes. xi and eta are the
+	 * position on that plane, east and north, in degrees; the inverse CD matrix
+	 * turns them into pixels from the reference pixel (crpix1, crpix2, FITS
+	 * 1-indexed). Until 2026-12-26 the sky was treated as flat here, which put
+	 * the edges of a 3.5 degree field up to 1% of its width off (issue #226).
+	 * Returns null if the matrix is degenerate (det ~ 0), and for a point 90
+	 * degrees or more away, which has no place on the plane.
+	 * ingest/lib/platesolve.js has the same function for the ingest tool.
 	 *
 	 * @param {number} raDeg
 	 * @param {number} decDeg
@@ -85,16 +94,17 @@
 		precomputeWcs(wcs);
 		if (wcs._degenerate) return null;
 
-		var dRA = raDeg - wcs.raDeg;
-		// Wrap to [-180, 180] so RA crossings near 0/360 don't blow up
-		if (dRA > 180)  dRA -= 360;
-		if (dRA < -180) dRA += 360;
-		dRA *= wcs._cosDec;
-		var dDec = decDeg - wcs.decDeg;
+		var dRA = (raDeg - wcs.raDeg) * RAD;   // sine and cosine don't mind crossing 0h
+		var sinDec = Math.sin(decDeg * RAD), cosDec = Math.cos(decDeg * RAD);
+		// The cosine of the distance from the reference point.
+		var cosDist = wcs._sinDec * sinDec + wcs._cosDec * cosDec * Math.cos(dRA);
+		if (!(cosDist > 0)) return null;
+		var xi  = cosDec * Math.sin(dRA) / cosDist / RAD;
+		var eta = (wcs._cosDec * sinDec - wcs._sinDec * cosDec * Math.cos(dRA)) / cosDist / RAD;
 
 		// Use precomputed inverse-CD entries (issue #82).
-		var dx = wcs._inv00 * dRA + wcs._inv01 * dDec;
-		var dy = wcs._inv10 * dRA + wcs._inv11 * dDec;
+		var dx = wcs._inv00 * xi + wcs._inv01 * eta;
+		var dy = wcs._inv10 * xi + wcs._inv11 * eta;
 
 		// FITS reference pixels are 1-indexed; subtract 1 for 0-based array math
 		var xPx = (wcs.crpix1 - 1) + dx;
@@ -105,7 +115,10 @@
 	/**
 	 * pixelFracToSky — image fraction (0..1) → sky (RA, Dec in degrees).
 	 *
-	 * Forward CD matrix application. Inverse of skyToPixelFrac.
+	 * Inverse of skyToPixelFrac: the CD matrix gives the position on the tangent
+	 * plane, and that is projected back onto the sky. RA can come out a little
+	 * below 0 or above 360 in a field that crosses 0h; the formatters wrap it.
+	 * A degenerate solution gives NaN.
 	 *
 	 * @param {number} fx — fractional x position (0=left, 1=right)
 	 * @param {number} fy — fractional y position (0=top, 1=bottom)
@@ -116,15 +129,12 @@
 		precomputeWcs(wcs);
 		var dx = fx * wcs.imgW - (wcs.crpix1 - 1);
 		var dy = fy * wcs.imgH - (wcs.crpix2 - 1);
-		var dRA  = wcs.cd11 * dx + wcs.cd12 * dy;
-		var dDec = wcs.cd21 * dx + wcs.cd22 * dy;
-		// Reuse precomputed cos(decDeg) when available; fall back to a fresh
-		// compute when the WCS is degenerate (no harm; the caller discards the
-		// result via its NaN check anyway).
-		var cosDec = wcs._cosDec != null ? wcs._cosDec : Math.cos(wcs.decDeg * Math.PI / 180);
+		var xi  = (wcs.cd11 * dx + wcs.cd12 * dy) * RAD;
+		var eta = (wcs.cd21 * dx + wcs.cd22 * dy) * RAD;
+		var toPole = wcs._cosDec - eta * wcs._sinDec;
 		return {
-			ra:  wcs.raDeg + dRA / cosDec,
-			dec: wcs.decDeg + dDec,
+			ra:  wcs.raDeg + Math.atan2(xi, toPole) / RAD,
+			dec: Math.atan2(wcs._sinDec + eta * wcs._cosDec, Math.hypot(xi, toPole)) / RAD,
 		};
 	}
 

@@ -956,6 +956,12 @@ async function runPipeline(jobId, files, body, deps) {
 				note:              (body.revisionNote || '').trim() || null,
 			};
 			await addRevision(slug, parentVariantId, newRevision, commitWebp, rollbackWebp);
+			// Revisions aren't plate-solved, so the variant keeps its field of view, its
+			// frame in the sky atlas and its labels. They belong to the first version.
+			const { wcs: first } = findTarget(slug).variants.find(variant => variant.id === parentVariantId);
+			if (newRevision.is_final && first && !sameShape(previewWidth, previewHeight, first.img_w, first.img_h)) {
+				warn(`This version is cropped differently (${previewWidth} x ${previewHeight}) from the one that was plate-solved (${first.img_w} x ${first.img_h}). The page keeps the old field of view, labels and frame in the sky atlas, and shows no sky grid. Adding it as a new variant would solve it afresh.`);
+			}
 		}
 
 		ok('images.json updated');
@@ -1031,6 +1037,7 @@ async function runPipeline(jobId, files, body, deps) {
 				const missing = new Set();
 				const persisted = JSON.parse(fs.readFileSync(IMAGES_JSON, 'utf8'));
 				for (const target of persisted) {
+					if (target.published === false) continue;   // a draft: no page asks for its files
 					for (const variant of target.variants) {
 						for (const record of [variant, ...(variant.revisions || [])]) {
 							for (const url of [record.thumbnail, record.preview_url, record.preview_1200_url,

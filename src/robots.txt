@@ -1,7 +1,8 @@
 # robots.txt — crawler directives for dustin.space
 #
-# Scope: only the home page and gallery (index + individual detail pages)
-# are advertised for indexing. Everything else (about, contact, store,
+# Scope: the home page, the gallery (index + individual detail pages),
+# Projects, the LLM Corner page and When This Light Left are advertised for
+# indexing. Everything else (about, contact, store,
 # guides, setup, ingest tool config artifacts, etc.) is disallowed for now
 # until content readiness catches up. Update this file alongside
 # src/sitemap.njk so the two stay in sync.
@@ -16,6 +17,7 @@ Allow: /gallery/
 Allow: /gallery/*
 Allow: /projects/
 Allow: /corner/
+Allow: /when-this-light-left/
 Allow: /assets/
 Allow: /feed.xml
 Disallow: /

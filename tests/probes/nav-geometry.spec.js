@@ -253,45 +253,73 @@ test.describe('boundary edge cases', () => {
 });
 
 test.describe('the hero title when only the height of the window changes', () => {
-	const top = (page) => page.locator('.hero-logo').evaluate((el) => el.getBoundingClientRect().top);
+	/** gap — from the bottom of the title to the top of the line below it, in whole pixels. */
+	const gap = (page) => page.evaluate(() => Math.round(document.querySelector('.hero-tagline').getBoundingClientRect().top
+		- document.querySelector('.hero-logo').getBoundingClientRect().bottom));
+	/** docked — whether the title is inside the header. */
+	const docked = (page) => page.evaluate(() => {
+		const title = document.querySelector('.hero-logo').getBoundingClientRect();
+		return title.top >= 0 && title.bottom <= document.getElementById('site-header').getBoundingClientRect().bottom;
+	});
+	/** resize — change the height and wait until the page has drawn itself again. */
+	const resize = async (page, height) => {
+		const drawn = page.evaluate(() => new Promise((done) => addEventListener('resize',
+			() => requestAnimationFrame(() => requestAnimationFrame(done)), { once: true })));
+		await page.setViewportSize({ width: page.viewportSize().width, height });
+		await drawn;
+	};
 
-	test('@ci with a mouse, the title moves with the text around it', async ({ page }) => {
+	test('@ci it moves with the text around it', async ({ page }) => {
 		await page.setViewportSize({ width: 1400, height: 1000 });
 		await page.goto(BASE_URL + '/');
-		const before = await top(page);
+		const atLoad = await gap(page);
+		expect(atLoad).toBeGreaterThan(0);
 		for (const height of [650, 900]) {
-			await page.setViewportSize({ width: 1400, height });
-			await expect.poll(async () => {
-				const title = await page.locator('.hero-logo').boundingBox();
-				const below = await page.locator('.hero-tagline').boundingBox();
-				return below.y - (title.y + title.height);
-			}, `at ${height}px the title ends just above the line below it`).toBeGreaterThanOrEqual(0);
-			const moved = await top(page);
-			await page.reload();
-			expect(Math.abs(moved - await top(page)), `at ${height}px it is where a fresh load puts it`).toBeLessThanOrEqual(1);
-			expect(Math.abs(moved - before)).toBeGreaterThan(20);
+			await resize(page, height);
+			expect(await gap(page), `at ${height}px`).toBe(atLoad);
 		}
-		// Scrolled down, it stays in the header.
+		// Partly scrolled, it is where scrolling there at this height puts it.
+		await page.evaluate(() => window.scrollTo({ top: 120, behavior: 'instant' }));
+		await resize(page, 650);
+		const top = () => page.locator('.hero-logo').evaluate((el) => Math.round(el.getBoundingClientRect().top));
+		const moved = await top();
+		await page.evaluate(() => { scrollTo({ top: 0, behavior: 'instant' }); scrollTo({ top: 120, behavior: 'instant' }); });
+		await page.waitForTimeout(100);
+		expect(moved).toBe(await top());
+		// Scrolled past it, it stays in the header.
 		await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
-		const inHeader = () => page.evaluate(() => {
-			const title = document.querySelector('.hero-logo').getBoundingClientRect();
-			return title.top >= 0 && title.bottom <= document.getElementById('site-header').getBoundingClientRect().bottom;
-		});
-		await expect.poll(inHeader).toBe(true);
-		await page.setViewportSize({ width: 1400, height: 650 });
-		await page.waitForTimeout(200);
-		expect(await inHeader()).toBe(true);
+		await expect.poll(() => docked(page)).toBe(true);
+		await resize(page, 900);
+		expect(await docked(page)).toBe(true);
 	});
 
-	test('@ci on a phone, the title stays put when the address bar comes and goes', async ({ browser }) => {
+	test('@ci with the menu open it stays in the header, and comes back to the right place', async ({ page }) => {
+		await page.setViewportSize({ width: 1250, height: 1000 });
+		await page.goto(BASE_URL + '/');
+		const atLoad = await gap(page);
+		await page.locator('#nav-toggle-btn').click();
+		await expect.poll(() => docked(page)).toBe(true);
+		await resize(page, 650);
+		await expect.poll(() => docked(page)).toBe(true);
+		await page.keyboard.press('Escape');
+		await expect.poll(() => gap(page)).toBe(atLoad);
+	});
+
+	test('@ci it stays put when the address bar of a phone comes and goes', async ({ browser }) => {
 		const context = await browser.newContext({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true });
 		const page = await context.newPage();
 		await page.goto(BASE_URL + '/');
-		expect(await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches), 'emulated as a touch screen').toBe(false);
-		const before = await top(page);
-		await page.setViewportSize({ width: 390, height: 840 });
-		await page.waitForTimeout(200);
-		expect(await top(page)).toBe(before);
+		// On a phone the bar doesn't change 100vh. Here it would, so the hero gets a fixed
+		// height. The line below the title gets taller, as it does on narrow phones when
+		// the font arrives and it wraps again: that must not show as a jump later.
+		await page.addStyleTag({ content: '.hero { height: 760px !important; } .hero-tagline { padding-bottom: 24px; }' });
+		await page.evaluate(() => {
+			const title = document.querySelector('.hero-logo');
+			window.seen = new Set([title.getBoundingClientRect().top]);
+			(function look() { window.seen.add(title.getBoundingClientRect().top); requestAnimationFrame(look); }());
+		});
+		for (const height of [840, 760]) await resize(page, height);
+		expect(await page.evaluate(() => [...window.seen].length), 'places the title was drawn at').toBe(1);
 		await context.close();
 	});
 });

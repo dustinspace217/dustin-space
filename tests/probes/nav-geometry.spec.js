@@ -252,7 +252,7 @@ test.describe('boundary edge cases', () => {
 	});
 });
 
-test.describe('the hero title when only the height of the window changes', () => {
+test.describe('the hero title when the window changes', () => {
 	/** gap — from the bottom of the title to the top of the line below it, in whole pixels. */
 	const gap = (page) => page.evaluate(() => Math.round(document.querySelector('.hero-tagline').getBoundingClientRect().top
 		- document.querySelector('.hero-logo').getBoundingClientRect().bottom));
@@ -261,15 +261,15 @@ test.describe('the hero title when only the height of the window changes', () =>
 		const title = document.querySelector('.hero-logo').getBoundingClientRect();
 		return title.top >= 0 && title.bottom <= document.getElementById('site-header').getBoundingClientRect().bottom;
 	});
-	/** resize — change the height and wait until the page has drawn itself again. */
-	const resize = async (page, height) => {
+	/** resize — change the height, or the width too, and wait until the page has drawn itself again. */
+	const resize = async (page, height, width = page.viewportSize().width) => {
 		await page.evaluate(() => { window.drawn = new Promise((done) => addEventListener('resize',
 			() => requestAnimationFrame(() => requestAnimationFrame(done)), { once: true })); });
-		await page.setViewportSize({ width: page.viewportSize().width, height });
+		await page.setViewportSize({ width, height });
 		await page.evaluate(() => window.drawn);
 	};
 
-	test('@ci it moves with the text around it', async ({ page }) => {
+	test('@ci only the height: it moves with the text around it', async ({ page }) => {
 		await page.setViewportSize({ width: 1400, height: 1000 });
 		await page.goto(BASE_URL + '/');
 		const atLoad = await gap(page);
@@ -289,6 +289,25 @@ test.describe('the hero title when only the height of the window changes', () =>
 		await resize(page, 900);
 		expect(await docked(page)).toBe(true);
 	});
+
+	for (const [name, options, sizes] of [
+		['a window made wider and narrower', { viewport: { width: 500, height: 900 } }, [[1400, 900], [800, 900], [500, 900]]],
+		['a phone turned', { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true }, [[915, 412], [412, 915]]],
+	]) {
+		test(`@ci ${name}: it grows and shrinks without covering the line below`, async ({ browser }) => {
+			const context = await browser.newContext(options);
+			const page = await context.newPage();
+			await page.goto(BASE_URL + '/');
+			await page.evaluate(() => document.fonts.ready);
+			const atLoad = await gap(page);
+			expect(atLoad).toBeGreaterThan(0);
+			for (const [width, height] of sizes) {
+				await resize(page, height, width);
+				expect(Math.abs(await gap(page) - atLoad), `at ${width} x ${height}`).toBeLessThanOrEqual(1);
+			}
+			await context.close();
+		});
+	}
 
 	test('@ci with the menu open it stays in the header, and comes back to the right place', async ({ page }) => {
 		await page.setViewportSize({ width: 1250, height: 1000 });

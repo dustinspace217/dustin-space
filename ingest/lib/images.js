@@ -24,6 +24,7 @@
 
 'use strict';
 
+const fs = require('fs');
 const { runOrThrow } = require('./exec');
 
 // Metadata-strip flag appended to every WebP save option string.
@@ -32,15 +33,16 @@ const { runOrThrow } = require('./exec');
 // no IPTC. These web previews are public deliverables, so stripping the source's
 // capture metadata removes both bloat and any incidental privacy leak.
 //
-// Trade-off considered: `keep=none` also drops the ICC colour profile. That is
-// safe HERE because the gallery's source JPGs are sRGB exports (PixInsight /
-// Photoshop), and browsers assume sRGB for an untagged image — so the rendered
-// colour is unchanged. If a wide-gamut (Display-P3 / AdobeRGB) source were ever
-// ingested, this would need `keep=icc` to avoid a colour shift; that's a known
-// boundary, documented rather than guarded because it's outside this workflow.
+// `keep=none` also drops the ICC colour profile. Browsers take an untagged image as
+// sRGB, so the pixels have to be sRGB by then: see TO_SRGB. Without that, a ProPhoto
+// export came out dark and greenish (Andromeda, fixed 2026-12-27).
 // Older libvips (< 8.15) lacks the `keep` enum and would error — see the fallback
 // note where this constant is used. Ruling: council W8.
 const KEEP_NONE = ',keep=none';
+
+// Arguments for `vips thumbnail`: convert from the file's own colour profile to sRGB.
+// Files that are sRGB already, or have no profile, come out unchanged.
+const TO_SRGB = ['--output-profile', 'srgb'];
 
 /**
  * generatePreviewWebp — create a 2400px-wide WebP preview from a JPG.
@@ -61,7 +63,7 @@ const KEEP_NONE = ',keep=none';
  */
 async function generatePreviewWebp(jpgPath, outputPath) {
 	return runOrThrow(
-		'vips', ['thumbnail', jpgPath, `${outputPath}[Q=82${KEEP_NONE}]`, '2400', '--size', 'down']
+		'vips', ['thumbnail', jpgPath, `${outputPath}[Q=82${KEEP_NONE}]`, '2400', '--size', 'down', ...TO_SRGB]
 	);
 }
 
@@ -84,7 +86,7 @@ async function generatePreviewWebp(jpgPath, outputPath) {
  */
 async function generatePreview1200Webp(jpgPath, outputPath) {
 	return runOrThrow(
-		'vips', ['thumbnail', jpgPath, `${outputPath}[Q=82${KEEP_NONE}]`, '1200', '--size', 'down']
+		'vips', ['thumbnail', jpgPath, `${outputPath}[Q=82${KEEP_NONE}]`, '1200', '--size', 'down', ...TO_SRGB]
 	);
 }
 
@@ -106,7 +108,7 @@ async function generatePreview1200Webp(jpgPath, outputPath) {
  */
 async function generateThumbWebp(jpgPath, outputPath) {
 	return runOrThrow(
-		'vips', ['thumbnail', jpgPath, `${outputPath}[Q=80${KEEP_NONE}]`, '600', '--size', 'down']
+		'vips', ['thumbnail', jpgPath, `${outputPath}[Q=80${KEEP_NONE}]`, '600', '--size', 'down', ...TO_SRGB]
 	);
 }
 
@@ -134,13 +136,23 @@ async function generateThumbWebp(jpgPath, outputPath) {
  */
 async function generateDzi(tifPath, outputBase, opts = {}) {
 	const timeout = opts.timeout || 20 * 60 * 1000; // 20 min default
-	return runOrThrow(
-		'vips',
-		['dzsave', tifPath, outputBase,
-			'--tile-size', '256', '--overlap', '1',
-			'--depth', 'onepixel', '--suffix', '.jpg[Q=90]'],
-		{ timeout }
-	);
+	// dzsave writes tiles without a colour profile and can't convert, so an sRGB copy
+	// is made first (see TO_SRGB). --input-profile is for a TIF without a profile. The
+	// copy keeps 16 bits and is removed before the caller uploads the folder it is in.
+	const srgb = `${outputBase}.srgb.v`;
+	try {
+		await runOrThrow('vips', ['icc_transform', tifPath, srgb, 'srgb',
+			'--embedded', '--input-profile', 'srgb', '--depth', '16'], { timeout });
+		return await runOrThrow(
+			'vips',
+			['dzsave', srgb, outputBase,
+				'--tile-size', '256', '--overlap', '1',
+				'--depth', 'onepixel', '--suffix', '.jpg[Q=90]'],
+			{ timeout }
+		);
+	} finally {
+		fs.rmSync(srgb, { force: true });
+	}
 }
 
 /**

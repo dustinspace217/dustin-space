@@ -1139,8 +1139,8 @@ layout: "layouts/base.njk"
 	(council W7). It exposes its helpers on a global that detail.js consumes, so
 	it MUST execute before detail.js. Both use `defer`, and deferred scripts run
 	in document order, so listing wcs.js first guarantees that ordering. Both
-	carry a ?v= content hash (assetHash) so the 1-year immutable /assets/js/*
+	carry a content hash in their name (assetUrl) so the 1-year immutable /assets/js/*
 	cache rule can never serve a stale copy after an edit.
 -->
-<script defer src="/assets/js/wcs.js?v={{ assetHash.wcsJs }}"></script>
-<script defer src="/assets/js/detail.js?v={{ assetHash.detailJs }}"></script>
+<script defer src="{{ assetUrl.wcsJs }}"></script>
+<script defer src="{{ assetUrl.detailJs }}"></script>

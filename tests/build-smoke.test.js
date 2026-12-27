@@ -4,7 +4,7 @@
  * Issue #96: the unit tests pin individual functions and data shapes, but
  * nothing exercised the actual build. This runs `@11ty/eleventy` into the
  * default _site/ and asserts the things that have silently broken before
- * (numbered 1-5 in the test body; the list below covers the original three):
+ * (numbered 1-6 in the test body; the list below covers the original three):
  *   1. the homepage renders with the hero wordmark (<h1 class="hero-logo">,
  *      added this session) — catches a broken index template or missing partial;
  *   2. the projects page renders exactly one <article> per projects.json entry
@@ -27,7 +27,9 @@ const fs          = require('node:fs');
 const os          = require('node:os');
 const path        = require('node:path');
 const { spawnSync } = require('node:child_process');
+const crypto      = require('node:crypto');
 const { readableDate } = require('../lib/filters');
+const { ASSETS } = require('../lib/versioned-assets');
 
 const REPO_ROOT     = path.join(__dirname, '..');
 const PROJECTS_JSON = path.join(REPO_ROOT, 'src', '_data', 'projects.json');
@@ -127,7 +129,7 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 		//    front matter). Match the <script src="…gallery.js…"> tag, not the bare
 		//    string — the base layout carries an HTML comment that names gallery.js in
 		//    prose, and that comment is expected output, not a regression.
-		assert.ok(!/src="[^"]*gallery\.js/.test(projectsHtml),
+		assert.ok(!/src="[^"]*\/gallery\./.test(projectsHtml),
 			'projects/index.html unexpectedly includes the gallery.js script tag — the galleryPage gate regressed');
 
 		// 4. See Also coverage, DERIVED from the data through the real
@@ -311,17 +313,27 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 		assert.ok(!projectsHtml.includes('id="now-imaging"'),
 			'projects page unexpectedly carries the now-imaging section');
 
-		//    Both now-imaging scripts must ship on the homepage WITH a content
-		//    hash. The `[0-9a-f]{8}` is the load-bearing part: assetHash.js
-		//    returns the literal string `missing` rather than throwing when a
-		//    file it names is absent, so a deleted or renamed script file would
-		//    still emit a <script> tag — just an unversioned one pointing at a
-		//    404 under the 1-year immutable /assets/js/* cache rule. Matching
-		//    the hex hash fails that case instead of passing it.
-		assert.ok(/src="[^"]*now-imaging-logic\.js\?v=[0-9a-f]{8}"/.test(indexHtml) && /src="[^"]*now-imaging\.js\?v=[0-9a-f]{8}"/.test(indexHtml),
-			'index.html must include both now-imaging scripts with content hashes');
-		assert.ok(!/src="[^"]*now-imaging\.js/.test(projectsHtml),
+		assert.ok(/src="[^"]*now-imaging-logic\.[0-9a-f]{8}\.js"/.test(indexHtml) && /src="[^"]*now-imaging\.[0-9a-f]{8}\.js"/.test(indexHtml),
+			'index.html must include both now-imaging scripts');
+		assert.ok(!/src="[^"]*now-imaging\./.test(projectsHtml),
 			'projects page unexpectedly includes now-imaging.js — the homePage gate regressed');
+
+		// 6. Every stylesheet and script a page links from /assets/ is there, under a
+		//    name that carries its content's hash. Cloudflare keeps these for a year,
+		//    so a plain name would go stale, and so would a version in the query (#229).
+		//    Not seen here: files that scripts load themselves (Aladin, whose name
+		//    carries its version).
+		assert.ok(fs.existsSync(path.join(siteDir, '404.html')),
+			'without a 404 page, Cloudflare answers an unknown file name with the home page and keeps that for a year');
+		const linked = new Set(fs.readdirSync(siteDir, { recursive: true }).filter(name => name.endsWith('.html'))
+			.flatMap(name => [...fs.readFileSync(path.join(siteDir, name), 'utf8').matchAll(/(?:src|href)="(\/assets\/[^"]+?\.(?:css|js)[^"]*|\/assets\/img\/setup\/[^"]+)"/g)].map(m => m[1])));
+		assert.equal(linked.size, Object.keys(ASSETS).length, [...linked].join('\n'));
+		for (const url of linked) {
+			const [, hash] = url.match(/\.([0-9a-f]{8})\.\w+$/) || [];
+			assert.ok(hash, `${url} has no content hash in its name`);
+			const content = fs.readFileSync(path.join(siteDir, url));
+			assert.equal(crypto.createHash('md5').update(content).digest('hex').slice(0, 8), hash, `${url} holds other content`);
+		}
 	} finally {
 		// Always remove the isolated build output, even on assertion failure.
 		fs.rmSync(siteDir, { recursive: true, force: true });

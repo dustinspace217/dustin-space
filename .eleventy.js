@@ -126,6 +126,19 @@ module.exports = function (eleventyConfig) {
 	eleventyConfig.addPassthroughCopy("src/four-candidates");
 	eleventyConfig.ignores.add("src/four-candidates/**");
 
+	// Three pieces Claude made on 24 December 2026, each with the subject left open. Same
+	// pattern: static pages copied verbatim, no templating, no dependencies.
+	//   /why-pixel/   — a Snake game on simulated logic gates that explains any of its pixels;
+	//                   source, tests and results in ~/Claude/why-pixel (only web/ ships).
+	//   /roberval/    — why it doesn't matter where on a shop scale's pan the weight sits;
+	//                   source and tests in ~/Claude/roberval (only index.html ships).
+	//   /pound-overt/ — an essay on who had to feed an impounded cow; the text is the Markdown
+	//                   file in ~/Claude/pound-overt (only web/ ships).
+	for (const piece of ["why-pixel", "roberval", "pound-overt"]) {
+		eleventyConfig.addPassthroughCopy(`src/${piece}`);
+		eleventyConfig.ignores.add(`src/${piece}/**`);
+	}
+
 	// A filter to format a date string like "2025-11-14" into "November 14, 2025".
 	// Filters are called in templates with the pipe syntax: {{ image.date | readableDate }}
 	// Implementation lives in lib/filters.js (issue #87).

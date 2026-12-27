@@ -19,7 +19,7 @@ They live in `tests/probes/nav-geometry.spec.js` and split into two classes:
   `package.json`) so `npm ci` provides the runner; CI installs the Chromium
   browser separately with `npx playwright install --with-deps chromium`.
 - **On-demand subset (untagged)** — the slower/flakier class: keyboard focus,
-  fractional-width (125% zoom), 20px-root-font, and nav-state-across-resize.
+  20px-root-font, and nav-state-across-resize.
   These are browser-version-sensitive or timing-sensitive, so they are left out
   of the `@ci` grep and run by hand when chasing a specific regression.
 
@@ -41,7 +41,7 @@ regression probes the manual verification round relied on.
 | Dropdown stacked | 1250 | Nav collapsed to hamburger; opened nav links are full-width, stacked, tappable (≥ 44px). | `@ci` |
 | Clusters in grid | 1920 | Two `.nav-cluster` lists sit in the outer grid columns, logo centered between them. | `@ci` |
 | Keyboard focus | 1250, nav closed | Tab never lands focus on a zero-height (collapsed, hidden) nav element. | on-demand |
-| Fractional width | ~1299.2 (125% zoom) | Collapse behaves correctly at a fractional viewport width the old min/max form fell through. | on-demand |
+| Fractional width | 1299.2 and 1299.64, by real browser zoom | Nav collapsed; opening the menu docks the title above it. | `@ci` |
 | 20px root font | root font-size 20px | Breakpoints gate on the intended width (px media queries, not rem-scaled). | on-demand |
 | Nav-state regression | resize across boundary with nav open | Nav doesn't get stuck open/closed when the viewport crosses the boundary. | on-demand |
 

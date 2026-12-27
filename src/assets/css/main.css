@@ -416,9 +416,6 @@ p + p {
  * moment). Each 4-link flank is ~398px. Overlap becomes possible below
  * 2×(32px edge padding + 398px flank + 24px gap + 194px half-title)
  * ≈ 1296px. Below that, the hamburger takes over.
- *
- * KEEP IN SYNC with NAV_COLLAPSE_MAX in src/index.njk (the menu-open
- * title-snap handler is gated on the same width).
  */
 
 /* Compact tier just above the collapse point. Two measured wrinkles eat

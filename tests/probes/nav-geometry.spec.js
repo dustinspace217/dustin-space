@@ -2,16 +2,16 @@
 //
 // Issue #96, item 4. These probe the pixel geometry of the header nav and hero
 // wordmark at the collapse boundary (1300px, per the #95 range-syntax fix).
-// They are NOT part of `npm test` and NOT part of CI:
+// They are NOT part of `npm test`; those tagged "@ci" run on GitHub:
 //   - the `.spec.js` extension + `tests/probes/` location keep them out of the
 //     `node:test` glob (`tests/**/*.test.js`);
 //   - Playwright is intentionally not a project dependency (see
 //     tests/playwright-probes.md for how to run them on demand).
 //
 // All probes are implemented (issue #118 W7 finished the former `test.fixme`
-// skeletons). Four are tagged "@ci" — the stable geometry probes wired into CI
+// skeletons). Six are tagged "@ci" — the stable geometry probes wired into CI
 // via `--grep @ci` (see tests/probes/playwright.config.js). The rest (keyboard
-// focus, fractional-zoom, root-font, nav-state) are the slower/flakier human-run
+// focus, root-font, nav-state) are the slower/flakier human-run
 // class, run on demand.
 //
 // Run all:  npx playwright test --config tests/probes/playwright.config.js
@@ -19,6 +19,8 @@
 
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 
 // Where the served site lives. Defaults to the Eleventy dev server (`npm start`,
@@ -29,9 +31,8 @@ const { test, expect } = require('@playwright/test');
 // resolution (readiness probe hitting ::1 while Eleventy binds IPv4).
 const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:8080';
 
-// The collapse boundary the CSS and JS agree on (main.css `@media (width < 1300px)`
-// / NAV_COLLAPSE_MAX = 1299). The breakpoint-sync unit test guards the numbers;
-// these probes verify the RENDERED consequence at and around them.
+// The collapse boundary in main.css, `@media (width < 1300px)`. These probes verify
+// the RENDERED consequence at and around it.
 const COLLAPSE_BOUNDARY = 1300;
 
 // Vertical center of a bounding box — the value all three header items must share
@@ -172,24 +173,34 @@ test.describe('collapsed / expanded nav layout', () => {
 
 test.describe('boundary edge cases', () => {
 
-	test('fractional viewport (~1299.2 via 125% zoom) collapses to the hamburger', async ({ page }) => {
-		// The #95 range-syntax fix closed the fractional (1299,1300) fall-through;
-		// this is the rendered proof at a fractional effective width. Chromium
-		// applies document-level CSS `zoom` to the initial containing block, so a
-		// media query sees viewportWidth / zoom: 1624 / 1.25 = 1299.2 — inside the
-		// gap. The nav must be COLLAPSED there (hamburger visible).
-		//
-		// Note: this relies on Chromium's zoom→media-width behavior. It's kept out
-		// of the CI @ci subset (no "@ci" prefix) precisely because that mechanism
-		// is browser-version-sensitive; run it on demand when chasing a boundary
-		// regression.
-		await page.setViewportSize({ width: 1624, height: 800 });
-		await page.goto(BASE_URL + '/');
-		await page.evaluate(() => { document.documentElement.style.zoom = '1.25'; });
-		await page.waitForTimeout(50);
-
-		await expect(page.locator('#nav-toggle-btn')).toBeVisible();
-	});
+	// Browser zoom can make the page a fraction of a pixel wide. At 1299.64 the browser
+	// reports innerWidth as 1300, so a script that compares it with the collapse width
+	// disagrees with main.css. Real zoom, set in the browser's profile: the CSS property
+	// `zoom` doesn't change the width that media queries see.
+	for (const [zoom, windowWidth, width] of [[1.25, 1624, 1299.2], [1.375, 1787, 1299.64]]) {
+		test(`@ci at ${zoom * 100}% zoom and ${width}px the nav is collapsed, and an open menu docks the title`, async ({ playwright }, info) => {
+			const profile = info.outputPath('profile');
+			fs.mkdirSync(path.join(profile, 'Default'), { recursive: true });
+			// Chromium stores zoom as a power of 1.2.
+			fs.writeFileSync(path.join(profile, 'Default/Preferences'),
+				JSON.stringify({ partition: { default_zoom_level: { x: Math.log(zoom) / Math.log(1.2) } } }));
+			const context = await playwright.chromium.launchPersistentContext(profile, {
+				channel: 'chromium', viewport: null, args: [`--window-size=${windowWidth},1000`, '--hide-scrollbars'],
+			});
+			try {
+				const page = context.pages()[0];
+				await page.goto(BASE_URL + '/');
+				expect(await page.evaluate(() => visualViewport.width), 'the browser did not take the zoom or the window size').toBeCloseTo(width, 1);
+				await page.locator('#nav-toggle-btn').click();
+				await expect(page.locator('#site-header')).toHaveClass(/nav-open/);
+				// Docked, the title is in the header, above the menu.
+				await expect.poll(() => page.evaluate(() =>
+					document.querySelector('.hero-logo').getBoundingClientRect().bottom <= document.getElementById('site-nav').getBoundingClientRect().top)).toBe(true);
+			} finally {
+				await context.close();
+			}
+		});
+	}
 
 	test('20px root font-size: breakpoints still gate on px width, not rem', async ({ page }) => {
 		// Media queries are px-based, so enlarging the root font must NOT move the

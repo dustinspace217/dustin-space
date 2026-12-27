@@ -128,7 +128,7 @@ async function generateThumbWebp(jpgPath, outputPath) {
  * @returns {Promise<string>} stdout from vips
  *
  * One vips command converts to sRGB, as TO_SRGB does for the web sizes, and writes the
- * tiles. --input-profile is for a TIF without a profile. Options in the output name:
+ * tiles. A TIF without a profile is taken as sRGB. Options in the output name:
  *   container=fs     — separate files, not one zip
  *   tile-size=256    — standard OpenSeadragon tile size
  *   overlap=1        — 1-pixel overlap between tiles (OSD default)
@@ -144,7 +144,7 @@ async function generateDzi(tifPath, outputBase, opts = {}) {
 	}
 	return runOrThrow('vips', ['icc_transform', tifPath,
 		`${outputBase}.dz[container=fs,tile-size=256,overlap=1,depth=onepixel,suffix=.jpg[Q=90]]`,
-		'srgb', '--embedded', '--input-profile', 'srgb', '--depth', '16'], { timeout });
+		'srgb', '--embedded', '--depth', '16'], { timeout });
 }
 
 /**

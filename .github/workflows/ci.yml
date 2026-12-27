@@ -125,8 +125,8 @@ jobs:
       # and reserved frame box, idle label, dialog open/Escape/focus-return).
       # plus Home-link keyboard/reduced-motion focus and atlas footprint geometry.
       # `--grep @ci` selects only the titles prefixed "@ci", leaving the
-      # slower/flakier human-run probes (keyboard focus, fractional zoom,
-      # root-font, nav-state) out of the gate. The config's webServer boots
+      # slower/flakier human-run probes (keyboard focus, root-font,
+      # nav-state) out of the gate. The config's webServer boots
       # Eleventy itself, so no serve step is needed here.
       - name: Run browser probes (@ci subset)
         run: npx playwright test --config tests/probes/playwright.config.js --grep @ci

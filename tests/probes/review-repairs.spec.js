@@ -50,6 +50,10 @@ test('@ci Home remains keyboard-accessible when an open mobile menu rotates', as
 	await page.keyboard.press('Tab');
 	await home.focus();
 	await expect(home).toHaveCSS('opacity', '1');
+	// Closing the menu brings the large title back; the link beneath it must go again.
+	await page.keyboard.press('Escape');
+	await expect(home).toHaveJSProperty('tabIndex', -1);
+	await expect(home).toHaveCSS('pointer-events', 'none');
 });
 
 test('@ci Atlas footprint follows the rotated plate solution', async ({ page }) => {

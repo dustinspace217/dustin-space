@@ -715,25 +715,6 @@ homePage: true
 				'translateX(-50%) translateY(' + (-phase1End) + 'px) scale(' + navScale + ')';
 		}
 
-		// Compute and apply the transform that matches the current scroll
-		// position — used when the menu closes. Mirrors the math inside
-		// update()'s !inNav block. We don't just call update() here because
-		// update() bails when navForceDocked is true (it's still true at
-		// this moment — we clear the flag below after the transition starts).
-		function restoreFromForceDocked() {
-			heroLogo.style.transition = 'transform 0.2s ease-out';
-			var scrollY = window.scrollY;
-			if (scrollY >= phase1End) {
-				heroLogo.style.transform =
-					'translateX(-50%) translateY(' + (-phase1End) + 'px) scale(' + navScale + ')';
-			} else {
-				var p  = Math.min(1, Math.max(0, scrollY / phase1End));
-				var ep = ease(p);
-				heroLogo.style.transform =
-					'translateX(-50%) translateY(' + (-scrollY) + 'px) scale(' + lerp(1, navScale, ep) + ')';
-			}
-		}
-
 		// Transition-strip timer handle — stored so rapid open→close toggles
 		// can cancel the pending strip. Without the clearTimeout below, an
 		// open immediately followed by a close (<250ms) let the FIRST timer
@@ -747,8 +728,11 @@ homePage: true
 				navForceDocked = true;
 				snapToDocked();
 			} else if (!isOpen && navForceDocked) {
+				// Back to what the scroll position asks for: update() no longer
+				// bails, and it sets the Home link and slot border as well.
 				navForceDocked = false;
-				restoreFromForceDocked();
+				heroLogo.style.transition = 'transform 0.2s ease-out';
+				update();
 			} else {
 				return; // No state change, skip the transition cleanup below.
 			}

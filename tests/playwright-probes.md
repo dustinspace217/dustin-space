@@ -11,9 +11,9 @@ Issue #96 item 4, extended in #118 (Fix Wave 2 W7). These are the browser-driven
 geometry probes for the header nav and hero wordmark at boundary viewport widths.
 They live in `tests/probes/nav-geometry.spec.js` and split into two classes:
 
-- **CI subset (4 probes, tagged `@ci`)** — the stable geometry checks: header
+- **CI subset (tagged `@ci`)** — the stable geometry checks: header
   vertical centering, hero-descent horizontal clearance, collapsed-nav tap
-  targets (1250), and the 1920 grid layout. These run in CI via
+  targets (1250), the 1920 grid layout, and the menu at real browser zoom. These run in CI via
   `--grep @ci` (see `.github/workflows/ci.yml`, the "Run header-geometry probes"
   step). Playwright is a **devDependency** (`@playwright/test` in the root
   `package.json`) so `npm ci` provides the runner; CI installs the Chromium
@@ -41,11 +41,11 @@ regression probes the manual verification round relied on.
 | Dropdown stacked | 1250 | Nav collapsed to hamburger; opened nav links are full-width, stacked, tappable (≥ 44px). | `@ci` |
 | Clusters in grid | 1920 | Two `.nav-cluster` lists sit in the outer grid columns, logo centered between them. | `@ci` |
 | Keyboard focus | 1250, nav closed | Tab never lands focus on a zero-height (collapsed, hidden) nav element. | on-demand |
-| Fractional width | 1299.2 and 1299.64, by real browser zoom | Nav collapsed; opening the menu docks the title above it. | `@ci` |
+| Fractional width | 1299.2 and 1299.64, by real browser zoom | Nav collapsed; an open menu docks the title until it closes, by Escape or by one more pixel of width. | `@ci` |
 | 20px root font | root font-size 20px | Breakpoints gate on the intended width (px media queries, not rem-scaled). | on-demand |
 | Nav-state regression | resize across boundary with nav open | Nav doesn't get stuck open/closed when the viewport crosses the boundary. | on-demand |
 
-All eight probes are **implemented** — the former `test.fixme` skeletons for the
+All probes are **implemented** — the former `test.fixme` skeletons for the
 zoom / root-font / nav-state cases were filled in in #118 W7.
 
 ## Currently-imaging probes
@@ -100,8 +100,7 @@ npx playwright test --config tests/probes/playwright.config.js            # all 
 npx playwright test --config tests/probes/playwright.config.js --grep @ci # CI subset only
 ```
 
-`--grep @ci` now selects **eight** probes across both spec files — the four
-header-geometry ones plus all four Currently-imaging ones. Use `--grep
+`--grep @ci` selects the tagged probes in every spec file. Use `--grep
 nav-geometry` or `--grep now-imaging` to run a single file's worth.
 
 The config's `webServer` boots the Eleventy dev server itself, so no separate

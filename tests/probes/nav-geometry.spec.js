@@ -31,10 +31,6 @@ const { test, expect } = require('@playwright/test');
 // resolution (readiness probe hitting ::1 while Eleventy binds IPv4).
 const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:8080';
 
-// The collapse boundary in main.css, `@media (width < 1300px)`. These probes verify
-// the RENDERED consequence at and around it.
-const COLLAPSE_BOUNDARY = 1300;
-
 // Vertical center of a bounding box — the value all three header items must share
 // so they read as one centered row (the production 2026-06-10 bug was a header
 // item dropping out of the centered row).
@@ -49,6 +45,8 @@ test.describe('header geometry at the collapse boundary', () => {
 		// plus the centered logo — all three must sit on the same centered row.
 		await page.setViewportSize({ width: 1310, height: 680 });
 		await page.goto(BASE_URL + '/');
+
+		await expect(page.locator('#nav-toggle-btn')).toBeHidden();   // no menu to open here
 
 		const logo  = await page.locator('.site-logo').boundingBox();
 		const left  = await page.locator('.nav-cluster--left').boundingBox();
@@ -178,7 +176,7 @@ test.describe('boundary edge cases', () => {
 	// disagrees with main.css. Real zoom, set in the browser's profile: the CSS property
 	// `zoom` doesn't change the width that media queries see.
 	for (const [zoom, windowWidth, width] of [[1.25, 1624, 1299.2], [1.375, 1787, 1299.64]]) {
-		test(`@ci at ${zoom * 100}% zoom and ${width}px the nav is collapsed, and an open menu docks the title`, async ({ playwright }, info) => {
+		test(`@ci at ${zoom * 100}% zoom and ${width}px the nav is collapsed, and an open menu docks the title until it closes`, async ({ playwright }, info) => {
 			const profile = info.outputPath('profile');
 			fs.mkdirSync(path.join(profile, 'Default'), { recursive: true });
 			// Chromium stores zoom as a power of 1.2.
@@ -191,11 +189,26 @@ test.describe('boundary edge cases', () => {
 				const page = context.pages()[0];
 				await page.goto(BASE_URL + '/');
 				expect(await page.evaluate(() => visualViewport.width), 'the browser did not take the zoom or the window size').toBeCloseTo(width, 1);
+				const docked = () => page.evaluate(() =>
+					document.querySelector('.hero-logo').getBoundingClientRect().bottom <= document.getElementById('site-header').getBoundingClientRect().bottom);
+				await expect(page.locator('.hero-logo')).toBeVisible();
+				expect(await docked()).toBe(false);
+
 				await page.locator('#nav-toggle-btn').click();
-				await expect(page.locator('#site-header')).toHaveClass(/nav-open/);
-				// Docked, the title is in the header, above the menu.
-				await expect.poll(() => page.evaluate(() =>
-					document.querySelector('.hero-logo').getBoundingClientRect().bottom <= document.getElementById('site-nav').getBoundingClientRect().top)).toBe(true);
+				await expect(page.locator('#site-nav a').first()).toBeVisible();
+				await expect.poll(docked).toBe(true);
+				await page.keyboard.press('Escape');
+				await expect.poll(docked).toBe(false);
+
+				// One pixel wider, the nav is expanded. innerWidth is 1300 before and after.
+				await page.locator('#nav-toggle-btn').click();
+				await expect.poll(docked).toBe(true);
+				const cdp = await context.newCDPSession(page);
+				const { windowId } = await cdp.send('Browser.getWindowForTarget');
+				await cdp.send('Browser.setWindowBounds', { windowId, bounds: { width: windowWidth + 1 } });
+				await expect(page.locator('#nav-toggle-btn')).toBeHidden();
+				await expect(page.locator('#site-header')).not.toHaveClass(/nav-open/);
+				await expect.poll(docked).toBe(false);
 			} finally {
 				await context.close();
 			}
@@ -230,6 +243,7 @@ test.describe('boundary edge cases', () => {
 		await page.setViewportSize({ width: 1400, height: 800 });
 		await page.waitForTimeout(100);
 		await expect(page.locator('#nav-toggle-btn')).toBeHidden();
+		await expect(page.locator('#site-header')).not.toHaveClass(/nav-open/);
 		await expect(page.locator('.nav-cluster--left')).toBeVisible();
 
 		// Cross BACK below — the hamburger returns and nothing is stuck.

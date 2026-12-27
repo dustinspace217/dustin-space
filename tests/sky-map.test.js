@@ -2,6 +2,8 @@
 'use strict';
 const { test } = require('node:test');
 const assert   = require('node:assert/strict');
+const fs       = require('node:fs');
+const path     = require('node:path');
 const L        = require('../src/assets/js/sky-map-logic.js');
 const { skyPlace } = require('../lib/filters.js');
 const images   = require('../src/_data/images.json').filter((i) => i.published !== false);
@@ -82,6 +84,39 @@ test('presence: all of it close up, none far away or once the picture has left',
 	assert.ok(leaving.every((n, i) => !i || n <= leaving[i - 1]) && leaving[4] < leaving[0], `gently: ${leaving}`);
 });
 
+test('limit: down to the detail there is, and no view is thrown out', () => {
+	const at = (fov) => ({ ra: 0, dec: 0, fov, width: 1400, height: 650 });
+	near(L.limit(at(20), { order: 8 }), 0.209, 1e-3);
+	near(L.limit(at(20), { order: 9 }), 0.104, 1e-3);
+	assert.equal(L.limit(at(20), null), 1, 'the Milky Way alone');
+	assert.equal(L.limit(at(0.12), { order: 8 }), 0.12, 'from the survey into a coarser picture');
+	assert.equal(L.limit(at(0.12), null), 0.12);
+});
+
+test('tone: that of the picture close up, the usual one far away, a mixture between two', () => {
+	const a = { ra: 10, dec: 0, w: 1, h: 1, tiles: 'x', gamma: 1.4, brightness: 0.2 }, b = { ...a, ra: 12, gamma: 2.4, brightness: 0 };
+	const at = (ra, fov) => ({ ra, dec: 0, fov, width: 1000, height: 600 });
+	assert.deepEqual(L.tone(at(10, 2), [a, b], 1.4), { gamma: 1.4, brightness: 0.2 });
+	assert.deepEqual(L.tone(at(10, 90), [a, b], 1.4), { gamma: 1.4, brightness: 0 });
+	assert.deepEqual(L.tone(at(10, 2), [{ ...a, tiles: '' }], 1.4), { gamma: 1.4, brightness: 0 }, 'nothing to match without tiles');
+	const both = L.tone(at(11, 4), [a, b], 1.4);
+	near(both.gamma, 1.9, 1e-9);
+	near(both.brightness, 0.1, 1e-9);
+	// M101 and the Whirlpool are neighbors: no jump while zooming with both in view.
+	const all = Object.values(places).filter(Boolean);
+	let last = null;
+	for (let fov = 30; fov > 3; fov *= 0.99) {
+		const t = L.tone({ ra: 206.24, dec: 50.77, fov, width: 1920, height: 960 }, all, 1.4);
+		if (last) assert.ok(Math.abs(t.brightness - last.brightness) < 0.01, `at ${fov}: ${last.brightness} to ${t.brightness}`);
+		last = t;
+	}
+});
+
+test('the tool and the map mean the same gamma', () => {
+	const read = (file, pattern) => Number(fs.readFileSync(path.join(__dirname, '..', file), 'utf8').match(pattern)[1]);
+	assert.equal(read('tools/sky_tiles.py', /^GAMMA = ([\d.]+)/m), read('src/assets/js/sky-map.js', /SURVEY_GAMMA = ([\d.]+)/));
+});
+
 test('placeLabels: right if there is room, else left, else nowhere', () => {
 	const mark = (x, y) => ({ x, y, width: 100 });
 	assert.deepEqual(L.placeLabels([mark(500, 100)], 1000), ['right']);
@@ -101,6 +136,11 @@ test('skyPlace: the middle of each picture, and the tiles of its deep zoom', () 
 		const away = Math.hypot(w.cd11 * dx + w.cd12 * dy, w.cd21 * dx + w.cd22 * dy);
 		near(L.separation(p, { ra: w.ra_deg, dec: w.dec_deg }), away, 0.002, `${image.slug}: ${p.ra} ${p.dec}`);
 		assert.ok(p.ra >= 0 && p.ra < 360, image.slug);
+		// The middles of its right and upper edge, a quarter turn apart.
+		const edge = ([ra, dec]) => ({ ra, dec });
+		near(L.separation(p, edge(p.right)), p.w / 2, p.w * 0.01, `${image.slug}: right`);
+		near(L.separation(p, edge(p.top)), p.h / 2, p.h * 0.01, `${image.slug}: top`);
+		near(L.separation(edge(p.right), edge(p.top)), Math.hypot(p.w, p.h) / 2, p.w * 0.01, `${image.slug}: corner`);
 		const name = v.dzi_url.split('/').pop().replace('.dzi', '');
 		assert.equal(p.tiles, skyTiles[name] ? `https://tiles.dustin.space/sky/soft/${name}` : null, image.slug);
 		assert.equal(p.order, skyTiles[name] ? skyTiles[name].order : 0, image.slug);

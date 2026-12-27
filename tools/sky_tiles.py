@@ -67,7 +67,7 @@ def fetch(url, tries=4):
         try:
             request = urllib.request.Request(url, headers={'User-Agent': 'sky-tiles'})
             return urllib.request.urlopen(request, timeout=30).read()
-        except OSError:
+        except (OSError, http.client.HTTPException):       # the second: a reply that was cut off
             if n == tries - 1:
                 raise
 

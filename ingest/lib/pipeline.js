@@ -825,7 +825,7 @@ async function runPipeline(jobId, files, body, deps) {
 		// Also to the server log: the page may be closed by now.
 		const tell = msg => { warn(msg); console.warn(`[pipeline] ${msg}`); };
 		const placeOnly = 'The sky map will show where this picture is, but not zoom into it';
-		const byHand = more => `run "cd ${PROJECT_ROOT} && uv run tools/sky_tiles.py ${slug} --out /tmp/sky-tiles-${filePrefix}${more}", put the line it prints into src/_data/skyTiles.json, and commit and push that file`;
+		const byHand = more => `run "cd ${PROJECT_ROOT} && uv run tools/sky_tiles.py ${slug} --out /tmp/sky-tiles-${jobId}${more}", put the line it prints into src/_data/skyTiles.json, and commit and push that file`;
 		let skySet = null;
 		if (dziUrl && mapWcs) {
 			step('Preparing the picture for the sky map...');
@@ -1040,7 +1040,7 @@ async function runPipeline(jobId, files, body, deps) {
 				if (skySaved) ok('skyTiles.json updated');
 				savedEntryMsg += skyLine;
 			} catch (err) {
-				tell(`${SKY_TILES_JSON} could not be read or written (${err.message}). If it is broken, the site can't be built until it is put right.${skySet ? ` This picture's line in it: "${filePrefix}": ${JSON.stringify(skySet)}` : ''}`);
+				tell(`${SKY_TILES_JSON} could not be read or written (${err.message}). If it is broken, the site can't be built until it is put right.${skySet ? ` To zoom into this picture on the sky map, add this line there, then commit and push that file: "${filePrefix}": ${JSON.stringify(skySet)}` : ''}`);
 			}
 		}
 

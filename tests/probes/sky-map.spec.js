@@ -263,7 +263,8 @@ test('@ci sky map: the wheel over a mark leads into that picture, down to its fi
 	const asked = await open(page);
 	const mark = middleOf(await page.locator('#smap-marks a', { hasText: 'Veil' }).locator('img').boundingBox());
 	await turn(page, mark, 0.209);
-	await expect.poll(() => asked.some((p) => p.includes('/veil-nebula/Norder8/')), { timeout: 15000 }).toBe(true);
+	// Its own tiles end at order 8, the stand-in ones at 9, and then 8 may be left out.
+	await expect.poll(() => asked.some((p) => /\/veil-nebula\/Norder[89]\//.test(p)), { timeout: 15000 }).toBe(true);
 	expect(asked.filter((p) => /Norder[5-9]/.test(p) && !p.includes('/veil-nebula/')), 'and into no other').toEqual([]);
 });
 

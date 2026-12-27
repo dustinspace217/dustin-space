@@ -1206,7 +1206,7 @@ test('ingest: a new picture can be zoomed into on the sky map, and that goes out
 	assert.deepEqual(asked[0].wcs, f.gallery.loadGallery()[0].variants[0].wcs);
 	assert.deepEqual(uploads, ['nebula.dzi', 'sky/nebula/properties']);
 	assert.deepEqual(sky(), { older: { order: 8, gamma: 1.4, brightness: 0.1 }, nebula: { order: 9, gamma: 1.4, brightness: 0.2 } });
-	assert.deepEqual(warnings(result), [`a remark. To match it later, run "cd ${f.root} && uv run tools/sky_tiles.py nebula --out /tmp/sky-tiles-nebula", put the line it prints into src/_data/skyTiles.json, and commit and push that file.`]);
+	assert.deepEqual(warnings(result).map(text => text.replace(/(\/tmp\/sky-tiles-)ingest-publish-\S+?"/, '$1JOB"')), [`a remark. To match it later, run "cd ${f.root} && uv run tools/sky_tiles.py nebula --out /tmp/sky-tiles-JOB", put the line it prints into src/_data/skyTiles.json, and commit and push that file.`]);
 	assert.ok(git(f.root, ['diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD']).split('\n').includes('src/_data/skyTiles.json'));
 	assert.equal(fs.readFileSync(skyPath, 'utf8').split('\n').length, 5, 'one line for each, like the file in the repo');
 	const init = result.events.find(event => event.type === 'init'), steps = result.events.filter(event => event.type === 'step').length;
@@ -1315,8 +1315,12 @@ test('ingest: only what the sky map shows gets sky tiles', async t => {
 test('ingest: a cancel while the sky tiles are made saves nothing', async t => {
 	const { f, sky, uploads, job } = skyFixture(t);
 	const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
-	const result = await job({ mode: 'new-target', slug: 'nebula' }, { run: async command => {
-		if (command === 'uv') for (const running of jobs.values()) running.cancelled = true;
+	const result = await job({ mode: 'new-target', slug: 'nebula' }, { run: async (command, args) => {
+		if (command === 'uv') {
+			for (const running of jobs.values()) running.cancelled = true;
+			fs.mkdirSync(args.at(-1), { recursive: true });
+			fs.writeFileSync(path.join(args.at(-1), 'properties'), 'x');       // something to upload
+		}
 		return { stdout: 'for src/_data/skyTiles.json:  "nebula": {"order": 9, "gamma": 1.4, "brightness": 0.2}\n', stderr: '', error: null };
 	} });
 	assert.equal(result.cancelled, true);

@@ -18,6 +18,7 @@ Allow: /gallery/*
 Allow: /projects/
 Allow: /corner/
 Allow: /when-this-light-left/
+Allow: /where-this-light-comes-from/
 Allow: /assets/
 Allow: /feed.xml
 Disallow: /

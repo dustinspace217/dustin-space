@@ -358,6 +358,8 @@
 		var gridResizeHandler = null;
 		var showingGrid     = false;
 		var osdGridButton   = null;
+		var osdBehindButton = null;    // "What's behind it", and its layer (behind.js)
+		var behind          = null;
 		// One-shot tracker: variants for which we've already warned about an
 		// unusable WCS (every corner projects non-finite). Prevents flooding
 		// console.warn during 60fps OSD animation events. Issue #90.
@@ -727,6 +729,7 @@
 					setupObjectsButton(variant);
 					setupGridButton(placed);
 					setupMoonButton(placed);
+					setupBehindButton(variant);
 					flashAnnotations(variant);
 				});
 
@@ -826,6 +829,7 @@
 				setupObjectsButton(variant);
 				setupGridButton(placed);
 				setupMoonButton(placed);
+				setupBehindButton(variant);
 				if (flash) flashAnnotations(variant);
 			});
 		}
@@ -1597,6 +1601,31 @@
 		}
 
 		/**
+		 * setupBehindButton — the toggle for the galaxies behind the picture. The
+		 * data belongs to one deep zoom (behind.picture): no button for a revision
+		 * or a later version, where the places would be wrong.
+		 */
+		function setupBehindButton(variant) {
+			clearBehind();
+			var data = variant.behind;
+			if (!data || !viewer || lastDzi.split('/').pop() !== data.picture) return;
+			behind = DSBehind.create(viewer, document.getElementById('osd-viewer'), data);
+			var what = 'What’s Behind It';
+			osdBehindButton = addToolbarButton('behind', 'Show ' + what, 'Show ' + what, function () {
+				syncToggle(osdBehindButton.element, what, behind.toggle());
+			});
+			osdBehindButton.element.classList.add('osd-behind-btn');
+		}
+
+		/** clearBehind — remove that button and its layer. */
+		function clearBehind() {
+			removeToolbarButton(osdBehindButton);
+			osdBehindButton = null;
+			if (behind) behind.destroy();
+			behind = null;
+		}
+
+		/**
 		 * syncToggle — make a toolbar toggle say what it will do next.
 		 * @param {Element} el   - the button's wrapper element
 		 * @param {string}  what - 'Objects' or 'Sky Grid'
@@ -2364,6 +2393,7 @@
 			if (objectsBtn) syncToggle(objectsBtn, 'Objects', false);
 			if (osdGridButton) syncToggle(osdGridButton.element, 'Sky Grid', false);
 			clearMoon();
+			clearBehind();
 			// Chip bar is per-variant — drop it with the annotations it
 			// filtered; addAnnotations builds the next variant's bar (#148).
 			removeFilterChips();

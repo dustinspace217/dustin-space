@@ -141,6 +141,12 @@
 	<script defer src="{{ assetUrl.lightLeftJs }}"></script>
 	{% endif %}
 
+	<!-- The map on "Where This Light Comes From". Logic first, both deferred. -->
+	{% if skyMapPage %}
+	<script defer src="{{ assetUrl.skyMapLogicJs }}"></script>
+	<script defer src="{{ assetUrl.skyMapJs }}"></script>
+	{% endif %}
+
 	<!--
 		Mobile nav toggle — wires the hamburger button to open/close the nav.
 		Uses aria-expanded on the button so screen readers announce the state.

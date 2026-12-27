@@ -1080,7 +1080,7 @@ layout: "layouts/base.njk"
 
 {# What detail.js needs to know about this picture. It is built in one place,
    viewerData in lib/filters.js; detail.js reads it with JSON.parse. #}
-<script id="image-data" type="application/json">{{ image | viewerData | dumpSafe }}</script>
+<script id="image-data" type="application/json">{{ image | viewerData(behind[image.slug]) | dumpSafe }}</script>
 <!--
 	wcs.js — pure WCS/formatting math extracted from detail.js for unit testing
 	(council W7). It exposes its helpers on a global that detail.js consumes, so
@@ -1090,4 +1090,7 @@ layout: "layouts/base.njk"
 	cache rule can never serve a stale copy after an edit.
 -->
 <script defer src="{{ assetUrl.wcsJs }}"></script>
+{%- if behind[image.slug] %}
+<script defer src="{{ assetUrl.behindJs }}"></script>
+{%- endif %}
 <script defer src="{{ assetUrl.detailJs }}"></script>

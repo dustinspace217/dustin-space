@@ -110,8 +110,8 @@ test('rotated: round-trip holds for a 30° field rotation', () => {
 });
 
 test('wide field: the corners are where astropy puts them', () => {
-	// A turned field 3.9 degrees wide near 0h at declination +68, where treating the sky
-	// as flat is off by a tenth of the picture. Values from astropy.wcs, projection TAN.
+	// A turned field 3.5 degrees wide near 0h at declination +68, where treating the sky
+	// as flat is off by a tenth of a degree. Values from astropy.wcs, projection TAN.
 	var wcs = { raDeg: 359, decDeg: 68, crpix1: 1200.5, crpix2: 800.5, cd11: -1.4e-3, cd12: 4e-4, cd21: -4e-4, cd22: -1.4e-3, imgW: 2400, imgH: 1600 };
 	for (const [fx, fy, ra, dec] of [
 		[0, 0, 2.892439960939953, 69.55541458360568], [1, 0, 353.5248371026755, 68.55004809568086],

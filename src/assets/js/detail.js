@@ -1911,7 +1911,7 @@
 						var webPoint = new OpenSeadragon.Point(event.position.x, event.position.y);
 						var viewportPoint = viewer.viewport.pointFromPixel(webPoint);
 						var sky = viewportToSky(viewportPoint);
-						if (sky) {
+						if (sky && Number.isFinite(sky.ra)) {   // NaN: an unusable plate solution
 							// DSWcs.* — both formatters moved to wcs.js (W7) and carry
 							// the 60.0-rollover carry. Bare formatRA() was a
 							// ReferenceError; the local formatDec() shipped the

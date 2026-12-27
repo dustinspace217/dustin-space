@@ -12,7 +12,7 @@ const { test, expect } = require('@playwright/test');
 // Moon width in picture widths: 31.1 arcmin over the field from images.json.
 const CASES = [
 	{ slug: 'veil-nebula',      want: 31.1 / 60 / 3.77 },    // seven Moons wide
-	{ slug: 'ngc-6914',         want: 31.1 / 60 / 3.53 },    // no plate solution: typed-in width
+	{ slug: 'ngc-6914',         want: 31.1 / 60 / 3.53 },
 	{ slug: 'omega-nebula',     want: 31.1 / 60 / 0.608 },   // nearly as large as the picture
 	{ slug: 'whirlpool-galaxy', want: 31.1 / 60 / 0.206 },   // Moon larger than the picture
 ];

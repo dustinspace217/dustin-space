@@ -232,12 +232,13 @@ test('images.json: the stored preview size is the size of the file', () => {
 });
 
 test('images.json: labels sit where the tangent-plane projection puts their object', () => {
-	// Coordinates recovered on 2026-12-26 from the labels themselves; the stars and
-	// round catalogue values among them were recognised. Issue #226.
+	// The two stars are at their catalogue positions; the others were recovered from the
+	// labels on 2026-12-26 and came out as round catalogue values. Issue #226.
 	const images = JSON.parse(fs.readFileSync(IMAGES_JSON, 'utf8'));
 	for (const [slug, name, ra, dec] of [
 		['pleiades-cluster', '* q Tau', 56.30206, 24.46728], ['pleiades-cluster', 'IC  354', 58.25, 23],
 		['flaming-star-nebula', 'LBN 172.07-02.72', 78.5, 34.1], ['rosette-nebula', 'LBN 205.92-01.34', 98.5, 5.7],
+		['orion-nebula', '* iot Ori', 83.85826, -5.90990], ['ngc-6914', 'LDN 902', 305.43, 43.33594],
 	]) {
 		const { wcs, annotations } = images.find(i => i.slug === slug).variants[0];
 		const label = annotations.find(a => a.name === name);

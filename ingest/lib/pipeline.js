@@ -674,6 +674,21 @@ async function runPipeline(jobId, files, body, deps) {
 			? `/assets/img/gallery/${filePrefix}-preview-1200.webp`
 			: null;
 
+		// Two things to know while a cancel still leaves nothing behind.
+		const target = mode === 'new-target' ? null : findTarget(slug);
+		if (target && target.published === false) {
+			warn(`"${slug}" is a draft ("published": false in images.json). The site doesn't show it, or this version of it.`);
+		}
+		// Revisions aren't plate-solved. The variant keeps the position, field of view and
+		// labels of its first version, and a crop shows other sky at the same place.
+		const solved = mode === 'add-revision' && target && (target.variants.find(v => v.id === variantId) || {}).wcs;
+		if (solved) {
+			const sizes = [{ width: previewWidth, height: previewHeight }];
+			if (tifFile && body.dzi === 'true') sizes.push(await getImageDimensions(tifFile.path));
+			const crop = sizes.find(size => size.width && !sameShape(size.width, size.height, solved.img_w, solved.img_h));
+			if (crop) warn(`This version is cropped differently (${crop.width} x ${crop.height}) from the one that was plate-solved (${solved.img_w} x ${solved.img_h}). The page keeps the field of view, the labels and the sky atlas of the old one, so they may not fit. To have it solved afresh, cancel now and add it as a new variant.`);
+		}
+
 		if (isCancelled(jobId)) throw new CancelledError();
 
 		// ── 6-7. generate DZI + upload to R2 ────────────────────────────────
@@ -956,12 +971,6 @@ async function runPipeline(jobId, files, body, deps) {
 				note:              (body.revisionNote || '').trim() || null,
 			};
 			await addRevision(slug, parentVariantId, newRevision, commitWebp, rollbackWebp);
-			// Revisions aren't plate-solved, so the variant keeps its field of view, its
-			// frame in the sky atlas and its labels. They belong to the first version.
-			const { wcs: first } = findTarget(slug).variants.find(variant => variant.id === parentVariantId);
-			if (newRevision.is_final && first && !sameShape(previewWidth, previewHeight, first.img_w, first.img_h)) {
-				warn(`This version is cropped differently (${previewWidth} x ${previewHeight}) from the one that was plate-solved (${first.img_w} x ${first.img_h}). The page keeps the old field of view, labels and frame in the sky atlas, and shows no sky grid. Adding it as a new variant would solve it afresh.`);
-			}
 		}
 
 		ok('images.json updated');

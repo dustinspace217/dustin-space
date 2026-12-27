@@ -242,6 +242,9 @@ test('ingest: a draft without its files does not stop another picture from being
 	});
 	assert.equal(result.error, undefined);
 	assert.match(git(f.root, ['log', '-1', '--format=%s']), /Add image: Nebula/);
+	const drafts = r => r.events.filter(event => event.type === 'warn' && /"later" is a draft/.test(event.message)).length;
+	assert.equal(drafts(result), 0);
+	assert.equal(drafts(await f.run({ mode: 'add-variant', parentSlug: 'later', variantId: 'wide', dzi: 'false' }, 'b')), 1, 'nobody will see this one yet');
 });
 
 test('ingest: a writer waits through commit but finishes during a stalled push', { timeout: 5000 }, async t => {
@@ -1104,14 +1107,18 @@ test('ingest: a solved picture is stored with its solution', async t => {
 	assert.equal('wcs' in stored('unsolved'), false);
 
 	// The page compares the shape of what it shows, so a revision leaves this alone.
-	const cropped = result => result.events.some(event => event.type === 'warn' && /cropped differently \(2400 x 1000\) from .* \(2400 x 1600\).*new variant/.test(event.message));
+	const cropped = result => result.events.filter(event => event.type === 'warn' && /cropped differently/.test(event.message)).map(event => event.message.match(/\((\d+ x \d+)\) from .* \((\d+ x \d+)\)/).slice(1));
 	const final = await revise('v2', 'true', solve(null, 1000));
 	assert.equal(final.error, undefined);
 	assert.equal(stored().revisions[0].id, 'v2');
 	assert.deepEqual(stored().wcs, first);
-	assert.equal(cropped(final), true);
-	assert.equal(cropped(await revise('draft', 'false', solve(null, 1000))), false, 'a draft is not on the page');
-	assert.equal((await revise('v3', 'true', solve(null))).events.some(event => event.type === 'warn' && /cropped differently/.test(event.message)), false, 'the same shape');
+	assert.deepEqual(cropped(final), [['2400 x 1000', '2400 x 1600']]);
+	const texts = final.events.map(event => event.message || '');
+	assert.ok(texts.findIndex(text => /cropped differently/.test(text)) < texts.findIndex(text => /Generating DZI/.test(text)), 'said before anything is uploaded');
+	assert.equal(cropped(await revise('other', 'false', solve(null, 1000))).length, 1, 'the viewer offers this one too');
+	assert.equal(cropped(await revise('v3', 'true', solve(null))).length, 0, 'the same shape');
+	const tifOnly = { getImageDimensions: async file => /\.tif$/.test(file) ? { width: 4800, height: 3000 } : { width: 2400, height: 1600 } };
+	assert.deepEqual(cropped(await revise('v4', 'true', tifOnly)), [['4800 x 3000', '2400 x 1600']], 'the deep zoom comes from the TIF');
 });
 
 test('ingest: an XISF of another shape than the JPG is not used', async t => {

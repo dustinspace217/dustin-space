@@ -6,10 +6,12 @@
 sky_background.py: makes the Milky Way behind the sky map
 (/where-this-light-comes-from/) and uploads it.
 
-    uv run tools/sky_background.py <starmap_2020_16k.exr> --out <folder> [--upload]
+    uv run tools/sky_background.py <starmap_2020_16k.exr> <milkyway_2020_16k.exr> --out <folder> [--upload]
 
 Source: NASA's "Deep Star Maps 2020", 1.7 billion stars plotted from the
-Hipparcos-2, Tycho-2 and Gaia DR2 catalogues. NASA's pictures are free to use
+Hipparcos-2, Tycho-2 and Gaia DR2 catalogues. The second file is the same sky
+without the bright stars. Take both at the same size: the smaller files are
+brighter. NASA's pictures are free to use
 with a credit, which the page has. https://svs.gsfc.nasa.gov/4851
 
 Our own copy, because this is the first thing visitors see. The surveys at CDS
@@ -30,7 +32,7 @@ from sky_tiles import TILE, WITHIN, WORKERS, coarser_tiles, describe, save, uplo
 
 # A new look needs a new name, here and in sky-map.js: Cloudflare and browsers keep
 # the old tiles and would mix the two.
-NAME = 'milky-way-glow'
+NAME = 'milky-way-soft'
 ORDER = 3                # 52 arcseconds per pixel: fine enough until the close-up survey takes over
 # How strongly faint light is raised, and how much of the color stays. By eye, from
 # six versions: bright enough to show the dust lanes, dark enough for the pictures.
@@ -52,26 +54,27 @@ def stretch(light):
 
 
 def glow_of(light, block=8):
-    """The map without its single stars: averaged over 8 x 8 pixels (0.2 degrees), smoothed, and stretched."""
+    """The glow, from the map without bright stars: those would be smeared into streaks. Averaged over 0.2 degrees, stretched."""
     height, width = light.shape[:2]
     small = np.stack([light[y:y + block].astype(np.float32).reshape(block, width // block, block, 3).mean((0, 2))
                       for y in range(0, height, block)])
-    for c in range(3):
-        small[..., c] = gaussian_filter(small[..., c], 1.2, mode=('nearest', 'wrap'))
+    small = np.stack([gaussian_filter(small[..., c], 1.2, mode=('nearest', 'wrap')) for c in range(3)], -1)
     return stretch(small) * GLOW
 
 
 def main():
     options = argparse.ArgumentParser(description='The Milky Way behind the sky map.')
-    options.add_argument('map', type=Path)
+    options.add_argument('stars', type=Path)
+    options.add_argument('milkyway', type=Path)
     options.add_argument('--out', type=Path, required=True)
     options.add_argument('--upload', action='store_true')
     args = options.parse_args()
     folder = args.out / NAME
     if not (folder / 'properties').exists():          # written last, so it stands for a finished set
-        light = OpenEXR.File(str(args.map)).channels()['RGB'].pixels
+        light = OpenEXR.File(str(args.stars)).channels()['RGB'].pixels
         height, width = light.shape[:2]
-        glow = glow_of(light)
+        glow = glow_of(OpenEXR.File(str(args.milkyway)).channels()['RGB'].pixels)
+        coarse = width / glow.shape[1]
         pixels = HEALPix(nside=2 ** ORDER * TILE, order='nested', frame=ICRS())
 
         def make(number):
@@ -83,7 +86,7 @@ def main():
             rows = slice(max(0, int(y.min()) - 2), int(y.max()) + 4)
             part = light[rows].astype(np.float32)
             color = np.stack([map_coordinates(part[..., c], [y - rows.start, x], order=1, mode='grid-wrap') for c in range(3)], -1)
-            under = np.stack([map_coordinates(glow[..., c], [(y + .5) / 8 - .5, (x + .5) / 8 - .5], order=1, mode='grid-wrap') for c in range(3)], -1)
+            under = np.stack([map_coordinates(glow[..., c], [(y + .5) / coarse - .5, (x + .5) / coarse - .5], order=1, mode='grid-wrap') for c in range(3)], -1)
             rgba[..., :3] = np.maximum(stretch(color), under).round()
             save(folder, ORDER, number, rgba, QUALITY)
 

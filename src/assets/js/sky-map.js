@@ -18,7 +18,7 @@
 	var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 	// Where the Milky Way lies level and most of the pictures are near the middle.
 	var HOME = { ra: 8.63, dec: 62.81 };         // galactic longitude 121, latitude 0
-	var MILKY_WAY = 'https://tiles.dustin.space/sky/milky-way-glow';      // tools/sky_background.py
+	var MILKY_WAY = 'https://tiles.dustin.space/sky/milky-way-soft';      // tools/sky_background.py
 	var SURVEY    = 'https://alasky.cds.unistra.fr/DSS/DSSColor';
 	// Above the first width of view only the Milky Way shows, below the second only the survey.
 	var SURVEY_FROM = 50, SURVEY_FULL = 14;

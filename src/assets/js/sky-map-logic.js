@@ -1,7 +1,7 @@
 /**
  * sky-map-logic.js: the arithmetic behind the sky map
  * (/where-this-light-comes-from/), without the page, so that Node can test it.
- * sky-map.js uses it as window.SkyMapLogic.
+ * sky-map.js uses it as window.SkyMapLogic. Needs label-places.js.
  *
  * Angles are in degrees. A picture is {ra, dec, w, h, order, tiles}: its
  * center, its size, the order of its finest sky tiles (tools/sky_tiles.py) and
@@ -10,9 +10,9 @@
  */
 (function (root, factory) {
 	'use strict';
-	if (typeof module === 'object' && module.exports) module.exports = factory();
-	else root.SkyMapLogic = factory();
-}(typeof self !== 'undefined' ? self : this, function () {
+	if (typeof module === 'object' && module.exports) module.exports = factory(require('./label-places.js'));
+	else root.SkyMapLogic = factory(root.LabelPlaces);
+}(typeof self !== 'undefined' ? self : this, function (LabelPlaces) {
 	'use strict';
 	var RAD = Math.PI / 180;
 
@@ -111,6 +111,16 @@
 	}
 
 	/**
+	 * presence: how much of the view belongs to a picture, 0 to 1. It grows with the
+	 * picture on screen, from 40 pixels to 200, and falls again as the picture leaves.
+	 */
+	function presence(view, p) {
+		var limit = function (n) { return Math.min(1, Math.max(0, n)); };
+		var reach = Math.hypot(view.fov, view.fov * view.height / view.width) / 2;
+		return limit((p.w / view.fov * view.width - 40) / 160) * limit((reach + Math.hypot(p.w, p.h) / 2 - separation(view, p)) / reach);
+	}
+
+	/**
 	 * placeLabels: where each mark's name goes, 'right' or 'left' of it, or
 	 * null where it would cover another mark or name, or leave the map.
 	 * @param {{x: number, y: number, width: number}[]} marks - width of the name in pixels
@@ -118,18 +128,14 @@
 	 * @param {number[][]} [texts]   - other texts on the map to keep clear of, each [left, right, top, bottom]
 	 */
 	function placeLabels(marks, width, texts) {
-		var R = 18, H = 20, taken = marks.map(function (m) { return [m.x - R, m.x + R, m.y - R, m.y + R]; }).concat(texts || []);
-		return marks.map(function (m, i) {
-			return ['right', 'left'].find(function (side) {
-				var left = side === 'right' ? m.x + R + 4 : m.x - R - 4 - m.width;
-				var box = [left, left + m.width, m.y - H / 2, m.y + H / 2];
-				if (box[0] < 4 || box[1] > width - 4) return false;
-				var free = taken.every(function (t, k) { return k === i || box[1] < t[0] || box[0] > t[1] || box[3] < t[2] || box[2] > t[3]; });
-				if (free) taken.push(box);
-				return free;
-			}) || null;
-		});
+		var R = 18, H = 20;
+		return LabelPlaces.place(marks.map(function (m) {
+			var places = {}, right = m.x + R + 4, left = m.x - R - 4 - m.width;
+			if (right >= 4 && right + m.width <= width - 4) places.right = [right, right + m.width, m.y - H / 2, m.y + H / 2];
+			if (left >= 4 && left + m.width <= width - 4) places.left = [left, left + m.width, m.y - H / 2, m.y + H / 2];
+			return { mark: [m.x - R, m.x + R, m.y - R, m.y + R], places: places };
+		}), texts);
 	}
 
-	return { separation: separation, along: along, wholeSky: wholeSky, oval: oval, closeUp: closeUp, closest: closest, flight: flight, inView: inView, placeLabels: placeLabels };
+	return { separation: separation, along: along, wholeSky: wholeSky, oval: oval, closeUp: closeUp, closest: closest, flight: flight, inView: inView, presence: presence, placeLabels: placeLabels };
 }));

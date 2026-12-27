@@ -8,21 +8,21 @@ const images   = require('../src/_data/images.json');
 const behind   = require('../src/_data/behind.json');
 
 test('travel: in words a visitor reads at a glance', () => {
-	assert.equal(travel(12.34), '12.3 billion years');
-	assert.equal(travel(1), '1.0 billion years');
-	assert.equal(travel(0.61), '610 million years');
-	assert.equal(travel(0.057), '60 million years');
-	assert.equal(travel(0.001), '10 million years');
+	assert.equal(travel(12.34), '12.3 billion light-years');
+	assert.equal(travel(1), '1.0 billion light-years');
+	assert.equal(travel(0.61), '610 million light-years');
+	assert.equal(travel(0.057), '60 million light-years');
+	assert.equal(travel(0.001), '10 million light-years');
 });
 
 test('farthest: how old, and how that compares with the Sun', () => {
 	assert.equal(farthest({ quasar: true, at: [0, 0, 12.34], text: travel(12.34) }, 'faint orange-red speck'),
-		'The faint orange-red speck in the middle is the farthest one measured here, a quasar. Its light set out 12.3 billion years ago, about 8 billion years before there was a Sun.');
-	assert.equal(farthest({ quasar: false, at: [0, 0, 3.1], text: travel(3.1) }, 'smudge'), 'The smudge in the middle is the farthest one measured here, a galaxy. Its light set out 3.1 billion years ago.');
+		'The faint orange-red speck in the middle is the farthest one measured here, a quasar. Its light has traveled 12.3 billion light-years to get here, and set out about 8 billion years before there was a Sun.');
+	assert.equal(farthest({ quasar: false, at: [0, 0, 3.1], text: travel(3.1) }, 'smudge'), 'The smudge in the middle is the farthest one measured here, a galaxy. Its light has traveled 3.1 billion light-years to get here.');
 });
 
 test('pickLabels: the oldest first, none over another, more when closer', () => {
-	const at = (x, y) => ({ x, y, text: '12.3 billion years' });
+	const at = (x, y) => ({ x, y, text: '12.3 billion light-years' });
 	const a = at(100, 100), b = at(110, 105), c = at(100, 200), d = at(990, 300);
 	assert.deepEqual(pickLabels([a, b, c, d], 4, 10, 1000), [a, c]);       // b under a's label, d's would leave the canvas
 	assert.deepEqual(pickLabels([a, c], 4, 10, 1000, [[150, 300, 80, 110]]), [c], 'nothing under a text');

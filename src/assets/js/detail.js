@@ -287,6 +287,8 @@
 		// Annotation overlay elements for the current variant — div elements
 		// positioned by OSD at the annotation's image coordinates.
 		var annotationEls    = [];
+		// For each of them {el, label, x, y, r}: its place and radius in viewport units.
+		var annotationSpots  = [];
 		var showingObjects   = false;
 		var lastDzi          = null;   // what the viewer was last told to open
 		var showingAnnotated = false;
@@ -680,6 +682,9 @@
 				// when the variant has sky data (raDeg, decDeg, fovW, fovH).
 				setupCoordOverlay();
 				watchMoon();
+				viewer.addHandler('animation-finish', placeAnnotationLabels);
+				// OSD raises 'resize' before it applies the new size.
+				viewer.addHandler('resize', function () { requestAnimationFrame(placeAnnotationLabels); });
 
 				// Tile load error — reset viewer so the next openLightbox() call
 				// reinitialises OSD. Also reset annotation/toggle state so the
@@ -2192,6 +2197,7 @@
 						rx_px * 2                      // height in pixels (same = circle)
 					);
 					viewer.addOverlay({ element: el, location: rect });
+					annotationSpots.push({ el: el, label: labelEl, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, r: rect.width / 2 });
 
 				} else {
 					// ── Point annotation ───────────────────────────────────────
@@ -2220,6 +2226,7 @@
 						ann.y * imgSize.y
 					);
 					viewer.addOverlay({ element: el, location: vpPt });
+					annotationSpots.push({ el: el, label: labelEl, x: vpPt.x, y: vpPt.y, r: 0 });
 				}
 
 				// Filter-bucket stamp (issue #148): `el` is var-hoisted across
@@ -2228,6 +2235,8 @@
 				el.setAttribute('data-object-category', categoryFor(ann));
 				annotationEls.push(el);
 			});
+
+			placeAnnotationLabels();
 
 			// Build the filter chip bar for this variant's mix of categories.
 			// Runs after the elements exist so the counts match what's on
@@ -2327,6 +2336,7 @@
 					activeCategories[cat] = !activeCategories[cat];
 					chip.setAttribute('aria-pressed', activeCategories[cat] ? 'true' : 'false');
 					chip.classList.toggle('osd-filter-chip--off', !activeCategories[cat]);
+					placeAnnotationLabels();        // the names that are left have more room
 					applyAnnotationVisibility();
 				});
 				bar.appendChild(chip);
@@ -2372,6 +2382,39 @@
 				var visible = showingObjects && activeCategories[cat] !== false;
 				el.classList.toggle('osd-overlay--hidden', !visible);
 			});
+			if (behind) behind.draw();       // its numbers keep clear of the names
+		}
+
+		/**
+		 * placeAnnotationLabels — puts each name where it covers no other name and no
+		 * mark: right of its dot or above its circle as long as there is room, on
+		 * another side if not. A name without room waits until zooming in makes some.
+		 * Runs when the names are made, when a zoom has ended, and when the filters or
+		 * the window change. The view may be anywhere: only distances count.
+		 */
+		function placeAnnotationLabels() {
+			if (!viewer || !annotationSpots.length) return;
+			// How many pixels a viewport unit, the width of the picture, takes on screen.
+			var scale = viewer.viewport.getZoom(true) * viewer.viewport.getContainerSize().x;
+			var spots = annotationSpots.filter(function (s) { return activeCategories[s.el.getAttribute('data-object-category')] !== false; });
+			LabelPlaces.place(spots.map(function (s) {
+				var x = s.x * scale, y = s.y * scale, r = s.r * scale, w = s.label.offsetWidth, h = s.label.offsetHeight;
+				// The distances are those of .osd-annotation-label in main.css.
+				if (r) return { mark: null, places: {
+					above: [x - w / 2, x + w / 2, y - r - 2 - h, y - r - 2],
+					below: [x - w / 2, x + w / 2, y + r + 2, y + r + 2 + h],
+				} };
+				return { mark: [x - 5, x + 5, y - 5, y + 5], places: {
+					right: [x + 9, x + 9 + w, y - h / 2, y + h / 2],
+					left:  [x - 9 - w, x - 9, y - h / 2, y + h / 2],
+					above: [x - w / 2, x + w / 2, y - 7 - h, y - 7],
+					below: [x - w / 2, x + w / 2, y + 7, y + 7 + h],
+					'right above': [x + 5, x + 5 + w, y - 5 - h, y - 5],
+					'right below': [x + 5, x + 5 + w, y + 5, y + 5 + h],
+					'left above':  [x - 5 - w, x - 5, y - 5 - h, y - 5],
+					'left below':  [x - 5 - w, x - 5, y + 5, y + 5 + h],
+				} };
+			})).forEach(function (side, i) { spots[i].label.setAttribute('data-side', side || 'none'); });
 		}
 
 		/**
@@ -2389,6 +2432,7 @@
 				if (el.parentNode) el.parentNode.removeChild(el);
 			});
 			annotationEls = [];
+			annotationSpots = [];
 			showingObjects = false;
 			showingGrid = false;
 			if (objectsBtn) syncToggle(objectsBtn, 'Objects', false);

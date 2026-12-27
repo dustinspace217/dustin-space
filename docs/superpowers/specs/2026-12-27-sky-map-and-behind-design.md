@@ -1,10 +1,16 @@
 # Two additions: the sky map, and what is behind M101
 
 ## Status (updated 2026-12-27)
-Phase: 3 of 3 (published)
-Done: both live since #248; sky tiles of all 12 pictures on R2; the two extras cut at first are in #249
-Next: nothing planned
-Blocked: nothing
+Phase: follow-up on Dustin's first look
+Done: both live since #248, two extras since #249. Built: deeper zoom, brightness matching, light-years, names that don't overlap
+Next: reviews, his look at the preview, then publish
+Blocked: publishing, and fading the rim of the pictures, wait for his yes
+
+Follow-up (his words: "allow fullres zooming on the map", "blend the background into the map better ... without ruining the picture", "say lightyears instead of years", "two annotation labels overlap"):
+- The pictures did go down to full detail, but Aladin zooms to the middle of the view: the wheel over a mark ended on empty sky, where the map stopped at one degree. Now zooming keeps the place under the pointer or the fingers, and without a picture the limit is the finest detail of the survey.
+- Blending changes only the survey: near a picture it gets the brightness of that picture's sky (gamma and brightness in skyTiles.json, measured by tools/sky_tiles.py). No pixel of a picture changes. Tried and dropped: a glow around the picture (looks smeared). Fading the outer tenth of the picture blends still better where a nebula reaches the edge, but costs that strip: his call.
+- "Light-years" is the distance the light has traveled. Space grew meanwhile: the farthest quasar is 24 billion light-years away today. The text says "has traveled".
+- Names of objects take the first free of eight places around their mark; one without room waits for a closer view. In M101 two of eleven wait on a desktop, seven on a phone.
 
 Changed after the scope audit and while building:
 - No sky_tiles_url in images.json and no change to the ingest tool: src/_data/skyTiles.json lists the deep zooms that have tiles, with their depth.

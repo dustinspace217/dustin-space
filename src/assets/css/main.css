@@ -1907,13 +1907,14 @@ p + p {
 	box-shadow: 0 0 5px rgba(100, 215, 225, 0.35);
 }
 
-/* Text label — sits to the right of the dot, vertically centred */
+/* Text label: right of the dot, or on the side that placeAnnotationLabels() in
+   detail.js has found free. It knows these distances. */
 .osd-annotation-label {
 	display: block;
 	position: absolute;
-	/* Offset from the dot: 2px gap after the dot's right edge (3.5 + 2 = 5.5) */
 	left: 9px;
-	top: -9px;
+	top: 0;
+	transform: translateY(-50%);
 	white-space: nowrap;
 	font-family: var(--font-heading);
 	/* Issue #86: bumped from 0.625rem (10px) to 0.75rem (12px) so labels
@@ -1929,6 +1930,15 @@ p + p {
 	padding: 2px 5px;
 	border-radius: 2px;
 }
+
+.osd-annotation-label[data-side="left"]  { left: auto; right: 9px; }
+.osd-annotation-label[data-side="above"] { left: 0; top: auto; bottom: 7px; transform: translateX(-50%); }
+.osd-annotation-label[data-side="below"] { left: 0; top: 7px; transform: translateX(-50%); }
+.osd-annotation-label[data-side~="right"][data-side~="above"] { left: 5px; top: auto; bottom: 5px; transform: none; }
+.osd-annotation-label[data-side~="right"][data-side~="below"] { left: 5px; top: 5px; transform: none; }
+.osd-annotation-label[data-side~="left"][data-side~="above"]  { left: auto; right: 5px; top: auto; bottom: 5px; transform: none; }
+.osd-annotation-label[data-side~="left"][data-side~="below"]  { left: auto; right: 5px; top: 5px; transform: none; }
+.osd-annotation-label[data-side="none"]  { visibility: hidden; }
 
 /* Visually-hidden utility class — content remains in the accessibility
    tree but is removed from the visual layout. Standard pattern:
@@ -1959,12 +1969,14 @@ p + p {
 	box-sizing: border-box;
 }
 
-/* Circle labels: centered above the circle instead of offset right */
+/* Circle labels: centered above the circle, or below it */
 .osd-annotation-circle .osd-annotation-label {
 	left: 50%;
+	top: auto;
+	bottom: calc(100% + 4px);        /* 4 from inside its border of 2.5 */
 	transform: translateX(-50%);
-	top: -20px;
 }
+.osd-annotation-circle .osd-annotation-label[data-side="below"] { top: calc(100% + 4px); bottom: auto; }
 
 /* Override the standalone .image-viewer height when inside the lightbox.
    flex:1 means "take all remaining height after the controls bar",

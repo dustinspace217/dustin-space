@@ -188,6 +188,100 @@ test('@ci sky map: the flight arrives, and a turn of the wheel goes deeper', asy
 	await expect.poll(async () => { await page.mouse.wheel(0, -400); return deepest(); }, { timeout: 15000 }).toBeGreaterThan(before + 1);
 });
 
+/** turn: the wheel over a place, until the view no longer changes. Returns its width in degrees. */
+async function turn(page, at) {
+	await page.mouse.move(at.x, at.y);
+	for (let k = 0, still = 0, last = 0; k < 120 && still < 6; k++) {
+		await page.mouse.wheel(0, -240);
+		await page.waitForTimeout(80);
+		const now = await page.evaluate(() => window.widths.at(-1));
+		still = now === last ? still + 1 : 0;
+		last = now;
+	}
+	return page.evaluate(() => window.widths.at(-1));
+}
+
+test('@ci sky map: the wheel over a mark leads into that picture, down to its finest tiles', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 850 });
+	const asked = await open(page);
+	const mark = await page.locator('#smap-marks a', { hasText: 'Veil' }).locator('img').boundingBox();
+	const width = await turn(page, { x: mark.x + mark.width / 2, y: mark.y + mark.height / 2 });
+	expect(width).toBeCloseTo(0.209, 2);
+	await expect.poll(() => asked.some((p) => p.includes('/veil-nebula/Norder8/')), { timeout: 15000 }).toBe(true);
+	expect(asked.filter((p) => /Norder[5-9]/.test(p) && !p.includes('/veil-nebula/')), 'and into no other').toEqual([]);
+});
+
+test('@ci sky map: where there is no picture it goes down to the detail of the survey', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 850 });
+	const { survey } = await open(page), stage = await page.locator('#smap-stage').boundingBox();
+	const empty = { x: stage.x + stage.width * 0.3, y: stage.y + stage.height * 0.7 };
+	expect(await turn(page, empty)).toBeCloseTo(0.104, 2);
+	await expect.poll(() => survey.some((p) => p.includes('/Norder9/')), { timeout: 15000 }).toBe(true);
+});
+
+test('@ci sky map: without the survey it stops at one degree', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 850 });
+	await open(page, '', { survey: false });
+	const stage = await page.locator('#smap-stage').boundingBox();
+	expect(await turn(page, { x: stage.x + stage.width * 0.3, y: stage.y + stage.height * 0.7 })).toBeCloseTo(1, 2);
+});
+
+test('@ci sky map: two fingers keep the place between them', async ({ browser }) => {
+	const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+	const asked = await open(page);
+	const mark = await page.locator('#smap-marks a', { hasText: 'Andromeda' }).locator('img').boundingBox();
+	const x = mark.x + mark.width / 2, y = mark.y + mark.height / 2, touch = await page.context().newCDPSession(page);
+	const fingers = (type, apart) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: apart ? [{ x, y: y - apart }, { x, y: y + apart }] : [] });
+	for (let k = 0; k < 6; k++) {
+		await fingers('touchStart', 24);
+		for (let apart = 30; apart <= 140; apart += 10) await fingers('touchMove', apart);
+		await fingers('touchEnd', 0);
+	}
+	// It is still under the fingers, so it is Andromeda that has been loaded.
+	await expect.poll(() => asked.some((p) => /andromeda-galaxy-srgb.Norder[5-9]/.test(p)), { timeout: 15000 }).toBe(true);
+	await page.context().close();
+});
+
+/** color: of the map near its top right corner, as [red, green, blue]. */
+async function color(page) {
+	const { x, y, width } = await page.locator('#smap-stage').boundingBox();
+	const shot = await page.screenshot({ clip: { x: x + width - 60, y: y + 60, width: 8, height: 8 } });
+	return page.evaluate(async (data) => {
+		const image = new Image();
+		image.src = `data:image/png;base64,${data}`;
+		await image.decode();
+		const c = document.createElement('canvas').getContext('2d');
+		c.drawImage(image, 0, 0);
+		return [...c.getImageData(4, 4, 1, 1).data].slice(0, 3);
+	}, shot.toString('base64'));
+}
+
+test('@ci sky map: the survey takes on the brightness of the sky in the picture', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 850 });
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page);
+	// Pictures without a single tile, so that the survey shows.
+	await page.route(/tiles\.dustin\.space\/sky\/(?!milky-way).*Npix/, (route) => route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }));
+	// Aladin: (color + brightness) ^ gamma. The stand-in survey is 35 of 255 green.
+	const green = (gamma, brightness) => 255 * (35 / 255 + brightness) ** gamma;
+	const skyTiles = require('../../src/_data/skyTiles.json');
+	for (const [slug, name] of [['andromeda-galaxy', 'andromeda-galaxy-srgb'], ['hidden-galaxy', 'hidden-galaxy'], ['tarantula-nebula', 'tarantula-nebula-v2']]) {
+		await pick(page, slug);
+		await expect.poll(async () => Math.abs((await color(page))[1] - green(skyTiles[name].gamma, skyTiles[name].brightness)), { message: slug, timeout: 20000 }).toBeLessThan(4);
+	}
+});
+
+test('@ci sky map: the picture itself keeps its colors', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 850 });
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page, '#hidden-galaxy');         // where the survey changes most
+	// Here the stand-in picture fills the sky. Its tile is 29, 35, 59.
+	const off = async () => Math.max(...(await color(page)).map((n, k) => Math.abs(n - [29, 35, 59][k])));
+	await expect.poll(off, { timeout: 20000 }).toBeLessThan(4);
+	await page.waitForTimeout(3000);
+	expect(await off()).toBeLessThan(4);
+});
+
 test('@ci sky map: the link on a picture page leads to that picture on the map', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await open(page);                    // the stand-in sky, for the next page too

@@ -143,6 +143,7 @@
 
 	<!-- The map on "Where This Light Comes From". Logic first, both deferred. -->
 	{% if skyMapPage %}
+	<script defer src="{{ assetUrl.labelPlacesJs }}"></script>
 	<script defer src="{{ assetUrl.skyMapLogicJs }}"></script>
 	<script defer src="{{ assetUrl.skyMapJs }}"></script>
 	{% endif %}

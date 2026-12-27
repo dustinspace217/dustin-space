@@ -31,7 +31,7 @@ skyMapPage: true
 		{%- for image in publishedImages | sortByDate %}
 		{%- set place = image | skyPlace(skyTiles) %}
 		{%- if place %}
-		<li><a href="/gallery/{{ image.slug }}/" data-slug="{{ image.slug }}" data-ra="{{ place.ra }}" data-dec="{{ place.dec }}" data-w="{{ place.w }}" data-h="{{ place.h }}" {% if place.tiles %} data-order="{{ place.order }}" data-tiles="{{ place.tiles }}"{% endif %} data-away="{{ image.distance_display | replace(' ly', ' light-years') }} away">
+		<li><a href="/gallery/{{ image.slug }}/" data-slug="{{ image.slug }}" data-ra="{{ place.ra }}" data-dec="{{ place.dec }}" data-w="{{ place.w }}" data-h="{{ place.h }}" {% if place.tiles %} data-order="{{ place.order }}" data-gamma="{{ place.gamma }}" data-brightness="{{ place.brightness }}" data-tiles="{{ place.tiles }}"{% endif %} data-away="{{ image.distance_display | replace(' ly', ' light-years') }} away">
 			<img src="{{ place.thumbnail }}" alt="" width="96" height="64" loading="lazy">
 			<span>{{ image.title }}</span>
 		</a></li>

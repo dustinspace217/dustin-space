@@ -1093,6 +1093,7 @@ layout: "layouts/base.njk"
 	cache rule can never serve a stale copy after an edit.
 -->
 <script defer src="{{ assetUrl.wcsJs }}"></script>
+<script defer src="{{ assetUrl.labelPlacesJs }}"></script>
 {%- if behind[image.slug] %}
 <script defer src="{{ assetUrl.behindJs }}"></script>
 {%- endif %}

@@ -22,12 +22,15 @@
 	var SURVEY    = 'https://alasky.cds.unistra.fr/DSS/DSSColor';
 	// Above the first width of view only the Milky Way shows, below the second only the survey.
 	var SURVEY_FROM = 50, SURVEY_FULL = 14;
+	var SURVEY_ORDER = 9;                        // its finest tiles
+	var SURVEY_GAMMA = 1.4;                      // darker, so that the pictures stand out; the same as in tools/sky_tiles.py
 
 	var pictures = Array.prototype.map.call(list.querySelectorAll('a'), function (link) {
 		var d = link.dataset;
 		return {
 			slug: d.slug, title: link.textContent.trim(), away: d.away, link: link, thumbnail: link.querySelector('img').src,
 			ra: +d.ra, dec: +d.dec, w: +d.w, h: +d.h, order: +d.order, tiles: d.tiles || '',
+			gamma: +d.gamma, brightness: +d.brightness,      // for the survey behind it
 			layer: null,           // its tiles on the map, while they are there
 		};
 	});
@@ -37,6 +40,7 @@
 	var chosen = null;             // the picture the card is about
 	var framed = true;             // nobody has moved the map since it was last pointed: a new window size may point it again
 	var flying = 0, queued = false, limit = 0, titles = [];
+	var held = null;               // the place on the sky that stays put on screen while zooming
 
 	function view() {
 		var c = aladin.getRaDec();
@@ -67,6 +71,7 @@
 	function fly() {
 		stop();
 		framed = true;
+		held = null;
 		limit = 0;
 		aladin.setFoVRange(0.01, 360);           // update() sets the real limit on arrival
 		var to = target(), from = view(), path = L.flight(from.fov, to.fov, L.separation(from, to.place));
@@ -137,7 +142,14 @@
 			});
 			covered = [];
 		}
-		if (survey) survey.setOpacity(Math.min(1, Math.max(0, Math.log(SURVEY_FROM / v.fov) / Math.log(SURVEY_FROM / SURVEY_FULL))));
+		if (survey) {
+			survey.setOpacity(Math.min(1, Math.max(0, Math.log(SURVEY_FROM / v.fov) / Math.log(SURVEY_FROM / SURVEY_FULL))));
+			// Around a picture its sky gets as bright as that of the picture, which would
+			// lie on it like a cut-out otherwise. The picture itself never changes.
+			var near = L.inView(v, pictures)[0], part = near ? L.presence(v, near) : 0;
+			survey.setGamma(SURVEY_GAMMA + part * (near ? near.gamma - SURVEY_GAMMA : 0));
+			survey.setBrightness(part * (near ? near.brightness : 0));
+		}
 
 		// In flight only the destination is loaded, not what it passes over; and what is
 		// on screen stays until the end.
@@ -160,9 +172,11 @@
 			}
 		});
 
-		// Down to the finest detail of the picture, but no further. One degree where there
-		// is none, unless the view is closer already: a new limit would throw it out.
-		var closest = shown.length ? L.closest(shown[0], v.width) : Math.min(1, v.fov);
+		// Down to the finest detail of the picture, or of the survey where there is none,
+		// but no further. The Milky Way alone has little: one degree. If the view is closer
+		// already it stays: a new limit would throw it out.
+		var detail = shown[0] || (survey && survey.added ? { order: SURVEY_ORDER } : null);
+		var closest = Math.min(v.fov, detail ? L.closest(detail, v.width) : 1);
 		if (!flying && closest !== limit) {
 			limit = closest;
 			aladin.setFoVRange(limit, 360);
@@ -230,6 +244,30 @@
 		stage.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
 	}
 
+	/**
+	 * hold: from now on the place at x, y stays there while zooming. Aladin zooms to the
+	 * middle of the view, so whoever points at a picture and turns the wheel would end
+	 * next to it.
+	 */
+	function hold(x, y) {
+		var at = aladin && aladin.pix2world(x, y, 'icrs');
+		held = at && isFinite(at[0] + at[1]) ? { x: x, y: y, ra: at[0], dec: at[1] } : null;
+	}
+
+	/** keepHeld: after each step of a zoom, move the view so that the held place is back where it was. */
+	function keepHeld() {
+		if (!held || !aladin || flying) return;
+		var now = aladin.world2pix(held.ra, held.dec);
+		var to = now && aladin.pix2world(stage.clientWidth / 2 + now[0] - held.x, stage.clientHeight / 2 + now[1] - held.y, 'icrs');
+		if (to && isFinite(to[0] + to[1])) aladin.gotoRaDec(to[0], to[1]);
+	}
+
+	/** between: the point between two fingers, on the map. */
+	function between(touches) {
+		var at = stage.getBoundingClientRect();
+		return [(touches[0].clientX + touches[1].clientX) / 2 - at.left, (touches[0].clientY + touches[1].clientY) / 2 - at.top];
+	}
+
 	/** onKey: the arrow keys move the map, a sixth of the view at a time; + and - zoom. */
 	function onKey(e) {
 		var way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -251,6 +289,7 @@
 	/** taken: the visitor has moved the map. A flight ends, and a new window size leaves the view alone. */
 	function taken() {
 		framed = false;
+		held = null;
 		stop();
 	}
 
@@ -287,9 +326,8 @@
 	/** addSurvey: put the close-up sky on the map, over the Milky Way and under the pictures. */
 	function addSurvey() {
 		survey = A.HiPS(SURVEY, { name: 'survey' });
-		// Darker and paler, so that the picture stands out. Not setBrightness: it
-		// leaves black rings around the stars.
-		survey.setGamma(1.4);
+		// Paler, so that the pictures stand out, and darker (see update). Not with a negative
+		// brightness: it leaves black rings around the stars.
 		survey.setSaturation(-0.5);
 		aladin.setOverlayImageLayer(survey, 'survey');
 		// Layers lie in the order they came in, so it will cover the pictures that are there.
@@ -328,7 +366,7 @@
 			// Aladin's own on('positionChanged') comes ten times a second at most, and the
 			// marks would lag behind the sky.
 			box.addEventListener('AL:position.changed', refresh);
-			box.addEventListener('AL:zoom.changed', refresh);
+			box.addEventListener('AL:zoom.changed', function () { keepHeld(); refresh(); });
 			aladin.on('stackChanged', refresh);
 			var size = stage.clientWidth + ' ' + stage.clientHeight;
 			aladin.on('resizeChanged', function () {
@@ -342,9 +380,22 @@
 				look(target().place, target().fov);
 				refresh();
 			});
-			['pointerdown', 'wheel'].forEach(function (type) {
-				box.addEventListener(type, taken, { capture: true, passive: true });
-			});
+			var before = { capture: true, passive: true };       // ahead of Aladin
+			box.addEventListener('pointerdown', taken, before);
+			box.addEventListener('wheel', function (e) {
+				taken();
+				var at = stage.getBoundingClientRect();
+				hold(e.clientX - at.left, e.clientY - at.top);
+			}, before);
+			// Two fingers: the place between them follows them.
+			box.addEventListener('touchstart', function (e) { if (e.touches.length === 2) hold.apply(null, between(e.touches)); }, before);
+			box.addEventListener('touchmove', function (e) {
+				if (!held || e.touches.length !== 2) return;
+				var at = between(e.touches);
+				held.x = at[0];
+				held.y = at[1];
+			}, before);
+			box.addEventListener('touchend', function () { held = null; }, before);
 			list.addEventListener('click', function (e) {
 				var link = e.target.closest('a');
 				if (link) take(e, pictures.find(function (p) { return p.link === link; }));

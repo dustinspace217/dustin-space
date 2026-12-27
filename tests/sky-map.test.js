@@ -70,6 +70,18 @@ test('inView: only pictures on screen and large enough, two at most, nearest fir
 	assert.deepEqual(L.inView({ ra: m101.ra, dec: m101.dec + m101.h * 0.6, fov: 0.3, width: 1400, height: 650 }, all), [m101]);
 });
 
+test('presence: all of it close up, none far away or once the picture has left', () => {
+	const p = { ra: 10, dec: 20, w: 2, h: 1 }, at = (fov, ra = 10) => ({ ra, dec: 20, fov, width: 1000, height: 600 });
+	assert.equal(L.presence(at(5), p), 1);
+	assert.equal(L.presence(at(0.2), p), 1);
+	assert.equal(L.presence(at(50), p), 0, '40 pixels wide');
+	near(L.presence(at(2000 / 120), p), 0.5, 1e-9, 'half way, 120 pixels');
+	assert.equal(L.presence(at(5, 11), p), 1, 'moved a little');
+	assert.equal(L.presence(at(5, 15), p), 0, 'gone');
+	const leaving = [11.5, 12, 12.5, 13, 13.5].map((ra) => L.presence(at(5, ra), p));
+	assert.ok(leaving.every((n, i) => !i || n <= leaving[i - 1]) && leaving[4] < leaving[0], `gently: ${leaving}`);
+});
+
 test('placeLabels: right if there is room, else left, else nowhere', () => {
 	const mark = (x, y) => ({ x, y, width: 100 });
 	assert.deepEqual(L.placeLabels([mark(500, 100)], 1000), ['right']);
@@ -91,7 +103,8 @@ test('skyPlace: the middle of each picture, and the tiles of its deep zoom', () 
 		assert.ok(p.ra >= 0 && p.ra < 360, image.slug);
 		const name = v.dzi_url.split('/').pop().replace('.dzi', '');
 		assert.equal(p.tiles, skyTiles[name] ? `https://tiles.dustin.space/sky/${name}` : null, image.slug);
-		assert.equal(p.order, skyTiles[name] || 0, image.slug);
+		assert.equal(p.order, skyTiles[name] ? skyTiles[name].order : 0, image.slug);
+		assert.ok(!p.tiles || (p.gamma >= 1.4 && p.gamma <= 2.6 && p.brightness >= 0 && p.brightness < 0.4), `${image.slug}: tone`);
 	}
 	assert.equal(skyPlace(images.find((i) => i.slug === 'orion-nebula'), {}).tiles, null);
 });

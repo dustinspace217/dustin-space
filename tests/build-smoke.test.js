@@ -123,6 +123,12 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 		assert.ok(fs.existsSync(projectsPath), 'projects/index.html was not generated');
 		const projectsHtml = fs.readFileSync(projectsPath, 'utf8');
 		const articleCount = (projectsHtml.match(/<article[\s/>]/g) || []).length;
+		// Every top-level page in the sitemap must be allowed by robots.txt: a page listed in one and
+		// blocked by the other is never read (When This Light Left was, until 2026-12-27).
+		const allowed = fs.readFileSync(path.join(siteDir, 'robots.txt'), 'utf8').match(/^Allow: .*$/gm).map((l) => l.slice(7));
+		const sitemapPages = [...fs.readFileSync(path.join(siteDir, 'sitemap.xml'), 'utf8').matchAll(/<loc>https?:\/\/[^/]+(\/[^/<]+\/)<\/loc>/g)].map((m) => m[1]);
+		assert.ok(sitemapPages.length >= 4, `only ${sitemapPages.length} top-level pages found in the sitemap`);
+		assert.deepEqual(sitemapPages.filter((page) => !allowed.includes(page)), [], 'in the sitemap but not allowed by robots.txt');
 		const pieces = projects.filter((p) => p.claudeDriven);
 		assert.equal(articleCount, projects.length - pieces.length + 3,
 			`projects page has ${articleCount} <article>s, expected ${projects.length - pieces.length} projects and 3 Corner cards`);

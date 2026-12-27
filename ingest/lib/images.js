@@ -134,6 +134,7 @@ async function generateThumbWebp(jpgPath, outputPath) {
  *   overlap=1        — 1-pixel overlap between tiles (OSD default)
  *   depth=onepixel   — include a 1×1 pixel tile at the top of the pyramid
  *   suffix=.jpg[Q=90] — JPEG tiles at quality 90
+ * --depth 16 keeps a 16-bit TIF at 16 bits until the JPEG tiles are written.
  */
 async function generateDzi(tifPath, outputBase, opts = {}) {
 	const timeout = opts.timeout || 20 * 60 * 1000; // 20 min default

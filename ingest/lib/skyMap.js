@@ -26,7 +26,7 @@ const TOOL           = path.join(PROJECT_ROOT, 'tools/sky_tiles.py');
 // Next to images.json, wherever a test has put that.
 const SKY_TILES_JSON = path.join(path.dirname(IMAGES_JSON), 'skyTiles.json');
 // Folders under sky/ on R2 that belong to the map itself: its Milky Way
-// (tools/sky_background.py) and earlier ones.
+// (tools/sky_background.py) and earlier ones. sky_tiles.py refuses them too.
 const BACKGROUNDS    = /^milky-way(-soft|-glow|-2020)?$/;
 const MINUTES        = 15;
 
@@ -44,7 +44,6 @@ const MINUTES        = 15;
  */
 async function makeSkyTiles({ dzi, wcs, outDir, run }) {
 	const name = path.basename(dzi, '.dzi');
-	if (BACKGROUNDS.test(name)) throw new Error(`the name "${name}" belongs to the background of the map, so its tiles would overwrite that`);
 	fs.mkdirSync(outDir, { recursive: true });
 	const variant = path.join(path.dirname(outDir), 'sky-variant.json');
 	fs.writeFileSync(variant, JSON.stringify({ dzi_url: pathToFileURL(dzi).href, wcs }));
@@ -56,7 +55,8 @@ async function makeSkyTiles({ dzi, wcs, outDir, run }) {
 	if (error) {
 		if (error.code === 'ENOENT') throw new Error('"uv" is not installed, which runs tools/sky_tiles.py');
 		if (error.killed) throw new Error(`cutting it into tiles took longer than ${MINUTES} minutes`);
-		// The last line of a Python error says what happened.
+		// The last line of a Python error says what happened; the server log gets all of it.
+		console.warn(`[skyMap] ${stderr}`);
 		throw new Error(stderr.trim().split('\n').pop() || error.message);
 	}
 	const line = stdout.match(/^for src\/_data\/skyTiles\.json: +(.+)$/m);
@@ -78,7 +78,7 @@ function saveSkyTiles(name, set) {
 	if (!set && !all[name]) return false;
 	if (set) all[name] = set;
 	else delete all[name];
-	const lines = Object.entries(all).map(([k, s]) => `\t${JSON.stringify(k)}: { "order": ${s.order}, "gamma": ${s.gamma}, "brightness": ${s.brightness} }`);
+	const lines = Object.entries(all).map(([k, s]) => `\t${JSON.stringify(k)}: { ${Object.entries(s).map(([field, value]) => `"${field}": ${JSON.stringify(value)}`).join(', ')} }`);
 	const tmpPath = `${SKY_TILES_JSON}.tmp`;
 	fs.writeFileSync(tmpPath, `{\n${lines.join(',\n')}\n}\n`, 'utf8');
 	fs.renameSync(tmpPath, SKY_TILES_JSON);

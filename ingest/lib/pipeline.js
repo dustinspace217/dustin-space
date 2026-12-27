@@ -822,20 +822,25 @@ async function runPipeline(jobId, files, body, deps) {
 		const main = solved && (target.variants.find(v => v.primary) || target.variants[0]);
 		const mapWcs = mode === 'new-target' ? storedWcs
 			: body.isFinal === 'true' && main && main.id === variantId ? solved : null;
-		const byHand = `uv run tools/sky_tiles.py ${slug} --out /tmp/sky-tiles`;
+		// Also to the server log: the page may be closed by now.
+		const tell = msg => { warn(msg); console.warn(`[pipeline] ${msg}`); };
+		const placeOnly = 'The sky map will show where this picture is, but not zoom into it';
+		const byHand = more => `run "cd ${PROJECT_ROOT} && uv run tools/sky_tiles.py ${slug} --out /tmp/sky-tiles-${filePrefix}${more}", put the line it prints into src/_data/skyTiles.json, and commit and push that file`;
 		let skySet = null;
 		if (dziUrl && mapWcs) {
 			step('Preparing the picture for the sky map...');
-			// A crop would lie in the wrong place there. PixInsight drops the solution when it
-			// crops, but a new version keeps that of the first one: it isn't solved again.
 			const size = await getImageDimensions(tifFile.path);
-			if (size.width && !sameShape(size.width, size.height, mapWcs.img_w, mapWcs.img_h)) {
-				warn('Because its shape differs from the plate-solved picture, the sky map will show where it is, but not zoom into it.');
+			if (BACKGROUNDS.test(filePrefix)) {
+				tell(`${placeOnly}: the map's own background has the name "${filePrefix}". With another slug it can.`);
+			} else if (size.width && !sameShape(size.width, size.height, mapWcs.img_w, mapWcs.img_h)) {
+				// A crop would lie in the wrong place there. PixInsight drops the solution when it
+				// crops, but a new version keeps that of the first one: it isn't solved again.
+				tell(`${placeOnly}: its shape differs from the plate-solved picture.`);
 			} else {
 				try {
 					const outDir = path.join(tmpDir, 'sky-tiles');
 					const made = await makeSkyTiles({ dzi: path.join(tmpDir, 'dzi', `${filePrefix}.dzi`), wcs: mapWcs, outDir, run });
-					for (const note of made.notes) warn(`${note}. To match it later: "${byHand}", then put the line it prints into src/_data/skyTiles.json.`);
+					for (const note of made.notes) tell(`${note}. To match it later, ${byHand('')}.`);
 					if (isCancelled(jobId)) throw new CancelledError();
 					const { failed } = await uploadDziToR2(outDir, prog);
 					if (failed.length > 0) throw new Error(`${failed.length} of its files could not be uploaded`);
@@ -843,11 +848,12 @@ async function runPipeline(jobId, files, body, deps) {
 					ok('Ready to zoom into on the sky map');
 				} catch (err) {
 					if (err instanceof CancelledError) throw err;
-					warn(`The sky map will show where this picture is, but not zoom into it: ${err.message}. Everything else is fine. To add it later: "${byHand} --upload", then put the line it prints into src/_data/skyTiles.json.`);
+					tell(`${placeOnly}: ${err.message}. Everything else is fine. To add it later, ${byHand(' --upload')}.`);
 				}
 			}
 			if (isCancelled(jobId)) throw new CancelledError();
 		}
+		const skyLine = skySet ? ` Take the line "${filePrefix}" out of ${SKY_TILES_JSON} as well.` : '';
 
 		// ── 9. build and write the entry ─────────────────────────────────────
 		step('Writing images.json entry...');
@@ -1032,9 +1038,9 @@ async function runPipeline(jobId, files, body, deps) {
 			try {
 				skySaved = await withImagesMutex(async () => saveSkyTiles(filePrefix, skySet));
 				if (skySaved) ok('skyTiles.json updated');
-				if (skySet) savedEntryMsg += ` Take the line "${filePrefix}" out of ${SKY_TILES_JSON} as well.`;
+				savedEntryMsg += skyLine;
 			} catch (err) {
-				warn(`The sky map will show where this picture is, but not zoom into it: ${SKY_TILES_JSON} could not be written (${err.message}). Everything else is fine. Once that file is in order: "${byHand} --upload", then put the line it prints into it.`);
+				tell(`${SKY_TILES_JSON} could not be read or written (${err.message}). If it is broken, the site can't be built until it is put right.${skySet ? ` This picture's line in it: "${filePrefix}": ${JSON.stringify(skySet)}` : ''}`);
 			}
 		}
 
@@ -1114,7 +1120,7 @@ async function runPipeline(jobId, files, body, deps) {
 				const records = persisted.flatMap(target => target.variants.flatMap(variant => [variant, ...(variant.revisions || [])]));
 				if (!records.some(record => record.preview_url === `/assets/img/gallery/${filePrefix}-preview.webp`)) {
 					savedEntryMsg = `This job's files are still on this computer: ${[previewPath, preview1200Path, thumbPath].join(', ')}. Delete them before you publish this image again.`
-						+ (dziUrl ? ` Its deep-zoom tiles are still in R2. ${deleteTiles(filePrefix)}` : '');
+						+ (dziUrl ? ` Its deep-zoom tiles are still in R2. ${deleteTiles(filePrefix)}` : '') + skyLine;
 					throw new Error(`This image is no longer in ${IMAGES_JSON}. The file was changed while the job ran, so nothing is committed.`);
 				}
 				// A variant or revision would take its parent along. If the parent was

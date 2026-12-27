@@ -1206,7 +1206,7 @@ test('ingest: a new picture can be zoomed into on the sky map, and that goes out
 	assert.deepEqual(asked[0].wcs, f.gallery.loadGallery()[0].variants[0].wcs);
 	assert.deepEqual(uploads, ['nebula.dzi', 'sky/nebula/properties']);
 	assert.deepEqual(sky(), { older: { order: 8, gamma: 1.4, brightness: 0.1 }, nebula: { order: 9, gamma: 1.4, brightness: 0.2 } });
-	assert.deepEqual(warnings(result), ['a remark. To match it later: "uv run tools/sky_tiles.py nebula --out /tmp/sky-tiles", then put the line it prints into src/_data/skyTiles.json.']);
+	assert.deepEqual(warnings(result), [`a remark. To match it later, run "cd ${f.root} && uv run tools/sky_tiles.py nebula --out /tmp/sky-tiles-nebula", put the line it prints into src/_data/skyTiles.json, and commit and push that file.`]);
 	assert.ok(git(f.root, ['diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD']).split('\n').includes('src/_data/skyTiles.json'));
 	assert.equal(fs.readFileSync(skyPath, 'utf8').split('\n').length, 5, 'one line for each, like the file in the repo');
 	const init = result.events.find(event => event.type === 'init'), steps = result.events.filter(event => event.type === 'step').length;
@@ -1222,7 +1222,6 @@ test('ingest: trouble with the sky tiles is told, and the picture is published a
 		'silent':  [{ run: async () => ({ stdout: '', stderr: '', error: null }) }, /gave no numbers for "silent"/],
 		'upload':  [{ uploadDziToR2: async dir => ({ uploadedKeys: ['a'], failed: fs.existsSync(path.join(dir, 'sky')) ? ['b', 'c'] : [] }) }, /2 of its files could not be uploaded/],
 		'slow':    [{ run: async command => ({ stdout: '', stderr: '', error: command === 'uv' ? Object.assign(new Error('Command failed'), { killed: true }) : null }) }, /took longer than 15 minutes/],
-		'milky-way-soft': [{}, /belongs to the background of the map/],
 	};
 	for (const [slug, [overrides, reason]] of Object.entries(cases)) {
 		const result = await job({ mode: 'new-target', slug }, overrides);
@@ -1236,23 +1235,39 @@ test('ingest: trouble with the sky tiles is told, and the picture is published a
 	assert.deepEqual(sky(), before);
 	assert.equal(asked.length, 1, 'only "upload" got as far as having tiles');
 
-	// Cut to another shape it would lie in the wrong place, by hand too: no recipe for that.
-	const cropped = await job({ mode: 'new-target', slug: 'cropped' }, { getImageDimensions: async file => /\.tif$/.test(file) ? { width: 4800, height: 3000 } : { width: 2400, height: 1600 } });
-	assert.equal(cropped.error, undefined);
-	assert.equal(asked.length, 1);
-	assert.equal(warnings(cropped).filter(text => /its shape differs from the plate-solved picture/.test(text)).length, 1);
-	assert.ok(!warnings(cropped).some(text => /sky_tiles\.py/.test(text)));
+	// Doing these by hand would do harm: a wrong place, or tiles over the map's Milky Way.
+	const crop = { getImageDimensions: async file => /\.tif$/.test(file) ? { width: 4800, height: 3000 } : { width: 2400, height: 1600 } };
+	for (const [slug, overrides, reason] of [['cropped', crop, /its shape differs from the plate-solved picture/], ['milky-way-soft', {}, /own background has the name "milky-way-soft"/]]) {
+		const result = await job({ mode: 'new-target', slug }, overrides);
+		assert.equal(result.error, undefined, slug);
+		assert.equal(asked.length, 1, slug);
+		assert.equal(warnings(result).filter(text => reason.test(text)).length, 1, slug);
+		assert.ok(!warnings(result).some(text => /sky_tiles\.py/.test(text)), slug);
+	}
+	assert.deepEqual(sky(), before);
 });
 
-test('ingest: a broken skyTiles.json does not stop a publish either', async t => {
+test('ingest: a broken skyTiles.json is named, and left for a person to put right', async t => {
 	const { f, skyPath, warnings, job } = skyFixture(t);
-	const { runOrThrow, calls } = gitFixture(f);
-	fs.writeFileSync(skyPath, '{ "older": { "order": 8, }');
-	const result = await job({ mode: 'new-target', slug: 'nebula', gitpush: 'true' }, { runOrThrow, validateBuild: async () => ({ ok: true }) });
-	assert.equal(result.error, undefined);
-	assert.ok(calls.includes('push'));
-	assert.equal(warnings(result).filter(text => /skyTiles\.json could not be written/.test(text)).length, 1);
-	assert.equal(fs.readFileSync(skyPath, 'utf8'), '{ "older": { "order": 8, }', 'left for a person to put right');
+	const { runOrThrow } = gitFixture(f);
+	const broken = '{ "older": { "order": 8, }';
+	fs.writeFileSync(skyPath, broken);
+	const validateBuild = async () => {          // the real build reads the file, too
+		try { JSON.parse(fs.readFileSync(skyPath, 'utf8')); return { ok: true }; } catch (err) { return { ok: false, error: err.message }; }
+	};
+	const result = await job({ mode: 'new-target', slug: 'nebula', gitpush: 'true' }, { runOrThrow, validateBuild });
+	assert.match(result.error, /Production build failed/);
+	const told = warnings(result).filter(text => /skyTiles\.json could not be read or written/.test(text));
+	assert.equal(told.length, 1);
+	assert.match(told[0], /"nebula": \{"order":9,"gamma":1\.4,"brightness":0\.2\}/);
+	assert.equal(fs.readFileSync(skyPath, 'utf8'), broken);
+});
+
+test('ingest: a line edited by hand is kept as it is', async t => {
+	const { skyPath, sky, job } = skyFixture(t);
+	fs.writeFileSync(skyPath, '{ "older": { "order": 8, "note": "by hand" } }');
+	await job({ mode: 'new-target', slug: 'nebula' });
+	assert.deepEqual(sky(), { older: { order: 8, note: 'by hand' }, nebula: { order: 9, gamma: 1.4, brightness: 0.2 } });
 });
 
 test('ingest: a line left by an earlier try goes when the new one has no sky tiles', async t => {
@@ -1298,13 +1313,14 @@ test('ingest: only what the sky map shows gets sky tiles', async t => {
 });
 
 test('ingest: a cancel while the sky tiles are made saves nothing', async t => {
-	const { f, sky, job } = skyFixture(t);
+	const { f, sky, uploads, job } = skyFixture(t);
 	const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
 	const result = await job({ mode: 'new-target', slug: 'nebula' }, { run: async command => {
 		if (command === 'uv') for (const running of jobs.values()) running.cancelled = true;
 		return { stdout: 'for src/_data/skyTiles.json:  "nebula": {"order": 9, "gamma": 1.4, "brightness": 0.2}\n', stderr: '', error: null };
 	} });
 	assert.equal(result.cancelled, true);
+	assert.deepEqual(uploads, ['nebula.dzi'], 'no sky tiles after the cancel');
 	assert.deepEqual(f.gallery.loadGallery(), []);
 	assert.deepEqual(Object.keys(sky()), ['older']);
 });

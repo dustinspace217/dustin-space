@@ -32,6 +32,7 @@ brightness are for the survey behind the picture (survey_tone).
 """
 import argparse
 import concurrent.futures as cf
+import http.client
 import io
 import json
 import math
@@ -290,6 +291,8 @@ def main():
         options.error('name a picture, or a file with --variant')
     for variant in variants:
         name = urllib.parse.unquote(variant['dzi_url'].rsplit('/', 1)[1]).removesuffix('.dzi')
+        if re.fullmatch(r'milky-way(-soft|-glow|-2020)?', name):
+            sys.exit(f'The name "{name}" belongs to the background of the map (sky_background.py), so these tiles would overwrite it.')
         folder = args.out / name
         if not (folder / 'properties').exists():      # written last, so it stands for a finished set
             picture = full_picture(variant['dzi_url'])
@@ -305,7 +308,7 @@ def main():
         order = int(re.search(r'hips_order += (\d+)', (folder / 'properties').read_text())[1])
         try:
             gamma, brightness = survey_tone(variant)
-        except OSError as problem:
+        except (OSError, http.client.HTTPException) as problem:
             gamma, brightness = GAMMA, 0
             print(f'note: the sky survey in Strasbourg does not answer ({problem}), so the sky around the picture keeps its usual brightness')
         line = json.dumps({'order': order, 'gamma': gamma, 'brightness': brightness})

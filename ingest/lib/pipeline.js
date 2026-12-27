@@ -45,6 +45,7 @@ const { SUN, parse: parseDistance, display: displayDistance } = require('../publ
 const imagesLib  = require('./images');
 const r2Lib      = require('./r2');
 const galleryLib = require('./gallery');
+const { SKY_TILES_JSON, makeSkyTiles, saveSkyTiles } = require('./skyMap');
 const { R2_BASE_URL, R2_BUCKET } = r2Lib;
 const { IMAGES_JSON }            = galleryLib;
 // Namespace require (see the exec note above): validateBuild is injectable via
@@ -208,7 +209,7 @@ async function runPipeline(jobId, files, body, deps) {
 	// that has not saved yet, or an image that is only on main, so the user checks.
 	const deleteTiles = prefix => `Delete them only if no other job with this name is running, and no image on the live site or in ${IMAGES_JSON} uses this name: `
 		+ `"wrangler r2 object delete ${R2_BUCKET}/${prefix}.dzi --remote" for the descriptor, `
-		+ `and the tile tree under the "${prefix}_files/" prefix via the Cloudflare dashboard or an S3-compatible bulk delete.`;
+		+ `and what is under the prefixes "${prefix}_files/" and "sky/${prefix}/" via the Cloudflare dashboard or an S3-compatible bulk delete.`;
 
 	const tmpDir = path.join(os.tmpdir(), `ingest-${jobId}`);
 	fs.mkdirSync(tmpDir, { recursive: true });
@@ -392,6 +393,7 @@ async function runPipeline(jobId, files, body, deps) {
 			if (doPlatesolve && doSimbad)          totalSteps += 1; // Simbad
 			totalSteps += 1; // WebP generation (preview + thumb run in parallel, count as 1)
 			if (tifFile && body.dzi === 'true')   totalSteps += 2; // DZI + R2
+			if (tifFile && body.dzi === 'true' && doPlatesolve) totalSteps += 1; // sky map
 			if (body.gitpush === 'true')          totalSteps += 2; // build validation + git push
 			jobEmit(jobId, { type: 'init', totalSteps });
 		}
@@ -813,6 +815,38 @@ async function runPipeline(jobId, files, body, deps) {
 			}
 		}
 
+		// ── 8b. the map of the whole sky ─────────────────────────────────────
+		// "Where This Light Comes From" shows the main version of each picture. Its place
+		// there comes from the plate solution alone; this step is for zooming into it.
+		// Without it the picture is still complete, so trouble here never stops a publish.
+		const parent = solved && (target.variants.find(v => v.primary) || target.variants[0]);
+		const mapWcs = mode === 'new-target' ? storedWcs
+			: body.isFinal === 'true' && parent && parent.id === variantId ? solved : null;
+		let skySet = null;
+		if (dziUrl && mapWcs) {
+			step('Preparing the picture for the sky map...');
+			try {
+				// Cropping in PixInsight drops the plate solution, but a new version keeps that of
+				// the first one (it isn't solved again), so it can still be cropped.
+				const size = await getImageDimensions(tifFile.path);
+				if (!size.width || !sameShape(size.width, size.height, mapWcs.img_w, mapWcs.img_h)) {
+					throw new Error('its TIF has another shape than the picture that was plate-solved, so it would lie in the wrong place');
+				}
+				const outDir = path.join(tmpDir, 'sky-tiles');
+				const made = await makeSkyTiles({ dzi: path.join(tmpDir, 'dzi', `${filePrefix}.dzi`), wcs: mapWcs, outDir, run });
+				made.notes.forEach(warn);
+				if (isCancelled(jobId)) throw new CancelledError();
+				const { failed } = await uploadDziToR2(outDir, prog);
+				if (failed.length > 0) throw new Error(`${failed.length} of its files could not be uploaded`);
+				skySet = made.set;
+				ok('Ready to zoom into on the sky map');
+			} catch (err) {
+				if (err instanceof CancelledError) throw err;
+				warn(`The sky map will show where this picture is, but not zoom into it: ${err.message}. Everything else is fine. To add it later: uv run tools/sky_tiles.py ${slug} --out /tmp/sky-tiles --upload, then put the line it prints into src/_data/skyTiles.json.`);
+			}
+			if (isCancelled(jobId)) throw new CancelledError();
+		}
+
 		// ── 9. build and write the entry ─────────────────────────────────────
 		step('Writing images.json entry...');
 
@@ -975,6 +1009,9 @@ async function runPipeline(jobId, files, body, deps) {
 		}
 
 		ok('images.json updated');
+		// Before the build, which reads it. Nothing uses the line without the picture, so
+		// it may stay when the job stops below.
+		if (skySet) await withImagesMutex(async () => saveSkyTiles(filePrefix, skySet));
 
 		// Nothing undoes this write: a failed build leaves the entry in place too, so
 		// a later cancel or failure reports it instead. The git command carries a
@@ -1024,7 +1061,7 @@ async function runPipeline(jobId, files, body, deps) {
 			// Stage images.json, both preview renditions, and the thumbnail.
 			// Revision thumbnails are generated too (in case the user wants to
 			// update the variant's thumbnail) so always stage them.
-			const gitFiles = [IMAGES_JSON, previewPath, preview1200Path, thumbPath];
+			const gitFiles = [IMAGES_JSON, previewPath, preview1200Path, thumbPath, ...(skySet ? [SKY_TILES_JSON] : [])];
 
 			const commitLabel = mode === 'new-target' ? `Add image: ${title}`
 				: mode === 'add-variant' ? `Add variant ${variantId} to ${slug}`

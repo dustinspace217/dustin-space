@@ -1156,3 +1156,114 @@ test('ingest: a TIF cropped differently from the JPG is pointed out', async t =>
 		assert.equal(result.events.some(event => event.type === 'warn' && /cropped differently, so the page shows no sky grid/.test(event.message)), told, slug);
 	}
 });
+
+/**
+ * skyFixture — a project with one line in skyTiles.json, a plate solver, and stand-ins for
+ * uv and R2. Returns the fixture, what uv was asked, the uploaded folders and a job runner.
+ */
+function skyFixture(t) {
+	const f = fixture(t), skyPath = path.join(path.dirname(f.imagesPath), 'skyTiles.json');
+	fs.writeFileSync(skyPath, '{\n\t"older": { "order": 8, "gamma": 1.4, "brightness": 0.1 }\n}\n');
+	for (const method of ['warn', 'error']) t.mock.method(console, method, () => {});
+	fs.writeFileSync(path.join(f.root, 'ingest/config.json'), JSON.stringify({ astrometry_api_key: 'made-up' }));
+	require(path.join(f.root, 'ingest/lib/config')).loadConfig();
+	const asked = [], uploads = [];
+	const how = (overrides = {}) => ({
+		solveWithAstrometry: async () => ({ ra_deg: 10, dec_deg: 20, crpix1: 1, crpix2: 1, cd11: -1e-4, cd12: 0, cd21: 0, cd22: -1e-4, pixScaleDeg: 1e-4, pixScaleArcsec: 0.36 }),
+		run: async (command, args) => {
+			if (command !== 'uv') return { stdout: '', stderr: '', error: null };
+			const variant = JSON.parse(fs.readFileSync(args[args.indexOf('--variant') + 1], 'utf8')), out = args[args.indexOf('--out') + 1];
+			asked.push(variant);
+			assert.ok(fs.existsSync(new URL(variant.dzi_url)), 'the deep zoom is still on this computer');
+			const name = path.basename(variant.dzi_url, '.dzi');
+			fs.mkdirSync(path.join(out, name), { recursive: true });
+			fs.writeFileSync(path.join(out, name, 'properties'), 'x');
+			return { stdout: `${name}: 1 files, 0.0 MB\nnote: a remark\nfor src/_data/skyTiles.json:  "${name}": {"order": 9, "gamma": 1.4, "brightness": 0.2}\n`, stderr: '', error: null };
+		},
+		uploadDziToR2: async dir => {
+			const files = fs.readdirSync(dir, { recursive: true }).filter(file => fs.statSync(path.join(dir, file)).isFile());
+			uploads.push(...files);
+			return { uploadedKeys: files, failed: [] };
+		},
+		...overrides,
+	});
+	const sky = () => JSON.parse(fs.readFileSync(skyPath, 'utf8'));
+	const warnings = result => result.events.filter(event => event.type === 'warn' && !/exiftool/.test(event.message)).map(event => event.message);
+	return { f, skyPath, asked, uploads, sky, warnings, job: (body, overrides) => f.run({ platesolve: 'true', ...body }, body.slug || body.revisionId || body.variantId, how(overrides)) };
+}
+
+test('ingest: a new picture can be zoomed into on the sky map, and that goes out in the same commit', async t => {
+	const { f, skyPath, asked, uploads, sky, warnings, job } = skyFixture(t);
+	const { runOrThrow } = gitFixture(f);
+	git(f.root, ['add', skyPath]);
+	git(f.root, ['commit', '--quiet', '-m', 'Sky tiles']);
+	const result = await job({ mode: 'new-target', slug: 'nebula', gitpush: 'true' }, { runOrThrow, validateBuild: async () => {
+		assert.ok(sky().nebula, 'the build already sees it');
+		return { ok: true };
+	} });
+	assert.equal(result.error, undefined);
+	assert.equal(asked.length, 1);
+	assert.deepEqual(asked[0].wcs, f.gallery.loadGallery()[0].variants[0].wcs);
+	assert.deepEqual(uploads, ['nebula.dzi', 'sky/nebula/properties']);
+	assert.deepEqual(sky(), { older: { order: 8, gamma: 1.4, brightness: 0.1 }, nebula: { order: 9, gamma: 1.4, brightness: 0.2 } });
+	assert.deepEqual(warnings(result), ['a remark']);
+	assert.ok(git(f.root, ['diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD']).split('\n').includes('src/_data/skyTiles.json'));
+	assert.equal(fs.readFileSync(skyPath, 'utf8').split('\n').length, 5, 'one line for each, like the file in the repo');
+	const init = result.events.find(event => event.type === 'init'), steps = result.events.filter(event => event.type === 'step').length;
+	assert.ok(steps <= init.totalSteps, `${steps} steps of ${init.totalSteps}`);
+});
+
+test('ingest: trouble with the sky tiles is told, and the picture is published all the same', async t => {
+	const { f, asked, sky, warnings, job } = skyFixture(t);
+	const before = sky();
+	const cases = {
+		'no-uv':   [{ run: async command => ({ stdout: '', stderr: '', error: command === 'uv' ? Object.assign(new Error('spawn uv ENOENT'), { code: 'ENOENT' }) : null }) }, /"uv" is not installed/],
+		'crash':   [{ run: async command => ({ stdout: '', stderr: 'Traceback\nValueError: no such tile\n', error: command === 'uv' ? new Error('exit 1') : null }) }, /ValueError: no such tile/],
+		'silent':  [{ run: async () => ({ stdout: '', stderr: '', error: null }) }, /gave no numbers for "silent"/],
+		'upload':  [{ uploadDziToR2: async dir => ({ uploadedKeys: ['a'], failed: fs.existsSync(path.join(dir, 'sky')) ? ['b', 'c'] : [] }) }, /2 of its files could not be uploaded/],
+		'cropped': [{ getImageDimensions: async file => /\.tif$/.test(file) ? { width: 4800, height: 3000 } : { width: 2400, height: 1600 } }, /another shape/],
+	};
+	for (const [slug, [overrides, reason]] of Object.entries(cases)) {
+		const result = await job({ mode: 'new-target', slug }, overrides);
+		assert.equal(result.error, undefined, slug);
+		assert.ok(f.gallery.loadGallery().some(target => target.slug === slug), slug);
+		const told = warnings(result).filter(text => /The sky map will show where this picture is, but not zoom into it/.test(text));
+		assert.equal(told.length, 1, slug);
+		assert.match(told[0], reason);
+		assert.match(told[0], new RegExp(`tools/sky_tiles\\.py ${slug} `));
+	}
+	assert.deepEqual(sky(), before);
+	assert.equal(asked.length, 1, 'only "upload" got as far as having tiles');
+});
+
+test('ingest: only what the sky map shows gets sky tiles', async t => {
+	const { f, asked, sky, job } = skyFixture(t);
+	const made = () => asked.splice(0).map(variant => path.basename(variant.dzi_url, '.dzi'));
+	await job({ mode: 'new-target', slug: 'nebula' });
+	assert.deepEqual(made(), ['nebula']);
+	const revision = { mode: 'add-revision', parentSlug: 'nebula', parentVariantId: 'default' };
+	await job({ ...revision, revisionId: 'try', isFinal: 'false' });
+	await job({ mode: 'add-variant', parentSlug: 'nebula', variantId: 'wide' });
+	await job({ ...revision, parentVariantId: 'wide', revisionId: 'v2', isFinal: 'true' });
+	await job({ mode: 'new-target', slug: 'unsolved', platesolve: 'false' });
+	await job({ mode: 'new-target', slug: 'no-zoom', dzi: 'false' });
+	assert.deepEqual(made(), []);
+	// The final version replaces the picture there, and brings its own tiles.
+	const { wcs } = f.gallery.loadGallery().find(target => target.slug === 'nebula').variants.find(variant => variant.id === 'default');
+	await job({ ...revision, revisionId: 'v2', isFinal: 'true' });
+	assert.deepEqual(asked.map(variant => variant.wcs), [wcs]);
+	assert.deepEqual(made(), ['nebula-default-v2']);
+	assert.deepEqual(Object.keys(sky()), ['older', 'nebula', 'nebula-default-v2']);
+});
+
+test('ingest: a cancel while the sky tiles are made saves nothing', async t => {
+	const { f, sky, job } = skyFixture(t);
+	const { jobs } = require(path.join(f.root, 'ingest/lib/jobs'));
+	const result = await job({ mode: 'new-target', slug: 'nebula' }, { run: async command => {
+		if (command === 'uv') for (const running of jobs.values()) running.cancelled = true;
+		return { stdout: 'for src/_data/skyTiles.json:  "nebula": {"order": 9, "gamma": 1.4, "brightness": 0.2}\n', stderr: '', error: null };
+	} });
+	assert.equal(result.cancelled, true);
+	assert.deepEqual(f.gallery.loadGallery(), []);
+	assert.deepEqual(Object.keys(sky()), ['older']);
+});

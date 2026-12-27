@@ -18,7 +18,7 @@
 	var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 	// Where the Milky Way lies level and most of the pictures are near the middle.
 	var HOME = { ra: 8.63, dec: 62.81 };         // galactic longitude 121, latitude 0
-	var MILKY_WAY = 'https://tiles.dustin.space/sky/milky-way';      // tools/sky_background.py
+	var MILKY_WAY = 'https://tiles.dustin.space/sky/milky-way-2020';      // tools/sky_background.py
 	var SURVEY    = 'https://alasky.cds.unistra.fr/DSS/DSSColor';
 	// Above the first width of view only the Milky Way shows, below the second only the survey.
 	var SURVEY_FROM = 50, SURVEY_FULL = 14;
@@ -33,6 +33,7 @@
 	});
 	var A, aladin = null, canvas;
 	var survey = null, surveyAsked = false, surveyThere = false;     // the layer; whether CDS was asked, and answered
+	var covered = [];              // pictures that lie under the survey until they are added again
 	var chosen = null;             // the picture the card is about
 	var framed = true;             // nobody has moved the map since it was last pointed: a new window size may point it again
 	var flying = 0, queued = false, limit = 0, titles = [];
@@ -127,6 +128,14 @@
 		if (!surveyAsked && v.fov < 150) askSurvey();
 		// Not while a picture is still being added: it couldn't be taken off yet.
 		if (surveyThere && !survey && pictures.every(function (p) { return !p.layer || p.layer.added; })) addSurvey();
+		if (survey && survey.added && covered.length) {
+			// They come again, on top. Not before the survey is there: it may still fail.
+			covered.forEach(function (p) {
+				if (p.layer) aladin.removeImageLayer(p.slug);
+				p.layer = null;
+			});
+			covered = [];
+		}
 		if (survey) survey.setOpacity(Math.min(1, Math.max(0, Math.log(SURVEY_FROM / v.fov) / Math.log(SURVEY_FROM / SURVEY_FULL))));
 
 		// In flight only the destination is loaded, not what it passes over; and what is
@@ -135,7 +144,12 @@
 		pictures.forEach(function (p) {
 			var wanted = shown.indexOf(p) >= 0;
 			if (wanted && !p.layer) {
-				p.layer = A.HiPS(p.tiles, { name: p.title });
+				p.layer = A.HiPS(p.tiles, { name: p.title, errorCallback: function () {
+					// From now on it is a picture without tiles: it keeps its mark.
+					p.tiles = '';
+					p.layer = null;
+					refresh();
+				} });
 				aladin.setOverlayImageLayer(p.layer, p.slug);
 			} else if (!wanted && !flying && p.layer && p.layer.added) {
 				// Not before it has been added: Aladin ignores that, and adds it later. It
@@ -172,8 +186,8 @@
 		var on = pictures.filter(function (p) {
 			var xy = aladin.world2pix(p.ra, p.dec);
 			var onScreen = xy && xy[0] > -20 && xy[0] < v.width + 20 && xy[1] > -20 && xy[1] < v.height + 20;
-			// The mark makes way for the picture, if there is one to see.
-			p.at = onScreen && !(p.tiles && p.w / v.fov * v.width >= 60) ? { x: xy[0], y: xy[1], width: p.nameWidth } : null;
+			// The mark makes way for the picture, once there is one to see.
+			p.at = onScreen && !(p.layer && p.layer.added && p.w / v.fov * v.width >= 60) ? { x: xy[0], y: xy[1], width: p.nameWidth } : null;
 			p.mark.hidden = !p.at;
 			return p.at;
 		});
@@ -219,14 +233,16 @@
 	function onKey(e) {
 		var way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
 		var plus = e.key === '+' || e.key === '=', minus = e.key === '-';
-		if (e.target !== box || e.ctrlKey || e.metaKey || e.altKey || !(way || plus || minus)) return;
+		if (e.target !== box) way = null;        // elsewhere on the map only + and - work
+		if (!aladin || e.ctrlKey || e.metaKey || e.altKey || !(way || plus || minus)) return;
 		e.preventDefault();
 		taken();
 		if (plus) aladin.increaseZoom();
 		else if (minus) aladin.decreaseZoom();
 		else {
 			var step = Math.min(stage.clientWidth, stage.clientHeight) / 6;
-			var to = aladin.pix2world(stage.clientWidth / 2 + way[0] * step, stage.clientHeight / 2 + way[1] * step);
+			// Without 'icrs' it answers in galactic coordinates, like the map lies.
+			var to = aladin.pix2world(stage.clientWidth / 2 + way[0] * step, stage.clientHeight / 2 + way[1] * step, 'icrs');
 			if (to) aladin.gotoRaDec(to[0], to[1]);
 		}
 	}
@@ -245,11 +261,14 @@
 	/** fail: no map. The list turns into plain links again (see take). */
 	function fail(error) {
 		console.error('The sky map failed:', error);
+		cancelAnimationFrame(flying);
+		flying = 0;
+		framed = false;
 		aladin = null;
 		stage.classList.remove('is-ready');
-		marksBox.hidden = true;
+		box.hidden = marksBox.hidden = true;
 		card.hidden = true;
-		note.textContent = 'The map can’t be shown in this browser. The pictures below open as usual.';
+		note.textContent = 'The map can’t be shown right now. The pictures below open as usual.';
 	}
 
 	/**
@@ -272,11 +291,8 @@
 		survey.setGamma(1.4);
 		survey.setSaturation(-0.5);
 		aladin.setOverlayImageLayer(survey, 'survey');
-		// Layers lie in the order they came in: pictures that were first come again.
-		pictures.forEach(function (p) {
-			if (p.layer) aladin.removeImageLayer(p.slug);
-			p.layer = null;
-		});
+		// Layers lie in the order they came in, so it will cover the pictures that are there.
+		covered = pictures.filter(function (p) { return p.layer; });
 	}
 
 	note.textContent = 'Loading the sky';
@@ -302,7 +318,7 @@
 			box.tabIndex = 0;
 			box.setAttribute('role', 'application');
 			box.setAttribute('aria-label', 'Map of the sky. The arrow keys move it, plus and minus zoom.');
-			box.addEventListener('keydown', onKey);
+			stage.addEventListener('keydown', onKey);
 			[['button.aladin-zoom-in', 'Zoom in'], ['button.aladin-zoom-out', 'Zoom out']].forEach(function (b) {
 				var button = box.querySelector(b[0]);
 				button.setAttribute('aria-label', b[1]);
@@ -313,7 +329,12 @@
 			box.addEventListener('AL:position.changed', refresh);
 			box.addEventListener('AL:zoom.changed', refresh);
 			aladin.on('stackChanged', refresh);
+			var size = stage.clientWidth + ' ' + stage.clientHeight;
 			aladin.on('resizeChanged', function () {
+				// It also reports the size it starts with, and that must not end a flight.
+				var now = stage.clientWidth + ' ' + stage.clientHeight;
+				if (now === size) return;
+				size = now;
 				measureTitles();
 				if (!framed) return refresh();
 				stop();

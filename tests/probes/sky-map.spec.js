@@ -31,7 +31,7 @@ async function open(page, hash = '', { survey = true } = {}) {
 			expect(url.pathname, 'the page is reported to nobody').not.toMatch(/log|cgi/i);
 			asked.survey.push(url.pathname);
 			if (!survey) return undefined;
-		} else if (!url.pathname.startsWith('/sky/milky-way/')) asked.push(url.pathname);
+		} else if (!url.pathname.startsWith('/sky/milky-way')) asked.push(url.pathname);
 		const headers = { 'access-control-allow-origin': '*' };
 		if (url.pathname.endsWith('/properties')) return route.fulfill({ body: about(url), contentType: 'text/plain', headers });
 		const type = (url.pathname.match(/Npix\d+\.(webp|jpg)$/) || [])[1];
@@ -41,6 +41,17 @@ async function open(page, hash = '', { survey = true } = {}) {
 	};
 	await page.route(/^https:\/\/([a-z0-9.-]+\.)?(unistra|u-strasbg)\.fr\//, answer);
 	await page.route('https://tiles.dustin.space/sky/**', answer);
+	// What Aladin says about itself: the widths of the view, and the layers that go.
+	await page.addInitScript(() => {
+		window.widths = [];
+		window.gone = [];
+		document.addEventListener('DOMContentLoaded', () => {
+			const map = document.getElementById('smap-map');
+			if (!map) return;
+			map.addEventListener('AL:zoom.changed', (e) => window.widths.push(e.detail.fovX));
+			map.addEventListener('AL:Layer.removed', (e) => window.gone.push(e.detail.layer.name));
+		});
+	});
 	await page.goto(PAGE + hash);
 	await expect(page.locator('#smap-stage')).toHaveClass(/is-ready/, { timeout: 30000 });
 	return asked;
@@ -95,13 +106,22 @@ test('@ci sky map: another choice on the way, and the first picture is gone', as
 	await pick(page, 'rosette-nebula');
 	await expect(page.locator('#smap-card-title')).toHaveText('The Rosette Nebula');
 	await expect.poll(() => asked.some((p) => /rosette-nebula\/Norder[5-9]\//.test(p)), { timeout: 20000 }).toBe(true);
-	// At the end of the flight nothing more is asked for the first one, however the map moves.
+	await expect.poll(() => page.evaluate(() => window.gone), { timeout: 15000 }).toContain('The Andromeda Galaxy');
+	expect(await page.evaluate(() => window.gone)).not.toContain('The Rosette Nebula');
+});
+
+test('@ci sky map: a picture whose tiles fail keeps its mark, and the others still load', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	const asked = await open(page);
+	await page.route('**/sky/veil-nebula/properties', (route) => route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } }));
+	await pick(page, 'veil-nebula');
+	await expect(page.locator('#smap-card-title')).toHaveText('The Veil Nebula');
 	await page.waitForTimeout(1500);
-	const before = asked.filter((p) => p.includes('/andromeda-galaxy-srgb/')).length;
-	await page.locator('button.aladin-zoom-out').click();
-	await page.locator('button.aladin-zoom-out').click();
-	await page.waitForTimeout(1500);
-	expect(asked.filter((p) => p.includes('/andromeda-galaxy-srgb/')).length).toBe(before);
+	await expect(marks(page)).toHaveText(['The Veil Nebula']);
+	// The survey waits for pictures that are still loading. This one must not count as that for good.
+	await expect.poll(() => asked.survey.some((p) => /DSSColor\/Norder\d/.test(p)), { timeout: 15000 }).toBe(true);
+	await pick(page, 'omega-nebula');
+	await expect.poll(() => asked.some((p) => /omega-nebula\/Norder[5-9]\//.test(p)), { timeout: 15000 }).toBe(true);
 });
 
 test('@ci sky map: a phone turned on its side, and every mark is where its picture is', async ({ page }) => {
@@ -149,6 +169,10 @@ test('@ci sky map: the flight arrives, and a turn of the wheel goes deeper', asy
 	const deepest = () => Math.max(0, ...asked.map((p) => Number((p.match(/orion-nebula\/Norder(\d+)\/Dir/) || [])[1] || 0)));
 	await expect.poll(deepest, { timeout: 15000 }).toBeGreaterThanOrEqual(4);
 	await expect(marks(page)).toHaveCount(0, { timeout: 15000 });
+	// It flew: many widths on the way in, not one jump.
+	const widths = await page.evaluate(() => window.widths);
+	const inward = widths.slice(widths.lastIndexOf(Math.max(...widths)));
+	expect(new Set(inward).size).toBeGreaterThan(8);
 	const before = deepest();
 	await page.mouse.move(450, 300);
 	await expect.poll(async () => { await page.mouse.wheel(0, -400); return deepest(); }, { timeout: 15000 }).toBeGreaterThan(before + 1);
@@ -166,12 +190,23 @@ test('@ci sky map: with the keyboard, the focus goes along', async ({ page }) =>
 	await page.locator('#smap-back').focus();
 	await page.keyboard.press('Enter');
 	await expect(page.locator('#smap-list a[data-slug="veil-nebula"]'), 'not lost with the card').toBeFocused();
-	// The arrow keys move the map, and with it the marks.
-	const place = () => page.locator('#smap-marks a', { hasText: 'Andromeda' }).evaluate((a) => a.style.transform);
-	const before = await place();
+	// The arrow keys move the map by a sixth of its height: what is in the middle goes the other way.
+	const place = () => page.locator('#smap-marks a', { hasText: 'Andromeda' }).evaluate((a) => a.style.transform.match(/-?[\d.]+/g).map(Number));
+	await expect.poll(() => page.evaluate(() => window.widths.at(-1))).toBeGreaterThan(300);
+	const [x, y] = await place(), step = (await page.locator('#smap-stage').boundingBox()).height / 6;
 	await page.locator('#smap-map').focus();
 	await page.keyboard.press('ArrowRight');
-	await expect.poll(place).not.toBe(before);
+	await expect.poll(async () => Math.round((x - (await place())[0]) / step)).toBe(1);
+	expect(Math.abs((await place())[1] - y)).toBeLessThan(step / 2);
+	await page.keyboard.press('ArrowLeft');
+	await page.keyboard.press('ArrowDown');
+	await expect.poll(async () => Math.round((y - (await place())[1]) / step)).toBe(1);
+	// The card says "press +", and the focus is on the card.
+	await pick(page, 'veil-nebula');
+	await expect(page.locator('#smap-card-title')).toBeFocused();
+	const width = await page.evaluate(() => window.widths.at(-1));
+	await page.keyboard.press('+');
+	await expect.poll(() => page.evaluate(() => window.widths.at(-1))).toBeLessThan(width);
 	await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
 });
 

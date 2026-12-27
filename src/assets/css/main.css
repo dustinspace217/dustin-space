@@ -2049,16 +2049,17 @@ p + p {
 .osd-filter-chips {
 	position: absolute;
 	/* Anchored inside #osd-viewer (position:relative — detail.js appends
-	   the bar there). The button group renders at top-left 0,0: up to seven
-	   buttons of 35px (zoom in, zoom out, home, Objects, Sky Grid, Moon,
-	   What's Behind It), 43px tall. left:253px starts the bar one gap after them. ADDING A BUTTON means
+	   the bar there). The button group renders at top-left 0,0: six
+	   buttons of 35px (zoom in, zoom out, home, Objects, Sky Grid, Moon),
+	   43px tall. left:218px starts the bar one gap after them; the rule below
+	   makes room for a seventh, What's Behind It. ADDING A BUTTON means
 	   moving this, because the bar covers whatever it overlaps. top:3px
 	   centers the 37px-tall bar against the 43px button row. max-width
 	   leaves the bar its remaining row width, so overflow chips wrap below
 	   rather than clipping on narrow screens. */
 	top: 3px;
-	left: 253px;
-	max-width: calc(100% - 261px);
+	left: 218px;
+	max-width: calc(100% - 226px);
 	z-index: 51;                     /* above the grid canvas, whose labels are opaque */
 	display: flex;
 	flex-wrap: wrap;
@@ -2083,6 +2084,7 @@ p + p {
    (QA 2026-08-07, CR-1≡AA-1 — a class-hidden bar broke Tab in both
    directions). */
 .osd-filter-chips[hidden] { display: none; }
+#osd-viewer:has(.osd-behind-btn) .osd-filter-chips { left: 253px; max-width: calc(100% - 261px); }
 /* Too little room beside the buttons on a phone: a row of its own below them. */
 @media (max-width: 600px) {
 	.osd-filter-chips { top: 46px; left: 4px; max-width: calc(100% - 8px); }
@@ -4743,7 +4745,8 @@ p + p {
 }
 .smap-note { position: absolute; inset: auto 0 45%; text-align: center; padding: 0 var(--space-6); color: var(--text-secondary); }
 /* Aladin's gray box with "loading": the map shows that by itself. */
-.smap-map .aladin-status-bar { display: none; }
+.smap-map .aladin-status-bar,
+.smap-map[hidden] { display: none; }
 .smap-map:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .smap-list { display: flex; gap: var(--space-4); height: 132px; padding: var(--space-4) var(--space-6); margin: 0; overflow-x: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--border-muted) transparent; }

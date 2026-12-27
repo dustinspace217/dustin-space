@@ -28,7 +28,9 @@ from scipy.ndimage import map_coordinates
 
 from sky_tiles import TILE, WITHIN, WORKERS, coarser_tiles, describe, save, upload
 
-NAME = 'milky-way'
+# A new look needs a new name, here and in sky-map.js: Cloudflare and browsers keep
+# the old tiles and would mix the two.
+NAME = 'milky-way-2020'
 ORDER = 3                # 52 arcseconds per pixel: fine enough until the close-up survey takes over
 # How strongly faint light is raised, and how much of the color stays. By eye, from
 # six versions: bright enough to show the dust lanes, dark enough for the pictures.

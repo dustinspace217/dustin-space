@@ -315,7 +315,7 @@ homePage: true
 	Two-phase animation:
 
 	  From the start the logo is position:fixed, and an empty spacer div holds
-	  its place above the tagline, so the content below doesn't move.
+	  its place above the tagline.
 
 	  PHASE 1 — A translateY() transform moves the logo with the page as if it
 	  were in normal flow, and scale() shrinks it. transform-origin is "top
@@ -474,7 +474,7 @@ homePage: true
 		// is invisible (opacity 0) and non-clickable it must also be
 		// unreachable by keyboard — otherwise a Tab lands on an invisible link.
 		// tabIndex flips in lockstep with pointerEvents at every site below
-		// (enterNav enables both, exitNav/resize disable both). This is JS-only,
+		// (enterNav enables both, exitNav and placeTitle disable both). This is JS-only,
 		// so the no-JS path is untouched: without this script the nav logo stays
 		// a normal visible, focusable <a href="/">.
 		navLogo.tabIndex            = -1;
@@ -491,7 +491,7 @@ homePage: true
 	// Default desktop is cubic (t*t*t) which holds near 0 for most of the
 	// scroll and snaps sharply at the end. Mobile default is quadratic (t*t)
 	// for a gentler finish matched to mobile's shorter scroll runway.
-	// Using a var (not a function declaration) so the resize handler can
+	// Using a var (not a function declaration) so placeTitle can
 	// swap it if the viewport crosses the mobile/desktop threshold.
 	var ease = cfg.easeFn;
 
@@ -577,7 +577,7 @@ homePage: true
 			// centers horizontally based on the post-scale width.
 			// Net result identical to the previous top-based approach.
 			//
-			// `top` itself stays at startTop (set once at setup) — no
+			// `top` itself stays at startTop (set by placeTitle) — no
 			// per-frame layout cost.
 
 			// p: scroll progress from 0 (page top) to 1 (title at nav position)
@@ -629,8 +629,7 @@ homePage: true
 	// desktop window gets shorter, the hero does too, and the title has to
 	// follow the text around it (issue #238).
 	// Not asked instead: whether there is a mouse (laptops with a touch screen
-	// can say no), or whether the title's place moved (if anything shifted the
-	// text after the last measurement, the address bar would show it as a jump).
+	// can say no).
 	var hero = heroLogo.closest('.hero');
 	var lastResizeWidth = window.innerWidth;
 	var lastHeroHeight  = hero.offsetHeight;
@@ -645,13 +644,15 @@ homePage: true
 		placeTitle();
 	}, { passive: true });
 
-	// The measurement at the top came before the title was taken out of the
-	// flow. On a narrow phone the title is the widest thing in the hero and
-	// holds the text box open. Without it the box narrows, the line below wraps
-	// again, and everything but the title moves by 12px (issue #243). The fonts
-	// can wrap that line once more when they arrive.
-	placeTitle();
-	document.fonts.ready.then(placeTitle);
+	// The text around the title can also change its height by itself, and then
+	// everything but the title moves (issue #243). On a narrow phone that
+	// happens at load: the title is the widest thing in the text box and holds
+	// it open, so when the title leaves the flow, the line below wraps again.
+	// It can happen once more when that line gets its font.
+	// The observer reports the first size as well, and each change before it is
+	// drawn. document.fonts.ready would be late: it waits for every font, and in
+	// some browsers for the pictures too.
+	new ResizeObserver(placeTitle).observe(heroLogo.closest('.hero-content'));
 
 	// placeTitle: measures where the title belongs and puts it there.
 	function placeTitle() {
@@ -703,7 +704,8 @@ homePage: true
 			enterNav();
 		}
 
-		if (!ticking) { requestAnimationFrame(update); ticking = true; }
+		// At once, not in the next frame: nothing may be drawn in between.
+		update();
 	}
 
 	// ── Mobile nav menu observer ────────────────────────────────────────────

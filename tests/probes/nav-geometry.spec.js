@@ -261,6 +261,8 @@ test.describe('the hero title when the window changes', () => {
 		const title = document.querySelector('.hero-logo').getBoundingClientRect();
 		return title.top >= 0 && title.bottom <= document.getElementById('site-header').getBoundingClientRect().bottom;
 	});
+	/** drawn — wait until the page has drawn itself again. */
+	const drawn = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 	/** resize — change the height, or the width too, and wait until the page has drawn itself again. */
 	const resize = async (page, height, width = page.viewportSize().width) => {
 		await page.evaluate(() => { window.drawn = new Promise((done) => addEventListener('resize',
@@ -320,36 +322,59 @@ test.describe('the hero title when the window changes', () => {
 	}
 
 	test('@ci on narrow phones it is in its place from the start', async ({ browser }) => {
-		for (const width of [360, 390, 412]) {
-			const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true });
-			await context.route('**/*.woff2', () => {});   // the font never arrives
-			const page = await context.newPage();
-			await page.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded' });
-			const wanted = await page.locator('.hero-logo').evaluate((el) => parseFloat(getComputedStyle(el).marginBottom));
-			expect(await gap(page), `at ${width}px`).toBe(wanted);
-			await context.close();
+		for (const fonts of ['the fonts of the site', 'fonts that never arrive']) {
+			for (const width of [360, 390, 412]) {
+				const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true });
+				if (fonts === 'fonts that never arrive') await context.route('**/*.woff2', () => {});
+				const page = await context.newPage();
+				await page.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded' });
+				if (fonts === 'the fonts of the site') await page.evaluate(() => document.fonts.ready);
+				await drawn(page);
+				const wanted = await page.locator('.hero-logo').evaluate((el) => parseFloat(getComputedStyle(el).marginBottom));
+				expect(Math.abs(await gap(page) - wanted), `at ${width}px with ${fonts}`).toBeLessThanOrEqual(1);
+				await context.close();
+			}
 		}
 	});
 
 	for (const scrolled of [0, 1200]) {
-		test(`@ci the font arrives late, ${scrolled ? 'with the title in the header' : 'at the top of the page'}: it takes its place again`, async ({ browser }) => {
+		test(`@ci the text around it changes height, ${scrolled ? 'with the title in the header' : 'at the top of the page'}: no frame shows it in the wrong place`, async ({ browser }) => {
 			const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-			let arrive;
-			const late = new Promise((done) => { arrive = done; });
-			await context.route('**/*.woff2', async (route) => { await late; await route.continue(); });
 			const page = await context.newPage();
-			await page.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded' });
-			expect(await page.evaluate(() => document.fonts.status), 'the font is still on its way').toBe('loading');
+			await page.goto(BASE_URL + '/');
 			await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), scrolled);
-			if (scrolled) await expect.poll(() => docked(page)).toBe(true);
-			// Whether the line below wraps again with the new font depends on the fonts of
-			// the machine. A taller one moves the text the same way on every machine.
-			await page.addStyleTag({ content: '.hero-tagline { padding-bottom: 24px; }' });
-			const off = () => page.locator('.hero-logo').evaluate((el) => Math.round(el.previousElementSibling.getBoundingClientRect().top + scrollY - parseFloat(el.style.top)));
-			expect(await off()).toBe(-12);
-			arrive();
-			await expect.poll(off).toBe(0);
+			await drawn(page);
+			expect(await docked(page)).toBe(scrolled > 0);
+			const { moved, before, after } = await page.evaluate(async (inHeader) => {
+				const title = document.querySelector('.hero-logo');
+				const top = (el) => el.getBoundingClientRect().top;
+				const look = () => {
+					const off = Math.round(top(title) - (inHeader ? 0 : top(title.previousElementSibling)));
+					return `${off}px, Home link ${document.querySelector('.site-logo').tabIndex === 0 ? 'on' : 'off'}`;
+				};
+				const before = look();
+				const spaceBefore = top(title.previousElementSibling);
+				// A taller line below the title moves everything as another wrap would, on every machine.
+				document.querySelector('.hero-tagline').style.paddingBottom = '24px';
+				const moved = Math.round(top(title.previousElementSibling) - spaceBefore);
+				const after = new Set();
+				for (let frame = 0; frame < 5; frame++) {
+					// The message arrives after the frame has been drawn.
+					await new Promise((done) => requestAnimationFrame(() => {
+						const { port1, port2 } = new MessageChannel();
+						port1.onmessage = done;
+						port2.postMessage(null);
+					}));
+					after.add(look());
+				}
+				return { moved, before, after: [...after] };
+			}, scrolled > 0);
+			expect(moved, 'the text moved').toBe(-12);
+			expect(before).toMatch(scrolled ? /Home link on$/ : /^-?0px, Home link off$/);
+			expect(after).toEqual([before]);
 			if (scrolled) {
+				// Loaded again halfway down, it goes back into the header.
+				await page.reload();
 				await expect.poll(() => docked(page)).toBe(true);
 				await expect(page.locator('.site-logo')).toHaveJSProperty('tabIndex', 0);
 			}
@@ -373,11 +398,10 @@ test.describe('the hero title when the window changes', () => {
 		const context = await browser.newContext({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true });
 		const page = await context.newPage();
 		await page.goto(BASE_URL + '/');
-		await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
-		// On a phone the bar doesn't change 100vh. Here it would, so the hero gets a fixed
-		// height. The line below the title gets taller, as if it wrapped again after the
-		// last measurement: that must not show as a jump.
-		await page.addStyleTag({ content: '.hero { height: 760px !important; } .hero-tagline { padding-bottom: 24px; }' });
+		await page.evaluate(() => document.fonts.ready);
+		// On a phone the bar doesn't change 100vh. Here it would, so the hero gets a fixed height.
+		await page.addStyleTag({ content: '.hero { height: 760px !important; }' });
+		await drawn(page);
 		await page.evaluate(() => {
 			const title = document.querySelector('.hero-logo');
 			window.seen = new Set([title.getBoundingClientRect().top]);

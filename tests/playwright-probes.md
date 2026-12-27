@@ -1,9 +1,10 @@
 # Playwright probes
 
-Browser-driven, on-demand probes. Two spec files live under `tests/probes/`:
-`nav-geometry.spec.js` (header/hero geometry) and `now-imaging.spec.js` (the
-homepage "Currently imaging" card). Both are excluded from `npm test`; both are
-driven by `tests/probes/playwright.config.js`.
+Browser-driven probes, one spec file per subject under `tests/probes/`. They are
+excluded from `npm test` and driven by `tests/probes/playwright.config.js`. This
+page describes `nav-geometry.spec.js` (header and hero title) and
+`now-imaging.spec.js` (the "Currently imaging" card on the home page); the other
+files explain themselves at the top.
 
 ## Header-geometry probes
 
@@ -14,7 +15,7 @@ They live in `tests/probes/nav-geometry.spec.js` and split into two classes:
 - **CI subset (tagged `@ci`)** — the stable geometry checks: header
   vertical centering, hero-descent horizontal clearance, collapsed-nav tap
   targets (1250), the 1920 grid layout, the menu at real browser zoom, and the hero title
-  when only the height changes. These run in CI via
+  when the window changes. These run in CI via
   `--grep @ci` (see `.github/workflows/ci.yml`, the "Run header-geometry probes"
   step). Playwright is a **devDependency** (`@playwright/test` in the root
   `package.json`) so `npm ci` provides the runner; CI installs the Chromium
@@ -42,6 +43,7 @@ regression probes the manual verification round relied on.
 | Dropdown stacked | 1250 | Nav collapsed to hamburger; opened nav links are full-width, stacked, tappable (≥ 44px). | `@ci` |
 | Clusters in grid | 1920 | Two `.nav-cluster` lists sit in the outer grid columns, logo centered between them. | `@ci` |
 | Title, height only | 1400 wide, 1000 to 650 to 900 | The hero title keeps its distance to the text below, partly scrolled and in the header too. | `@ci` |
+| Title, width | 500 to 1400 and back; a phone turned | It grows and shrinks without covering the line below. | `@ci` |
 | Title, menu open | 1250 wide, 1000 to 650 | It stays in the header, and comes back to the right place. | `@ci` |
 | Title, address bar | 390 × 760, touch | It isn't drawn anywhere else while the bar comes and goes. | `@ci` |
 | Keyboard focus | 1250, nav closed | Tab never lands focus on a zero-height (collapsed, hidden) nav element. | on-demand |

@@ -8,7 +8,7 @@
 	actually paint, matching the CSS hero swap in main.css:
 	  • desktop (>768px)  → landscape crop hero-bg-veil-srgb.webp (the base rule)
 	  • mobile  (≤768px)  → portrait "west" crop hero-bg-veil-west-srgb.webp,
-	    which the `@media (max-width: 768px)` rule paints via !important.
+	    which the `@media (max-width: 768px)` rule paints.
 	Before this split, EVERY device preloaded the desktop crop and mobile
 	clients then downloaded the portrait crop the CSS actually renders — a
 	wasted full-image fetch on the most bandwidth-constrained visitors. These

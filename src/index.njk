@@ -23,15 +23,13 @@ homePage: true
 <section class="hero">
 
 	<!--
-		Background image — replace the gradient with your best astrophoto.
-		The image is set as a CSS background-image. You can swap it to any
-		of your gallery images. The gradient fallback ensures the page looks
-		reasonable even before images load.
-		--hero-phone is the upright crop that main.css shows on narrow screens. It is
-		named here, not there, so that it has the same address as the preload in
-		home-head.njk; two addresses would be two downloads.
+		Background image: main.css shows --hero-wide, or on narrow screens the
+		upright crop --hero-phone. They are named here, not there, so that they have
+		the same address as the preloads in home-head.njk. And they are only named:
+		with the wide one as background-image on this element, phones downloaded it
+		too in about half of all visits, before main.css replaced it (issue #240).
 	-->
-	<div class="hero-bg" style="background-image: url('/assets/img/hero-bg-veil-srgb.webp'); --hero-phone: url('/assets/img/hero-bg-veil-west-srgb.webp'); background-color: #09090f;"></div>
+	<div class="hero-bg" style="--hero-wide: url('/assets/img/hero-bg-veil-srgb.webp'); --hero-phone: url('/assets/img/hero-bg-veil-west-srgb.webp'); background-color: #09090f;"></div>
 
 	<!-- Dark gradient overlay for text legibility -->
 	<div class="hero-overlay"></div>
@@ -316,19 +314,15 @@ homePage: true
 
 	Two-phase animation:
 
-	  PHASE 1 — Logo stays in normal document flow (scrolls with the page,
-	  stays above the tagline). As the user scrolls, a CSS scale() transform
-	  shrinks the logo visually without affecting its layout size, so the
-	  tagline position never shifts. transform-origin is "top center" so
-	  the logo shrinks downward from its top edge.
+	  From the start the logo is position:fixed, and an empty spacer div holds
+	  its place above the tagline, so the content below doesn't move.
 
-	  PHASE 2 — When the logo has naturally scrolled to the height of the
-	  nav bar (meaning phase1End pixels have been scrolled), the logo switches
-	  to position:fixed at the nav bar. Because the logo was already at that
-	  viewport Y when the switch happens, there is no jump.
+	  PHASE 1 — A translateY() transform moves the logo with the page as if it
+	  were in normal flow, and scale() shrinks it. transform-origin is "top
+	  center" so the logo shrinks towards its top edge.
 
-	  A spacer div is inserted at the Phase 1→2 transition so the content
-	  below (tagline, CTA) doesn't jump when the logo leaves normal flow.
+	  PHASE 2 — After phase1End pixels of scrolling, the logo has reached the
+	  nav bar and stays there. It is already at that place, so there is no jump.
 
 	  The animation runs on BOTH desktop and mobile (mobile re-enabled
 	  2026-04-22). The 768px below is NOT an on/off switch for it: inside
@@ -665,7 +659,10 @@ homePage: true
 		heroFontPx = parseFloat(getComputedStyle(heroLogo).fontSize);
 
 		// Spacer's bounding rect tracks the logo's intended document position
-		// across viewport changes — this is why we inserted the spacer.
+		// across viewport changes — this is why we inserted the spacer. The logo
+		// grows with the width of the window, so its space has to grow first
+		// (issue #241). Computed height, because the logo itself is drawn scaled.
+		spacer.style.height = getComputedStyle(heroLogo).height;
 		var spRect = spacer.getBoundingClientRect();
 		startTop   = spRect.top + window.scrollY;
 		navScale   = navFontPx / heroFontPx;

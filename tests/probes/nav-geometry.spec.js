@@ -252,7 +252,7 @@ test.describe('boundary edge cases', () => {
 	});
 });
 
-test.describe('the hero title when only the height of the window changes', () => {
+test.describe('the hero title when the window changes', () => {
 	/** gap — from the bottom of the title to the top of the line below it, in whole pixels. */
 	const gap = (page) => page.evaluate(() => Math.round(document.querySelector('.hero-tagline').getBoundingClientRect().top
 		- document.querySelector('.hero-logo').getBoundingClientRect().bottom));
@@ -261,15 +261,15 @@ test.describe('the hero title when only the height of the window changes', () =>
 		const title = document.querySelector('.hero-logo').getBoundingClientRect();
 		return title.top >= 0 && title.bottom <= document.getElementById('site-header').getBoundingClientRect().bottom;
 	});
-	/** resize — change the height and wait until the page has drawn itself again. */
-	const resize = async (page, height) => {
+	/** resize — change the height, or the width too, and wait until the page has drawn itself again. */
+	const resize = async (page, height, width = page.viewportSize().width) => {
 		await page.evaluate(() => { window.drawn = new Promise((done) => addEventListener('resize',
 			() => requestAnimationFrame(() => requestAnimationFrame(done)), { once: true })); });
-		await page.setViewportSize({ width: page.viewportSize().width, height });
+		await page.setViewportSize({ width, height });
 		await page.evaluate(() => window.drawn);
 	};
 
-	test('@ci it moves with the text around it', async ({ page }) => {
+	test('@ci only the height: it moves with the text around it', async ({ page }) => {
 		await page.setViewportSize({ width: 1400, height: 1000 });
 		await page.goto(BASE_URL + '/');
 		const atLoad = await gap(page);
@@ -289,6 +289,36 @@ test.describe('the hero title when only the height of the window changes', () =>
 		await resize(page, 900);
 		expect(await docked(page)).toBe(true);
 	});
+
+	for (const [name, options, sizes] of [
+		['a window made wider and narrower', { viewport: { width: 500, height: 900 } }, [[1400, 900], [800, 900], [500, 900]]],
+		['a phone turned', { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true }, [[915, 412], [412, 915]]],
+		['a small phone turned', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }, [[740, 360], [360, 740]]],
+	]) {
+		test(`@ci ${name}: it grows and shrinks without covering the line below`, async ({ browser }) => {
+			const context = await browser.newContext(options);
+			const page = await context.newPage();
+			await page.goto(BASE_URL + '/');
+			await page.evaluate(() => document.fonts.ready);
+			// What the stylesheet asks for. Not the gap at load: on narrow phones that
+			// depends on the font the page is first drawn with (issue #243).
+			const wanted = await page.locator('.hero-logo').evaluate((el) => parseFloat(getComputedStyle(el).marginBottom));
+			expect(wanted).toBeGreaterThan(0);
+			for (const [width, height] of sizes) {
+				await resize(page, height, width);
+				expect(Math.abs(await gap(page) - wanted), `at ${width} x ${height}`).toBeLessThanOrEqual(1);
+			}
+			// Partly scrolled, the title is drawn smaller; its space must not shrink with it.
+			await page.evaluate(() => window.scrollTo({ top: 120, behavior: 'instant' }));
+			await resize(page, ...sizes[0].toReversed());
+			expect(await page.locator('.hero-logo').evaluate((el) => {
+				const space = el.previousElementSibling.getBoundingClientRect();
+				const off = [space.height - parseFloat(getComputedStyle(el).height), space.top - el.getBoundingClientRect().top];
+				return { position: getComputedStyle(el).position, off: Math.round(Math.max(...off.map(Math.abs))) };
+			}), 'fixed, at the top of a space of its own height').toEqual({ position: 'fixed', off: 0 });
+			await context.close();
+		});
+	}
 
 	test('@ci with the menu open it stays in the header, and comes back to the right place', async ({ page }) => {
 		await page.setViewportSize({ width: 1250, height: 1000 });

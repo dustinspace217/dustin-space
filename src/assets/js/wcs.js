@@ -259,8 +259,9 @@
 
 	/**
 	 * sameShape — whether two sizes can be the same picture, one of them resized.
-	 * That rounds to whole pixels, which changes the shape by less than a real crop
-	 * does. ingest/lib/platesolve.js has the same function for the ingest tool.
+	 * That rounds to whole pixels and so changes the shape a little. A crop of a few
+	 * rows changes it as little and is not noticed. ingest/lib/platesolve.js has the
+	 * same function for the ingest tool.
 	 * @returns {boolean} false also when a size is missing
 	 */
 	function sameShape(w1, h1, w2, h2) {

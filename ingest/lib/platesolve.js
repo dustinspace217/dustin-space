@@ -82,9 +82,10 @@ function parsePclSolution(header) {
 
 /**
  * sameShape — whether two sizes can be the same picture, one of them resized. That
- * rounds to whole pixels, which changes the shape by less than a real crop does
- * (0.16% at most in the pictures published so far). src/assets/js/wcs.js has the
- * same function for the page.
+ * rounds to whole pixels, which changed the shape by 0.16% at most in the pictures
+ * published so far. A crop of a few rows changes it as little and is not noticed: the
+ * Pleiades lost 25 rows and 28 columns, 0.18%. src/assets/js/wcs.js has the same
+ * function for the page.
  * @returns {boolean} false also when a size is missing
  */
 function sameShape(w1, h1, w2, h2) {

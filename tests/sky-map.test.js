@@ -136,6 +136,11 @@ test('skyPlace: the middle of each picture, and the tiles of its deep zoom', () 
 		const away = Math.hypot(w.cd11 * dx + w.cd12 * dy, w.cd21 * dx + w.cd22 * dy);
 		near(L.separation(p, { ra: w.ra_deg, dec: w.dec_deg }), away, 0.002, `${image.slug}: ${p.ra} ${p.dec}`);
 		assert.ok(p.ra >= 0 && p.ra < 360, image.slug);
+		// The middles of its right and upper edge, a quarter turn apart.
+		const edge = ([ra, dec]) => ({ ra, dec });
+		near(L.separation(p, edge(p.right)), p.w / 2, p.w * 0.01, `${image.slug}: right`);
+		near(L.separation(p, edge(p.top)), p.h / 2, p.h * 0.01, `${image.slug}: top`);
+		near(L.separation(edge(p.right), edge(p.top)), Math.hypot(p.w, p.h) / 2, p.w * 0.01, `${image.slug}: corner`);
 		const name = v.dzi_url.split('/').pop().replace('.dzi', '');
 		assert.equal(p.tiles, skyTiles[name] ? `https://tiles.dustin.space/sky/${name}` : null, image.slug);
 		assert.equal(p.order, skyTiles[name] ? skyTiles[name].order : 0, image.slug);

@@ -97,6 +97,21 @@ test('@ci sky map: every picture has its mark, one is chosen and comes up close,
 	await expect(page.locator('#smap-card-title')).toHaveText('The Veil Nebula');
 });
 
+test('@ci sky map: on the whole sky every picture is as large as the area it covers', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 850 });
+	await open(page);
+	const sizes = await page.evaluate(() => [...document.querySelectorAll('#smap-list a')].map((entry, k) => {
+		const image = document.querySelectorAll('#smap-marks img')[k], [a, b, c, d] = image.style.transform.match(/-?[\d.]+/g).map(Number);
+		return { slug: entry.dataset.slug, degrees: entry.dataset.w * entry.dataset.h, pixels: Math.abs(a * d - b * c) * image.offsetWidth * image.offsetHeight, width: Math.hypot(a, b) * image.offsetWidth };
+	}));
+	// The map is an equal-area one: everywhere the same number of pixels for a square degree.
+	const large = sizes.filter((s) => s.width > 4), scale = large.map((s) => s.pixels / s.degrees);
+	expect(large.length).toBeGreaterThan(7);
+	expect(Math.max(...scale) / Math.min(...scale)).toBeLessThan(1.05);
+	expect(sizes.find((s) => s.slug === 'veil-nebula').width).toBeGreaterThan(14);
+	expect(sizes.find((s) => s.slug === 'whirlpool-galaxy').width, 'the smallest can still be seen').toBeGreaterThan(1);
+});
+
 test('@ci sky map: a survey that never answers holds up neither the map nor the pictures', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	const asked = await open(page, '#omega-nebula', { survey: false });

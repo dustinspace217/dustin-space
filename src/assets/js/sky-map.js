@@ -29,7 +29,7 @@
 		var d = link.dataset;
 		return {
 			slug: d.slug, title: link.textContent.trim(), away: d.away, link: link, thumbnail: link.querySelector('img').src,
-			ra: +d.ra, dec: +d.dec, w: +d.w, h: +d.h, order: +d.order, tiles: d.tiles || '',
+			ra: +d.ra, dec: +d.dec, w: +d.w, h: +d.h, right: d.right.split(',').map(Number), top: d.top.split(',').map(Number), order: +d.order, tiles: d.tiles || '',
 			gamma: +d.gamma, brightness: +d.brightness,      // for the survey behind it
 			layer: null,           // its tiles on the map, while they are there
 		};
@@ -206,11 +206,27 @@
 		L.placeLabels(on.map(function (p) { return p.at; }), v.width, texts).forEach(function (side, i) {
 			var p = on[i];
 			p.mark.style.transform = 'translate(' + p.at.x + 'px,' + p.at.y + 'px)';
+			trueSize(p);
 			p.mark.dataset.side = side || '';
 		});
 	}
 
-	/** makeMarks: a small round crop of each picture, with its name. The list has the same links for the keyboard. */
+	/**
+	 * trueSize: show the picture in its mark as large as the sky it covers, turned like
+	 * it lies there. Never smaller than two pixels, or the smallest would not be there
+	 * at all. The ring around it goes once the picture is larger.
+	 */
+	function trueSize(p) {
+		var right = aladin.world2pix(p.right[0], p.right[1]), top = aladin.world2pix(p.top[0], p.top[1]);
+		if (!right || !top) return;
+		var a = [right[0] - p.at.x, right[1] - p.at.y], b = [top[0] - p.at.x, top[1] - p.at.y];      // half its width and height
+		var long = 2 * Math.max(Math.hypot(a[0], a[1]), Math.hypot(b[0], b[1])), k = Math.max(1, 2 / long) / 50;
+		// Its element is 100 x 100 pixels around the middle: 50 to the right is a, 50 down is -b.
+		p.image.style.transform = 'matrix(' + [a[0] * k, a[1] * k, -b[0] * k, -b[1] * k, 0, 0].map(function (n) { return n.toFixed(5); }) + ')';
+		p.mark.classList.toggle('is-large', long > 30);
+	}
+
+	/** makeMarks: a ring with the picture in it, and its name. The list has the same links for the keyboard. */
 	function makeMarks() {
 		pictures.forEach(function (p) {
 			var link = document.createElement('a'), img = new Image(), name = document.createElement('span');
@@ -223,6 +239,7 @@
 			link.addEventListener('click', function (e) { take(e, p); });
 			marksBox.appendChild(link);
 			p.mark = link;
+			p.image = img;
 			p.nameWidth = name.offsetWidth;
 		});
 		// The wheel over a mark is meant for the map under it.

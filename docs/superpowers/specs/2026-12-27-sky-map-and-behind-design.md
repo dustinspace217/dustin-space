@@ -11,6 +11,7 @@ Follow-up (his words: "allow fullres zooming on the map", "blend the background 
 - Blending changes only the survey: near a picture it gets the brightness of that picture's sky (gamma and brightness in skyTiles.json, measured by tools/sky_tiles.py). No pixel of a picture changes. Tried and dropped: a glow around the picture (looks smeared). Fading the outer tenth of the picture blends still better where a nebula reaches the edge, but costs that strip: his call.
 - "Light-years" is the distance the light has traveled. Space grew meanwhile: the farthest quasar is 24 billion light-years away today. The text says "has traveled".
 - Names of objects take the first free of eight places around their mark, the largest object first; one without room waits for a closer view. In M101 two of eleven wait on a desktop, seven on a phone.
+- Marks on the whole sky (his question: "Are these images sized on the galactic map to how much area the FOV actually covers? If not, can we do so?"): a ring of 30 pixels with the picture in it at its true size, angle and side, from two points on its edges. The Veil is 16 pixels wide on a desktop, the Whirlpool less than one: it is drawn with two.
 - Keeping the place under the pointer: first a move towards it on the sky, then by the pixels that are missing, undone if it gets worse. The pixels alone leapt up to 135 degrees near the edge of the oval and near the poles (seen in the browser).
 
 Changed after the scope audit and while building:

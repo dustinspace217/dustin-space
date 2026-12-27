@@ -1,0 +1,190 @@
+/* One tall technical drawing. Ink on cool paper; the only other colour is the
+   signal colour, and it is used only for the thread of cause. */
+:root {
+	--paper: #eff4f7;
+	--ink: #13253c;
+	--soft: #4c6078;
+	--rule: #b7c5d2;
+	--wash: #e2eaf0;
+	--signal: #c93c0c;
+	--on-signal: #ffffff;
+	--words: Optima, Candara, "Gill Sans Nova", "Noto Sans", Seravek, "Segoe UI", Ubuntu, sans-serif;
+	--mono: ui-monospace, "SF Mono", "Cascadia Code", "Noto Sans Mono", Menlo, Consolas, monospace;
+	/* where the thread runs, measured from the left edge of the sheet */
+	--thread-x: 24px;
+	--indent: 76px;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--paper: #0b1625;
+		--ink: #d5e2ee;
+		--soft: #93a8bd;
+		--rule: #304560;
+		--wash: #132236;
+		--signal: #ff7d47;
+		--on-signal: #1a0b04;
+	}
+}
+*, *::before { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.55 var(--words); -webkit-text-size-adjust: 100%; }
+#sheet { position: relative; max-width: 1180px; margin: 0 auto; padding: 32px 32px 80px var(--indent); }
+#thread { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; overflow: visible; }
+#thread-line { fill: none; stroke: var(--signal); stroke-width: 2; stroke-linejoin: round; }
+h1, h2, h3 { font-weight: 600; line-height: 1.15; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(32px, 4.4vw, 50px); letter-spacing: -.015em; }
+h2 { font-size: 30px; margin-bottom: 18px; }
+h3 { font-size: 20px; margin: 32px 0 8px; }
+h2:focus { outline: none; }
+p { margin: 0 0 14px; max-width: 62ch; }
+.big { font-size: 22px; line-height: 1.45; }
+.lead { font-size: 22px; line-height: 1.4; margin-top: 16px; }
+.small { font-size: 17px; color: var(--soft); }
+.soft { color: var(--soft); }
+code, .mono { font-family: var(--mono); font-size: .88em; }
+.cause { color: var(--signal); }
+
+button { font: inherit; min-height: 44px; min-width: 44px; padding: 8px 18px; color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 2px; cursor: pointer; }
+button:hover { background: var(--wash); }
+button.main { background: var(--ink); color: var(--paper); }
+button.main:hover { opacity: .88; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
+
+#game { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 48px; align-items: start; }
+#screen { display: block; border: 1px solid var(--ink); cursor: crosshair; touch-action: none; }
+#screen.frozen { touch-action: manipulation; }
+#pad { display: none; }
+#readout { margin: 22px 0; border-top: 1px solid var(--rule); }
+#readout div { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--rule); padding: 7px 0; }
+#readout dt { color: var(--soft); }
+#readout dd { margin: 0; font-family: var(--mono); font-size: 16px; font-variant-numeric: tabular-nums; }
+
+#strip { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 14px; background: var(--paper); border-bottom: 1px solid var(--rule); padding: 8px 0; margin: 40px 0 0; }
+#mini { width: 64px; height: 64px; border: 1px solid var(--ink); flex: none; image-rendering: pixelated; }
+#strip-text { margin: 0; flex: 1; max-width: none; min-width: 0; font-size: 17px; line-height: 1.35; }
+
+.level { position: relative; padding: 52px 0 28px; scroll-margin-top: 84px; }
+/* the knot where the thread enters a level */
+.level::before { content: ""; position: absolute; z-index: 4; left: calc(var(--thread-x) - var(--indent) - 6px); top: 63px; width: 12px; height: 12px; border: 2px solid var(--signal); background: var(--paper); border-radius: 50%; }
+#l-root::before { background: var(--signal); }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 48px; align-items: start; }
+.pair.even { grid-template-columns: 1fr 1fr; }
+.pair.wide-left { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.pair.gates { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+figure { margin: 0; min-width: 0; }
+figcaption { font-size: 16px; color: var(--soft); margin-top: 6px; max-width: 46ch; line-height: 1.4; }
+#loupe { display: block; border: 1px solid var(--ink); cursor: crosshair; }
+
+#code { font: 15px/1.7 var(--mono); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 8px 0; overflow-x: auto; tab-size: 2; }
+.cl { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); }
+.cl .no { color: var(--soft); text-align: right; padding-right: 1em; user-select: none; }
+.cl .tx { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cl .cm { color: var(--soft); }
+.cl.here { background: var(--wash); box-shadow: inset 3px 0 0 var(--signal); }
+.cl.here .no { color: var(--ink); font-weight: 700; }
+.cl.here .cm { color: var(--ink); }
+.cl mark { background: none; color: inherit; font-weight: 700; text-decoration: underline 2px var(--signal); text-underline-offset: 4px; }
+
+#asm-text { font: 600 24px/1.3 var(--mono); margin-bottom: 18px; overflow-wrap: anywhere; }
+.word { display: flex; flex-wrap: wrap; gap: 14px 10px; margin-bottom: 22px; }
+.field .bits { display: flex; }
+.field .bits span { font: 17px/30px var(--mono); width: 25px; text-align: center; border: 1px solid var(--ink); margin-right: -1px; }
+.field .bits .b1 { background: var(--ink); color: var(--paper); }
+.field .means { font-size: 16px; line-height: 1.3; margin-top: 5px; max-width: 170px; }
+.field.unused { opacity: .55; }
+table { border-collapse: collapse; margin: 6px 0 16px; }
+td, th { text-align: left; font-weight: 400; padding: 6px 20px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+td.mono { white-space: nowrap; }
+
+.rule { border-left: 3px solid var(--ink); padding-left: 14px; }
+.gate { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 0 18px; }
+.gate svg { display: block; width: 150px; height: 172px; }
+.gate .say { padding: 26px 0 12px; }
+.gate .say p { margin-bottom: 8px; line-height: 1.4; }
+.gate .name { font-weight: 600; }
+.gate .row { margin: 0; gap: 8px; }
+.gate .row button { font-size: 16px; padding: 6px 12px; }
+.gate .row button[aria-pressed="true"] { border-color: var(--signal); box-shadow: inset 0 -3px 0 var(--signal); }
+.g-line { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.g-body { fill: var(--paper); stroke: var(--ink); stroke-width: 1.8; }
+.g-path { fill: none; stroke: var(--signal); stroke-width: 2.6; }
+.v0 { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+.v1 { fill: var(--ink); stroke: var(--ink); stroke-width: 1.5; }
+.t0, .t1 { font: 600 14px var(--mono); text-anchor: middle; }
+.t0 { fill: var(--ink); } .t1 { fill: var(--paper); }
+.g-text { font: 12px var(--mono); fill: var(--ink); text-anchor: middle; }
+.wire { cursor: pointer; }
+#map-box { position: sticky; top: 100px; }
+#map svg { display: block; width: 100%; height: auto; max-height: 70vh; border: 1px solid var(--rule); }
+#map .e { stroke: var(--rule); fill: none; }
+#map .ep { stroke: var(--signal); fill: none; }
+#map .n0 { fill: var(--paper); stroke: var(--ink); }
+#map .n1 { fill: var(--ink); stroke: var(--ink); }
+#map .np { stroke: var(--signal); }
+
+/* The short story in level 1: a small thread of its own, a knot for every cause. */
+.story { list-style: none; margin: 14px 0; padding: 0; border-left: 2px solid var(--signal); }
+.story li { position: relative; padding: 5px 0 5px 22px; font-size: 1.125rem; line-height: 1.4; }
+.story li::before { content: ""; position: absolute; left: -6px; top: 13px; width: 8px; height: 8px; border: 1px solid var(--signal); border-radius: 50%; background: var(--paper); }
+.story li.soft { font-size: 1rem; }
+.story li button { margin: 6px 0 2px 16px; font-size: 1rem; }
+#chain { list-style: none; margin: 18px 0 0; padding: 0; border-top: 1px solid var(--rule); }
+#chain ol { list-style: none; margin: 0; padding: 0 0 0 22px; }
+#chain li { border-bottom: 1px solid var(--rule); }
+#chain li li:last-child { border-bottom: 0; }
+.step { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 190px); gap: 2px 18px; width: 100%; text-align: left; border: 0; padding: 11px 8px; }
+.step[aria-current="true"] { background: var(--wash); box-shadow: inset 3px 0 0 var(--signal); }
+.step .ago, .step .by { font-size: 16px; color: var(--soft); }
+.step .what { min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
+.step .what code { display: block; color: var(--soft); }
+summary { cursor: pointer; min-height: 44px; padding: 9px 8px; font-size: 17px; }
+
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 448px)); gap: 24px; margin: 18px 0; }
+.two canvas { display: block; border: 1px solid var(--ink); }
+#real { border-top: 1px solid var(--ink); margin-top: 64px; padding-top: 36px; }
+#proof { padding-left: 20px; max-width: 72ch; }
+
+@media (max-width: 1040px) {
+	#game { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+	.pair.gates, .pair.wide-left, .pair.even { grid-template-columns: minmax(0, 1fr); }
+	#map-box { position: static; }
+}
+@media (max-width: 640px) {
+	:root { --thread-x: 10px; --indent: 28px; }
+	#sheet { padding: 8px 14px 60px var(--indent); }
+	/* the screen may use the gutter: the thread only starts below it */
+	.screen-side { margin-left: -20px; margin-right: -6px; }
+	h2 { font-size: 27px; }
+	.big, .lead { font-size: 20px; }
+	.lead { margin-top: 10px; }
+	.pair { grid-template-columns: minmax(0, 1fr); }
+	#screen { margin: 0 auto; }
+	.asked #how, .asked #readout, .asked .small { display: none; }
+	#strip { gap: 10px; margin-top: 28px; }
+	#strip-text { font-size: 16px; }
+	#strip button { padding: 6px 10px; font-size: 16px; }
+	.level { padding-top: 40px; scroll-margin-top: 84px; }
+	.level::before { top: 49px; }
+	#code { font-size: 14px; }
+	.cl { grid-template-columns: 2.6em minmax(0, 1fr); }
+	.field .bits span { width: 22px; font-size: 16px; }
+	.gate { grid-template-columns: 104px minmax(0, 1fr); gap: 0 10px; }
+	.gate svg { width: 104px; height: 100%; min-height: 172px; }
+	.step { grid-template-columns: minmax(0, 1fr); }
+	.two { gap: 14px; }
+}
+@media (pointer: coarse), (max-width: 640px) {
+	#pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+	#pad button { min-height: 60px; font-size: 26px; padding: 0; touch-action: manipulation; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	html { scroll-behavior: smooth; }
+}
+/* left half of a gate row: the drawing, then the wire down to the next gate,
+   however tall the words beside it are */
+.gate .col { display: flex; flex-direction: column; align-items: center; }
+.gate .col svg { flex: none; height: auto; min-height: 0; }
+.gate .fill { flex: 1; width: 2.6px; background: var(--signal); }
+.note { font-style: italic; }
+.step .by { overflow-wrap: anywhere; }

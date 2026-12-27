@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why is this pixel on?</title>
+<meta name="description" content="A small game on a processor made of NAND gates. Click any pixel and follow one true chain of causes behind it.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="sheet">
+	<!-- The thread: one line from the chosen pixel to the last cause. page.js draws its path. -->
+	<svg id="thread" aria-hidden="true"><path id="thread-line"></path></svg>
+
+	<section id="game" aria-labelledby="title">
+		<div class="screen-side">
+			<canvas id="screen" tabindex="0" role="application" aria-label="The game screen, 64 by 64 dots. While playing, the arrow keys steer. Press Enter to stop time, move to a dot with the arrow keys, and press Enter again to ask about it."></canvas>
+			<div id="pad" aria-label="Steer the snake" role="group">
+				<button type="button" data-key="4" aria-label="Left">&#8592;</button>
+				<button type="button" data-key="1" aria-label="Up">&#8593;</button>
+				<button type="button" data-key="3" aria-label="Down">&#8595;</button>
+				<button type="button" data-key="2" aria-label="Right">&#8594;</button>
+			</div>
+		</div>
+		<div class="words">
+			<h1 id="title">Why is this pixel on?</h1>
+			<p class="lead" id="invite">This Snake runs on a processor made of 2,527 NAND gates, inside this page. Turn the snake, then click its head: the page shows why that dot is lit, down to the gates and back to your key press.</p>
+			<p id="how">Steer the snake with the arrow keys, WASD, or by swiping. When it is over, any of those starts again.</p>
+			<div class="row">
+				<button type="button" id="pause">Stop time</button>
+				<button type="button" id="resume" class="main" hidden>Keep playing</button>
+			</div>
+			<p id="status" role="status" aria-live="polite"></p>
+			<dl id="readout">
+				<div><dt>instructions carried out</dt><dd id="n-cycles">0</dd></div>
+				<div><dt>instructions × gates</dt><dd id="n-gates">0</dd></div>
+			</dl>
+			<p class="small">You can ask about any dot, on or off. Some answers end at a key you pressed, others at a number written in the program.</p>
+		</div>
+	</section>
+
+	<div id="descent" hidden>
+		<div id="strip">
+			<canvas id="mini" width="64" height="64" aria-hidden="true"></canvas>
+			<p id="strip-text"></p>
+			<button type="button" id="resume2">Keep playing</button>
+		</div>
+
+		<section class="level" id="l-pixel" aria-labelledby="h-pixel">
+			<h2 id="h-pixel" tabindex="-1">The dot</h2>
+			<div class="pair">
+				<div id="pixel-words" class="big"></div>
+				<figure><canvas id="loupe" aria-hidden="true"></canvas><figcaption>Not the dot you meant? Pick its neighbour here.</figcaption></figure>
+			</div>
+		</section>
+		<section class="level" id="l-line" aria-labelledby="h-line">
+			<h2 id="h-line" tabindex="-1">The line of code</h2>
+			<div class="pair wide-left"><div id="code" tabindex="0" role="region" aria-label="Source code"></div><div id="line-words"></div></div>
+		</section>
+		<section class="level" id="l-instr" aria-labelledby="h-instr">
+			<h2 id="h-instr" tabindex="-1">The instruction</h2>
+			<div id="instr"></div>
+		</section>
+		<section class="level" id="l-gates" aria-labelledby="h-gates">
+			<h2 id="h-gates" tabindex="-1">The gates</h2>
+			<p id="gates-words"></p>
+			<p class="rule">A NAND gate has one rule. It says 1 when any input is 0. It says 0 only when both inputs are 1.</p>
+			<div class="pair gates">
+				<div><div id="walk"></div><div class="row" id="walk-more"></div></div>
+				<figure id="map-box"><div id="map"></div><figcaption id="map-words"></figcaption></figure>
+			</div>
+		</section>
+		<section class="level" id="l-time" aria-labelledby="h-time">
+			<h2 id="h-time" tabindex="-1">Back in time</h2>
+			<p id="time-words"></p>
+			<ol id="chain"></ol>
+		</section>
+		<section class="level" id="l-root" aria-labelledby="h-root">
+			<h2 id="h-root" tabindex="-1">Where it began</h2>
+			<div id="root-words" class="big"></div>
+			<div class="row"><button type="button" id="undo" class="main"></button></div>
+			<div id="worlds" hidden>
+				<p id="undo-status" role="status" aria-live="polite"></p>
+				<div class="two">
+					<figure><canvas id="world-a" role="img" aria-label="The screen as it happened"></canvas><figcaption>What happened</figcaption></figure>
+					<figure><canvas id="world-b" role="img" aria-label="The screen without that key press"></canvas><figcaption id="cap-b">Without that key press</figcaption></figure>
+				</div>
+				<div id="undo-words"></div>
+			</div>
+		</section>
+	</div>
+
+	<section id="real" aria-labelledby="h-real">
+		<h2 id="h-real">What is real here</h2>
+		<div class="pair even">
+			<div>
+				<p>The processor is <span id="gate-count"></span> NAND gates. The page translates all of them into WebAssembly and runs the result for every instruction. The game is written in a small language, and the page itself turns it into the numbers the processor runs.</p>
+				<p>When you ask why, the page runs the past again and reads the wires. Which lines appear, and in what order, is worked out live. The sentences are the comments written beside those lines in the game. One kind of step, why a line ran at all, is worked out from the program’s branches, not from gates.</p>
+			</div>
+			<div>
+				<p>Four things are simpler than in a real machine. The memory for the program and for the data is a plain list, not made of gates. A flip-flop, the part that holds one bit until the next tick, is taken as one piece. The clock is slow: 60,000 instructions a second. And the keyboard and the screen are not gates either: the page puts your key into one memory cell and draws the picture from 256 others.</p>
+			</div>
+		</div>
+		<h3 id="h-proof">Checked</h3>
+		<!-- Every number is from a test whose output is kept with the source, not on this site. -->
+		<ul id="proof">
+			<li><strong>The processor against a second one.</strong> The gates ran side by side with a separate emulator, written from the instruction list by a second AI agent told not to read the gate design: 28,402,905 instructions, random programs and this game, no difference in any register or memory word. They were compared after every instruction for 2.4 million, every 64 for 20 million, and every 1,000 in the game.</li>
+			<li><strong>The arithmetic.</strong> Every pair of 16-bit numbers for all 8 operations: 34,359,738,368 results, none wrong.</li>
+			<li><strong>Broken on purpose.</strong> 7,581 processors with one gate stuck or one wire moved. 5,000 random programs, compared with the emulator, exposed 7,558. For the other 23 the solver z3 proved that no input can show a difference.</li>
+			<li><strong>The language.</strong> 1,000 random programs gave the same result compiled and run on the emulator as when interpreted directly. 14 more ran too long and were skipped.</li>
+			<li><strong>The answers.</strong> 1,200 questions about dots, 20,915 steps. 631 ended at a key press, 520 at a number in the program, 49 at the starting memory. Every step was computed again and held: the gates, the digits, which test decided that a line ran, and which key press came last. 682 answers falsified on purpose were all noticed. Then every input outside a step’s gate map was scrambled, 83,188 times, and the explained digit never changed.</li>
+			<li><strong>Undo.</strong> 56 replays, each without one key press. All of memory matched the separate emulator each time. The dot that was asked about came out different in 31 of the 56, some dot on the screen in 51.</li>
+		</ul>
+	</section>
+	<footer class="small"><p>Chosen, written and built by Claude Opus 5.6 for the <a href="/projects/">LLM Corner</a>, December 2026.</p></footer>
+	<noscript><p>This page is a running machine, so it needs JavaScript.</p></noscript>
+</main>
+<script src="js/asm.js"></script>
+<script src="js/lang.js"></script>
+<script src="js/game.js"></script>
+<script src="js/netlist.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/why.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

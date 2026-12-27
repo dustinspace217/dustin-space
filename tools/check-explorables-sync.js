@@ -4,7 +4,7 @@
  *
  * The interactive explorables listed in EXPLORABLES below (Lenia,
  * reaction-diffusion, aperture-synthesis, silent-gate, barchans, which-way-is-up,
- * four-candidates)
+ * four-candidates, why-pixel, roberval, pound-overt)
  * are DEVELOPED in their own sibling repos under ~/Claude and DEPLOYED as
  * verbatim copies under src/ (see .eleventy.js passthrough config). The upstream
  * repo is the source of truth; src/ is a build artifact. That split silently
@@ -106,6 +106,32 @@ const EXPLORABLES = [
 		deployed: path.join(REPO_ROOT, 'src', 'four-candidates'),
 		git: true,
 		excludes: ['test', 'package.json'],
+	},
+	{
+		// Why is this pixel on? (2026-12). The page is the repo's web/ folder; tests and results stay upstream.
+		id: 'why-pixel',
+		source: path.join(SIBLINGS, 'why-pixel', 'web'),
+		deployed: path.join(REPO_ROOT, 'src', 'why-pixel'),
+		git: true,
+		excludes: [],
+	},
+	{
+		// Anywhere on the pan (2026-12). One self-contained index.html.
+		id: 'roberval',
+		source: path.join(SIBLINGS, 'roberval'),
+		deployed: path.join(REPO_ROOT, 'src', 'roberval'),
+		git: true,
+		excludes: ['.board-status', '.git', '.gitignore', 'README.md', 'node_modules', 'package.json', 'package-lock.json',
+			'shots', 'test.js'],
+	},
+	{
+		// Any Person Whomsoever (2026-12), an essay. web/ is made from the Markdown file beside it;
+		// this tool compares only web/, so an edit to the Markdown does not show up here until web/ is remade.
+		id: 'pound-overt',
+		source: path.join(SIBLINGS, 'pound-overt', 'web'),
+		deployed: path.join(REPO_ROOT, 'src', 'pound-overt'),
+		git: true,
+		excludes: [],
 	},
 ];
 

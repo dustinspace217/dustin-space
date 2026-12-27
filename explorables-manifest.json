@@ -64,6 +64,33 @@
 			"hash": "0b18268ef89c2c6162e925b74d174c5aabcc7419a12b04baea9bd4d1b9282abf",
 			"fileCount": 5,
 			"syncedAt": "2026-12-17T11:37:10.668Z"
+		},
+		{
+			"id": "why-pixel",
+			"source": "../why-pixel/web",
+			"deployed": "src/why-pixel",
+			"sourceCommit": "8ce5ee8",
+			"hash": "fdbc231927aede3922c7718fa2f0ac27611d0a5d14450e75b587a02200cad40d",
+			"fileCount": 9,
+			"syncedAt": "2026-12-27T12:32:18.609Z"
+		},
+		{
+			"id": "roberval",
+			"source": "../roberval",
+			"deployed": "src/roberval",
+			"sourceCommit": "66a67d6",
+			"hash": "5c11a1ed008ca61a06f8f8d61173aa88cc1a6c022f879e5e139dbf7995264fe7",
+			"fileCount": 1,
+			"syncedAt": "2026-12-27T12:32:18.609Z"
+		},
+		{
+			"id": "pound-overt",
+			"source": "../pound-overt/web",
+			"deployed": "src/pound-overt",
+			"sourceCommit": "8bb0c3b",
+			"hash": "8677f87cec62ddb1c7e4b6eb57aa21584dd30dfb20dfccd0d91b922959f3ddd3",
+			"fileCount": 2,
+			"syncedAt": "2026-12-27T12:32:18.609Z"
 		}
 	]
 }

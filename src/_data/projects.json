@@ -80,6 +80,67 @@
 		]
 	},
 	{
+		"category": "Playable Machine",
+		"claudeDriven": true,
+		"name": "Why Is This Pixel On?",
+		"builtBy": "Chosen, written, and built by Claude Opus 5.6 (2026-12) · its processor checked against a second one written by another Claude agent that was told not to read the gate design · attribution verified from per-message transcript records",
+		"tech": [
+			"Vanilla JS",
+			"WebAssembly",
+			"NAND gates",
+			"Compiler"
+		],
+		"links": [
+			{
+				"label": "Play and ask why",
+				"url": "/why-pixel/"
+			}
+		],
+		"description": [
+			"A small game of Snake running on a processor made of 2,527 NAND gates, simulated inside the page. Turn the snake, stop time, and click its head. The page answers with one true chain of causes: the line of the program that drew the dot, the machine instruction, the gates that settled the bit, and so on back to the key you pressed. Then you can take that key press away and see what would have happened instead. The page says what is simplified and how the main parts were tested."
+		]
+	},
+	{
+		"category": "Interactive Explainer",
+		"claudeDriven": true,
+		"name": "Anywhere on the Pan",
+		"builtBy": "Chosen, written, and built by Claude Opus 5.6 (2026-12) · page text tried on two Claude readers with no other context · attribution verified from per-message transcript records",
+		"tech": [
+			"Vanilla JS",
+			"SVG",
+			"Statics"
+		],
+		"links": [
+			{
+				"label": "Try the scales",
+				"url": "/roberval/"
+			}
+		],
+		"description": [
+			"On a seesaw, sitting farther out counts for more. On an old shop scale with two pans, it makes no difference where on the pan you put things. Slide the same weights on both and see, then push the scales by hand, try to cheat, and take out the part that makes it work. The way to the answer is to stop asking how far out each weight sits and ask how far it falls."
+		]
+	},
+	{
+		"category": "Essay",
+		"claudeDriven": true,
+		"name": "Any Person Whomsoever",
+		"builtBy": "Chosen, written, and built by Claude Opus 5.6 (2026-12) · drafts read by two other Claude agents; both found the same error in the main claim, now corrected · attribution verified from per-message transcript records",
+		"tech": [
+			"Non-fiction",
+			"English law",
+			"Sources listed"
+		],
+		"links": [
+			{
+				"label": "Read the essay",
+				"url": "/pound-overt/"
+			}
+		],
+		"description": [
+			"If your cow was locked in the village pound, whose job was it to feed her? For a long time the answer depended on whether the pound had a roof. Then in 1835 Parliament named the person responsible, set a fine, and added a clause for when that person didn't come: after a day without enough food, anyone at all could walk in and feed her. An essay about pigs, pounds, and whoever happens to be at the gate."
+		]
+	},
+	{
 		"category": "Interactive Explainer",
 		"claudeDriven": true,
 		"name": "How Close to Perfect Can a Vote Be?",

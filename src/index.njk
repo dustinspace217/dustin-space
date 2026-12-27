@@ -629,26 +629,28 @@ homePage: true
 	// earlier "if mobile, tear down state" branch was removed when we
 	// enabled the animation on mobile — both form factors now run it.
 	//
-	// Width-only gate: mobile browsers fire resize events constantly during
-	// the address-bar dance (Firefox Android especially), where only the
-	// height changes. Running the full recalc + transform reset on those
-	// events caused a one-frame flash where the title rendered at scale 1
-	// without translateX(-50%) — visible as "title becomes huge and shoved
-	// right" on slow scroll-up. Skipping height-only resizes eliminates the
-	// flash entirely; address-bar dance only changes height, never width,
-	// so this is safe for that case while still catching real resizes
-	// (orientation change, window resize, devtools open) which all do
-	// change width.
+	// Mobile browsers fire resize events all through a scroll, as the address
+	// bar comes and goes. That changes the height of the window but not of the
+	// hero (100vh ignores the bar), so there is nothing to measure. When a
+	// desktop window gets shorter, the hero does too, and the title has to
+	// follow the text around it (issue #238).
+	// Not asked instead: whether there is a mouse (laptops with a touch screen
+	// can say no), or whether the title's place moved (on narrow phones it is
+	// 12px off once the font has arrived, and the address bar would show that
+	// as a jump).
+	var hero = heroLogo.closest('.hero');
 	var lastResizeWidth = window.innerWidth;
+	var lastHeroHeight  = hero.offsetHeight;
 	window.addEventListener('resize', function () {
-		if (window.innerWidth === lastResizeWidth) {
-			// Height-only change (mobile address-bar dance). Just re-run
+		if (window.innerWidth === lastResizeWidth && hero.offsetHeight === lastHeroHeight) {
+			// Only the address bar moved. Just re-run
 			// update() to re-apply the current scroll position transform —
 			// no measurement work, no transform clear, no flash.
 			if (!ticking) { requestAnimationFrame(update); ticking = true; }
 			return;
 		}
 		lastResizeWidth = window.innerWidth;
+		lastHeroHeight  = hero.offsetHeight;
 
 		// Re-pick per-device config. If the threshold was crossed, `cfg`
 		// swaps; otherwise this is a cheap no-op.
@@ -663,7 +665,7 @@ homePage: true
 		heroFontPx = parseFloat(getComputedStyle(heroLogo).fontSize);
 
 		// Spacer's bounding rect tracks the logo's intended document position
-		// across viewport width changes — this is why we inserted the spacer.
+		// across viewport changes — this is why we inserted the spacer.
 		var spRect = spacer.getBoundingClientRect();
 		startTop   = spRect.top + window.scrollY;
 		navScale   = navFontPx / heroFontPx;

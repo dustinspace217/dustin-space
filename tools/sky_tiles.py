@@ -16,6 +16,8 @@ each of them into four again and again ("orders"), and every diamond is one
 Source: the deep-zoom tiles that the site already serves, so the map shows
 exactly the published picture. They are put together again, and for each pixel of
 a sky tile the plate solution in images.json says where it is in the picture.
+It leaves out how the lens bends the picture: near the edges a star can be up to
+half an arcminute off its place, a third of a percent of M101's width.
 
 The tiles are named after the deep zoom they were made from. A picture that is
 replaced gets a new deep zoom, so it can never show up here with its old pixels.
@@ -179,14 +181,14 @@ def coarser_tiles(numbers, order, folder):
             list(pool.map(make, numbers))
 
 
-def describe(folder, name, order, numbers, wcs):
+def describe(folder, name, order, numbers, center, owner=('Dustin K.', 'https://dustin.space/')):
     """Writes the two files that tell a viewer what there is: `properties`, and `Moc.fits`, the covered part of the sky."""
     lines = {
-        'creator_did': f'ivo://dustin.space/P/{name}', 'obs_title': name, 'obs_copyright': 'Dustin K.',
-        'obs_copyright_url': 'https://dustin.space/', 'dataproduct_type': 'image', 'dataproduct_subtype': 'color',
-        'hips_version': '1.4', 'hips_status': 'public master clonableOnce', 'hips_frame': 'equatorial',
+        'creator_did': f'ivo://dustin.space/P/{name}', 'obs_title': name, 'obs_copyright': owner[0],
+        'obs_copyright_url': owner[1], 'dataproduct_type': 'image', 'dataproduct_subtype': 'color',
+        'hips_version': '1.4', 'hips_status': 'public master unclonable', 'hips_frame': 'equatorial',
         'hips_order': order, 'hips_order_min': 0, 'hips_tile_width': TILE, 'hips_tile_format': 'webp',
-        'hips_initial_ra': wcs['ra_deg'], 'hips_initial_dec': wcs['dec_deg'],
+        'hips_initial_ra': center[0], 'hips_initial_dec': center[1],
     }
     # A viewer starts by asking for all twelve tiles of order 0 and the overview of
     # order 3, covered or not. Empty ones spare it a dozen errors.
@@ -245,7 +247,7 @@ def main():
             order = finest_order(solution)
             numbers = finest_tiles(picture, solution, order, folder)
             coarser_tiles(numbers, order, folder)
-            describe(folder, name, order, numbers, variant['wcs'])
+            describe(folder, name, order, numbers, (variant['wcs']['ra_deg'], variant['wcs']['dec_deg']))
         files = [p for p in folder.rglob('*') if p.is_file()]
         print(f'{name}: {len(files)} files, {sum(p.stat().st_size for p in files) / 1e6:.1f} MB', flush=True)
         if args.upload:

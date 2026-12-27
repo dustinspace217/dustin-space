@@ -60,8 +60,17 @@
 		canvas.setAttribute('aria-hidden', 'true');
 		var legend = document.createElement('p');
 		legend.className = 'osd-behind-legend osd-overlay--hidden';
-		legend.setAttribute('role', 'status');
-		box.append(canvas, legend);
+		legend.setAttribute('aria-hidden', 'true');
+		// The same words for screen readers. A place of its own that is always there:
+		// they often miss a text that appears together with its element.
+		var spoken = document.createElement('p');
+		spoken.className = 'visually-hidden';
+		spoken.setAttribute('role', 'status');
+		box.append(canvas, legend, spoken);
+
+		legend.append('Behind ' + data.name + ' this picture shows ', key(false), ' ' + data.galaxies.length + ' galaxies and ', key(true), ' '
+			+ data.quasars.length + ' quasars (galaxy cores lit up by matter falling into a black hole) whose distance has been measured. '
+			+ 'Each number is how long that light has been traveling. Zoom in to see them.');
 
 		function draw() {
 			var item = viewer.world.getItemAt(0);
@@ -73,14 +82,14 @@
 			}
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 			ctx.clearRect(0, 0, w, h);
-			// Two corners give the place of everything: the picture is never turned.
+			// Each one through the viewer: its R key turns the picture.
 			var size = item.getContentSize();
-			var a = item.imageToViewerElementCoordinates(new OpenSeadragon.Point(0, 0));
-			var b = item.imageToViewerElementCoordinates(size);
-			var radius = Math.min(20, Math.max(2.5, (b.x - a.x) * 0.0032));
+			var zoom = viewer.viewport.getZoom() / viewer.viewport.getHomeZoom();
+			var radius = Math.min(20, Math.max(2.5, item.viewportToImageZoom(viewer.viewport.getZoom()) * size.x * 0.0032));
 			var seen = objects.filter(function (o) {
-				o.x = a.x + o.at[0] * (b.x - a.x);
-				o.y = a.y + o.at[1] * (b.y - a.y);
+				var p = item.imageToViewerElementCoordinates(new OpenSeadragon.Point(o.at[0] * size.x, o.at[1] * size.y));
+				o.x = p.x;
+				o.y = p.y;
 				return o.x > -radius && o.x < w + radius && o.y > -radius && o.y < h + radius;
 			});
 			ctx.lineWidth = radius < 4 ? 1 : 1.25;
@@ -101,7 +110,6 @@
 			ctx.lineJoin = 'round';
 			ctx.lineWidth = 3.5;
 			ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
-			var zoom = viewer.viewport.getZoom() / viewer.viewport.getHomeZoom();
 			pickLabels(seen, radius, zoom, w).forEach(function (o) {
 				var x = o.x + radius * (o.quasar ? 1.35 : 1) + 5;
 				ctx.strokeText(o.text, x, o.y);
@@ -126,19 +134,14 @@
 				canvas.classList.toggle('osd-overlay--hidden', !showing);
 				legend.classList.toggle('osd-overlay--hidden', !showing);
 				draw();
-				// Set when it shows, so that a screen reader says it then.
-				legend.textContent = '';
-				if (showing) {
-					legend.append('Behind ' + data.name + ': ', key(false), ' ' + data.galaxies.length + ' galaxies and ', key(true), ' '
-						+ data.quasars.length + ' quasars (galaxy cores lit up by matter falling into a black hole) whose distance has been measured. '
-						+ 'Each number is how long that light has been traveling. Zoom in to see them.');
-				}
+				spoken.textContent = showing ? legend.textContent : '';
 				return showing;
 			},
 			destroy: function () {
 				['animation', 'animation-finish', 'resize'].forEach(function (name) { viewer.removeHandler(name, draw); });
 				canvas.remove();
 				legend.remove();
+				spoken.remove();
 			},
 		};
 	}

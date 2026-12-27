@@ -775,6 +775,7 @@
 						// labels, so no overlay re-add is wanted here. (W4)
 						++openToken;
 						clearMoon();   // OSD drops overlays on open(); keep our state in step
+						clearBehind();
 						lastDzi = showingAnnotated ? annotDzi : cleanDzi;
 						viewer.open(lastDzi);
 						annotBtn.textContent = showingAnnotated ? 'Hide Annotations' : 'Show Annotations';
@@ -2901,6 +2902,7 @@
 					// (returns the instance directly, not a Promise).
 					var footprint = atlasFootprint(sky, wcs, el.clientWidth / el.clientHeight);
 					var aladin = A.aladin('#' + sky.containerId, {
+						log: false,            // by default Aladin reports the address of the page to CDS
 						survey: 'P/DSS2/color',
 						fov: footprint.fov,
 						target: footprint.center ? footprint.center.ra + ' ' + footprint.center.dec : sky.aladinTarget,
@@ -2911,6 +2913,10 @@
 						showGotoControl: false,
 					});
 
+
+					// Aladin gives its zoom buttons no name.
+					el.querySelectorAll('button.aladin-zoom-in').forEach(function (b) { b.setAttribute('aria-label', 'Zoom in'); });
+					el.querySelectorAll('button.aladin-zoom-out').forEach(function (b) { b.setAttribute('aria-label', 'Zoom out'); });
 
 					if (footprint.corners) {
 						var overlay = A.graphicOverlay({

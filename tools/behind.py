@@ -135,6 +135,7 @@ def main():
     stars = {k: np.array([float(r[k]) for r in rows]) for k in ('ra', 'dec', 'pmra', 'pmdec', 'mag')}
     to_pixels = lens_correction(solution, lights, stars, width, height)
 
+    # z > 0.004, about 55 million light-years: beyond M101 (21 million) and its companions.
     # In 24 circles: NED gives up on one question for the whole frame.
     known, (across, down), step = {}, (6, 4), 3600 / pixel
     radius = math.hypot(width / across, height / down) / 2 / step + 0.01

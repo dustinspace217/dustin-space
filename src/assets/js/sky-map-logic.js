@@ -3,9 +3,9 @@
  * (/where-this-light-comes-from/), without the page, so that Node can test it.
  * sky-map.js uses it as window.SkyMapLogic.
  *
- * Angles are in degrees. A picture is {ra, dec, w, h, pixel, tiles}: its
- * center, its size, the size of one pixel of its finest tiles, and the
- * address of its sky tiles. A view is {ra, dec, fov, width, height}: the
+ * Angles are in degrees. A picture is {ra, dec, w, h, order, tiles}: its
+ * center, its size, the order of its finest sky tiles (tools/sky_tiles.py) and
+ * their address, empty if it has none. A view is {ra, dec, fov, width, height}: the
  * center, the width of the sky on screen, and the size of the map in pixels.
  */
 (function (root, factory) {
@@ -59,7 +59,9 @@
 
 	/** closest: the narrowest view, three screen pixels for each pixel of the finest tiles. Closer, there is nothing more to see. */
 	function closest(picture, width) {
-		return picture.pixel * width / 3;
+		// The sphere has 12 tiles at order 0 and four times as many at each next one, of 512 x 512 pixels.
+		var pixel = Math.sqrt(4 * Math.PI / 12) / RAD / Math.pow(2, picture.order) / 512;
+		return pixel * width / 3;
 	}
 
 	/**

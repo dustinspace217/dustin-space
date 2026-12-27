@@ -1772,6 +1772,9 @@ p + p {
 	cursor: pointer;
 }
 
+/* The zoom buttons of the sky maps. Aladin's style sheet takes their focus ring away. */
+.aladin-container .aladin-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
 /* Active state: warm-orange tint matching OSD's native hover palette.
    Sepia converts the grayscale sphere to warm tones; saturate boosts
    the colour; slight negative hue-rotate keeps it orange (not amber). */
@@ -2046,16 +2049,16 @@ p + p {
 .osd-filter-chips {
 	position: absolute;
 	/* Anchored inside #osd-viewer (position:relative — detail.js appends
-	   the bar there). The button group renders at top-left 0,0: six
-	   buttons of 35px (zoom in, zoom out, home, Objects, Sky Grid, Moon),
-	   43px tall. left:218px starts the bar one gap after them. ADDING A BUTTON means
+	   the bar there). The button group renders at top-left 0,0: up to seven
+	   buttons of 35px (zoom in, zoom out, home, Objects, Sky Grid, Moon,
+	   What's Behind It), 43px tall. left:253px starts the bar one gap after them. ADDING A BUTTON means
 	   moving this, because the bar covers whatever it overlaps. top:3px
 	   centers the 37px-tall bar against the 43px button row. max-width
 	   leaves the bar its remaining row width, so overflow chips wrap below
 	   rather than clipping on narrow screens. */
 	top: 3px;
-	left: 218px;
-	max-width: calc(100% - 226px);
+	left: 253px;
+	max-width: calc(100% - 261px);
 	z-index: 51;                     /* above the grid canvas, whose labels are opaque */
 	display: flex;
 	flex-wrap: wrap;
@@ -4686,7 +4689,8 @@ p + p {
 	/* The map and the row of pictures below it fill the screen together. */
 	height: calc(100vh - 64px - 132px);
 	height: calc(100svh - 64px - 132px);
-	min-height: 340px;
+	/* On a phone on its side, still less than the screen: the pictures below must show. */
+	min-height: clamp(220px, calc(100svh - 64px - 60px), 340px);
 	overflow: hidden;
 	background: var(--bg-base);
 }
@@ -4721,7 +4725,13 @@ p + p {
 .smap-intro.is-away { opacity: 0; }
 .smap-intro h1 { font-size: clamp(1.625rem, 3.4vw, 2.5rem); line-height: 1.1; }
 .smap-intro p { max-width: 28rem; margin-top: var(--space-2); font-size: 1rem; line-height: 1.5; color: var(--text-primary); }
-.smap-card { bottom: 52px; }                      /* clear of the zoom buttons */
+.smap-card {
+	bottom: 48px;                    /* clear of the zoom buttons */
+	margin-left: calc(-1 * var(--space-3));
+	padding: var(--space-2) var(--space-3);
+	background: rgba(var(--bg-base-rgb), 0.72);   /* links stay readable (4.5:1) over a white star */
+	border-radius: var(--radius-sm);
+}
 .smap-card[hidden] { display: none; }
 .smap-card h2 { font-size: clamp(1.25rem, 2.4vw, 1.75rem); line-height: 1.2; }
 .smap-card h2:focus { outline: none; }            /* moved there by script, not a control */
@@ -4732,7 +4742,7 @@ p + p {
 	font: inherit; color: var(--accent); text-shadow: inherit; text-decoration: underline; text-underline-offset: 3px;
 }
 .smap-note { position: absolute; inset: auto 0 45%; text-align: center; padding: 0 var(--space-6); color: var(--text-secondary); }
-.smap-note[hidden] { display: none; }
+.smap-map:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .smap-list { display: flex; gap: var(--space-4); height: 132px; padding: var(--space-4) var(--space-6); margin: 0; overflow-x: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--border-muted) transparent; }
 .smap-list li { flex: 0 0 96px; }
@@ -4741,9 +4751,9 @@ p + p {
 .smap-list a { display: block; color: var(--text-secondary); font-size: 0.75rem; line-height: 1.3; }
 .smap-list img { display: block; width: 96px; height: 60px; object-fit: cover; border-radius: var(--radius-sm); outline: 2px solid transparent; outline-offset: 2px; transition: outline-color var(--transition-fast); }
 .smap-list span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin-top: var(--space-2); }
-.smap-list a:hover, .smap-list .is-chosen { color: var(--text-primary); }
+.smap-list a:hover, .smap-list [aria-current] { color: var(--text-primary); }
 .smap-list a:hover img { outline-color: var(--border-nav); }
-.smap-list a.is-chosen img { outline-color: var(--accent); }
+.smap-list a[aria-current] img { outline-color: var(--accent); }
 .smap-credit { padding: var(--space-4) var(--space-6) var(--space-8); font-size: 0.8125rem; color: var(--text-muted); text-align: center; }
 .smap-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 

@@ -25,18 +25,18 @@ skyMapPage: true
 			<p id="smap-card-text"></p>
 			<p class="smap-card-links"><a id="smap-card-link" href="/gallery/">About this picture</a> <button type="button" id="smap-back">Back to the whole sky</button></p>
 		</div>
-		<p class="smap-note" id="smap-note" role="status">Loading the sky</p>
+		<p class="smap-note" id="smap-note" role="status"></p>
 	</div>
 	<ul class="smap-list" id="smap-list" aria-label="Pictures on the map">
 		{%- for image in publishedImages | sortByDate %}
 		{%- set place = image | skyPlace(skyTiles) %}
 		{%- if place %}
-		<li><a href="/gallery/{{ image.slug }}/" data-slug="{{ image.slug }}" data-ra="{{ place.ra }}" data-dec="{{ place.dec }}" data-w="{{ place.w }}" data-h="{{ place.h }}" data-pixel="{{ place.pixel }}"{% if place.tiles %} data-tiles="{{ place.tiles }}"{% endif %} data-away="{{ image.distance_display | replace(' ly', ' light-years') }} away">
+		<li><a href="/gallery/{{ image.slug }}/" data-slug="{{ image.slug }}" data-ra="{{ place.ra }}" data-dec="{{ place.dec }}" data-w="{{ place.w }}" data-h="{{ place.h }}" {% if place.tiles %} data-order="{{ place.order }}" data-tiles="{{ place.tiles }}"{% endif %} data-away="{{ image.distance_display | replace(' ly', ' light-years') }} away">
 			<img src="{{ place.thumbnail }}" alt="" width="96" height="64" loading="lazy">
 			<span>{{ image.title }}</span>
 		</a></li>
 		{%- endif %}
 		{%- endfor %}
 	</ul>
-	<p class="smap-credit">Sky behind the pictures: Milky Way panorama © <a href="http://www.milkywaysky.com/">Axel Mellinger</a>; close up, the <a href="https://archive.stsci.edu/dss/copyright.html">Digitized Sky Survey</a> (STScI/NASA), colored by CDS. Shown with <a href="https://aladin.cds.unistra.fr/AladinLite/">Aladin Lite</a>.</p>
+	<p class="smap-credit">Sky behind the pictures: <a href="https://svs.gsfc.nasa.gov/4851">Deep Star Maps 2020</a>, NASA/Goddard Space Flight Center Scientific Visualization Studio, from Gaia DR2 (ESA/Gaia/DPAC); close up, the <a href="https://archive.stsci.edu/dss/copyright.html">Digitized Sky Survey</a> (STScI/NASA), colored by CDS, darkened here. Shown with <a href="https://aladin.cds.unistra.fr/AladinLite/">Aladin Lite</a>.</p>
 </div>

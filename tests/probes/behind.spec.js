@@ -33,7 +33,8 @@ test('@ci behind M101: the button rings the galaxies and says what they are, and
 	await page.keyboard.press('Enter');
 	await expect(button).toHaveAttribute('aria-pressed', 'true');
 	await expect(legend).toBeVisible();
-	await expect(legend).toHaveText(/^Behind M101: +\d{3} galaxies and +\d{2} quasars/);
+	await expect(legend).toHaveText(/^Behind M101 this picture shows +\d{3} galaxies and +\d{2} quasars/);
+	await expect(page.locator('#osd-viewer [role="status"]')).toHaveText(/^Behind M101/);
 	expect(await inked(page)).toBeGreaterThan(5000);
 	// The rings go along when the picture moves.
 	const before = await page.locator('.osd-behind').evaluate((c) => c.toDataURL());

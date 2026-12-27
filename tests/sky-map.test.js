@@ -43,7 +43,17 @@ test('flight: from one view exactly to the other, out and in again, without a ju
 
 test('oval: the whole sky is as wide as a view of 360 degrees', () => {
 	near(L.oval(360, 1000), 500, 1e-9, 'half the width');
-	assert.ok(L.oval(120, 1000) > 1000);
+	near(L.oval(120, 1000), 1366, 1, 'at 120 degrees');
+});
+
+test('the views: the whole sky fills a wide or a tall map, a picture fits at any angle, and the zoom ends at its finest tiles', () => {
+	assert.equal(L.wholeSky(1400, 650), 360);
+	near(L.wholeSky(390, 648), 117, 1, 'a phone: as high as the map');
+	const p = { w: 3, h: 4, order: 9 };
+	near(L.closeUp(p, 500, 1000), 5.1, 1e-9, 'the diagonal, across a tall map');
+	near(L.closeUp(p, 1000, 500), 10.2, 1e-9, 'the diagonal, over the height of a wide map');
+	near(L.closest(p, 1000) * 3600, 0.805 * 1000 / 3, 1, 'arcseconds');
+	for (const [slug, x] of Object.entries(places)) if (x && x.tiles) assert.ok(L.closest(x, 1400) < L.closeUp(x, 1400, 650) / 2, `${slug}: nothing to zoom into`);
 });
 
 test('inView: only pictures on screen and large enough, two at most, nearest first', () => {
@@ -73,14 +83,14 @@ test('skyPlace: the middle of each picture, and the tiles of its deep zoom', () 
 	for (const image of images) {
 		const p = places[image.slug], v = image.variants.find((x) => x.primary) || image.variants[0];
 		if (!v.wcs) { assert.equal(p, null, image.slug); continue; }
-		// sky.ra_deg is where the telescope pointed: inside the picture, if not its middle.
-		assert.ok(L.separation(p, { ra: v.sky.ra_deg, dec: v.sky.dec_deg }) < Math.hypot(p.w, p.h) / 2, `${image.slug}: ${p.ra} ${p.dec}`);
+		// The plate solution's own point, moved from its pixel to the middle one.
+		const w = v.wcs, dx = w.img_w / 2 - (w.crpix1 - 1), dy = w.img_h / 2 - (w.crpix2 - 1);
+		const away = Math.hypot(w.cd11 * dx + w.cd12 * dy, w.cd21 * dx + w.cd22 * dy);
+		near(L.separation(p, { ra: w.ra_deg, dec: w.dec_deg }), away, 0.002, `${image.slug}: ${p.ra} ${p.dec}`);
 		assert.ok(p.ra >= 0 && p.ra < 360, image.slug);
 		const name = v.dzi_url.split('/').pop().replace('.dzi', '');
 		assert.equal(p.tiles, skyTiles[name] ? `https://tiles.dustin.space/sky/${name}` : null, image.slug);
-		// The finest tiles are at least as fine as the picture at the size it was plate-solved.
-		if (p.tiles) assert.ok(p.pixel > 0 && p.pixel <= p.w / v.wcs.img_w, `${image.slug}: ${p.pixel}`);
+		assert.equal(p.order, skyTiles[name] || 0, image.slug);
 	}
 	assert.equal(skyPlace(images.find((i) => i.slug === 'orion-nebula'), {}).tiles, null);
-	near(places['m101-pinwheel-galaxy'].pixel * 3600, 0.805, 0.001, 'order 9, arcseconds');
 });

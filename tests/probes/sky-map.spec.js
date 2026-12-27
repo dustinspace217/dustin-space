@@ -16,12 +16,20 @@ const about = ({ host, pathname }) => [`creator_did = ivo://test${pathname}`, 'o
 	'hips_order = 9', 'hips_order_min = 0', 'hips_tile_width = 512', `hips_tile_format = ${host.startsWith('tiles') ? 'webp' : 'jpeg'}`,
 	'hips_frame = equatorial', ''].join('\n');
 
-/** open: the page with a stand-in sky. Returns the paths asked for on tiles.dustin.space. */
-async function open(page, hash = '') {
+/**
+ * open: the page with a stand-in sky. Returns the paths asked for on
+ * tiles.dustin.space, without those of the Milky Way.
+ * @param {string} [hash]
+ * @param {object} [how] - survey: false, CDS takes the question and never answers
+ */
+async function open(page, hash = '', { survey = true } = {}) {
 	const asked = [];
 	const answer = (route) => {
 		const url = new URL(route.request().url());
-		if (url.host === 'tiles.dustin.space') asked.push(url.pathname);
+		if (url.host !== 'tiles.dustin.space') {
+			expect(url.pathname, 'the page is reported to nobody').not.toMatch(/log|cgi/i);
+			if (!survey) return undefined;
+		} else if (!url.pathname.startsWith('/sky/milky-way/')) asked.push(url.pathname);
 		const headers = { 'access-control-allow-origin': '*' };
 		if (url.pathname.endsWith('/properties')) return route.fulfill({ body: about(url), contentType: 'text/plain', headers });
 		const type = (url.pathname.match(/Npix\d+\.(webp|jpg)$/) || [])[1];
@@ -32,10 +40,14 @@ async function open(page, hash = '') {
 	await page.route(/^https:\/\/([a-z0-9.-]+\.)?(unistra|u-strasbg)\.fr\//, answer);
 	await page.route('https://tiles.dustin.space/sky/**', answer);
 	await page.goto(PAGE + hash);
-	await expect(page.locator('#smap-stage')).toHaveClass(/is-ready/, { timeout: 20000 });
+	await expect(page.locator('#smap-stage')).toHaveClass(/is-ready/, { timeout: 30000 });
 	return asked;
 }
 const marks = (page) => page.locator('#smap-marks a:not([hidden])');
+const pick  = (page, slug) => page.locator(`#smap-list a[data-slug="${slug}"]`).click();
+
+// Software WebGL on a busy machine is slow.
+test.beforeEach(() => { test.setTimeout(90000); });
 
 test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
 
@@ -47,20 +59,83 @@ test('@ci sky map: every picture has its mark, one is chosen and comes up close,
 	await expect(marks(page)).toHaveCount(count);
 	expect(asked, 'no picture is loaded for the whole sky').toEqual([]);
 
-	await page.locator('#smap-list a[data-slug="m101-pinwheel-galaxy"]').click();
+	await pick(page, 'm101-pinwheel-galaxy');
 	await expect(page.locator('#smap-card')).toBeVisible();
 	await expect(page.locator('#smap-card-title')).toHaveText('M101 — The Pinwheel Galaxy');
 	await expect(page.locator('#smap-card-link')).toHaveAttribute('href', /\/gallery\/m101-pinwheel-galaxy\/$/);
 	expect(new URL(page.url()).hash).toBe('#m101-pinwheel-galaxy');
 	await expect(marks(page), 'the picture itself replaces its mark').toHaveCount(0);
 	// Tile 2858 of order 5 holds the middle of M101 (checked with astropy-healpix).
-	await expect.poll(() => asked.some((p) => p.endsWith('/m101-pinwheel-galaxy/Norder5/Dir0/Npix2858.webp'))).toBe(true);
+	await expect.poll(() => asked.some((p) => p.endsWith('/m101-pinwheel-galaxy/Norder5/Dir0/Npix2858.webp')), { timeout: 15000 }).toBe(true);
 	expect(asked.filter((p) => !p.includes('/m101-pinwheel-galaxy/')), 'only the chosen picture is loaded').toEqual([]);
 
 	await page.locator('#smap-back').click();
 	await expect(marks(page)).toHaveCount(count);
 	await expect(page.locator('#smap-card')).toBeHidden();
 	expect(new URL(page.url()).hash).toBe('');
+	// The picture's address, typed or from the history, works later too.
+	await page.evaluate(() => { location.hash = '#veil-nebula'; });
+	await expect(page.locator('#smap-card-title')).toHaveText('The Veil Nebula');
+});
+
+test('@ci sky map: a survey that never answers holds up neither the map nor the pictures', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	const asked = await open(page, '#omega-nebula', { survey: false });
+	await expect.poll(() => asked.filter((p) => /omega-nebula\/Norder[5-9]\//.test(p)).length, { timeout: 15000 }).toBeGreaterThan(0);
+});
+
+test('@ci sky map: another choice on the way, and the first picture is gone', async ({ page }) => {
+	const asked = await open(page);
+	await pick(page, 'andromeda-galaxy');
+	await expect.poll(() => asked.some((p) => p.includes('/andromeda-galaxy-srgb/')), { timeout: 15000 }).toBe(true);
+	await pick(page, 'rosette-nebula');
+	await expect(page.locator('#smap-card-title')).toHaveText('The Rosette Nebula');
+	await expect.poll(() => asked.some((p) => /rosette-nebula\/Norder[5-9]\//.test(p)), { timeout: 20000 }).toBe(true);
+	// At the end of the flight nothing more is asked for the first one, however the map moves.
+	await page.waitForTimeout(1500);
+	const before = asked.filter((p) => p.includes('/andromeda-galaxy-srgb/')).length;
+	await page.locator('button.aladin-zoom-out').click();
+	await page.locator('button.aladin-zoom-out').click();
+	await page.waitForTimeout(1500);
+	expect(asked.filter((p) => p.includes('/andromeda-galaxy-srgb/')).length).toBe(before);
+});
+
+test('@ci sky map: a phone turned on its side, and every mark is where its picture is', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await open(page);
+	const places = () => page.evaluate(() => [...document.querySelectorAll('#smap-marks a:not([hidden])')].map((a) => `${a.textContent} ${a.style.transform.replace(/\.\d+/g, '')}`));
+	const upright = await places();
+	await page.setViewportSize({ width: 844, height: 390 });
+	await expect.poll(async () => (await places()).join() !== upright.join()).toBe(true);
+	await page.waitForTimeout(500);
+	const turned = await places();
+	expect(turned.length, 'more of the sky fits in now').toBeGreaterThan(upright.length);
+	// The same view opened afresh at this size has them in the same places.
+	await page.reload();
+	await expect(page.locator('#smap-stage')).toHaveClass(/is-ready/, { timeout: 30000 });
+	await expect.poll(places).toEqual(turned);
+	// The pictures below the map must show, or nobody finds them.
+	expect(await page.locator('#smap-list').evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(390 - 40);
+});
+
+test('@ci sky map: a picture without tiles keeps its mark close up', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.route('**' + PAGE, async (route) => {
+		const answer = await route.fetch();
+		await route.fulfill({ response: answer, body: (await answer.text()).replace(/ data-tiles="[^"]*ngc-6914"/, '') });
+	});
+	await open(page, '#ngc-6914');
+	await expect(page.locator('#smap-card-title')).toHaveText('NGC 6914');
+	await expect(marks(page)).toHaveText(['NGC 6914']);
+});
+
+test('@ci sky map: if the browser takes WebGL away, the links open the pictures again', async ({ page }) => {
+	await open(page);
+	await page.evaluate(() => document.querySelector('.aladin-imageCanvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+	await expect(page.locator('#smap-note')).toContainText('can’t be shown');
+	await page.locator('#smap-list a').first().click();
+	await expect(page).toHaveURL(/\/gallery\/[^/]+\/$/);
 });
 
 test('@ci sky map: the flight arrives, and a turn of the wheel goes deeper', async ({ page }) => {
@@ -81,8 +156,19 @@ test('@ci sky map: with the keyboard, the focus goes along', async ({ page }) =>
 	await page.locator('#smap-list a[data-slug="veil-nebula"]').focus();
 	await page.keyboard.press('Enter');
 	await expect(page.locator('#smap-card-title')).toBeFocused();
+	await expect(page.locator('#smap-list a[data-slug="veil-nebula"]')).toHaveAttribute('aria-current', 'true');
 	await page.keyboard.press('Tab');
 	await expect(page.locator('#smap-card-link')).toBeFocused();
+	await page.locator('#smap-back').focus();
+	await page.keyboard.press('Enter');
+	await expect(page.locator('#smap-list a[data-slug="veil-nebula"]'), 'not lost with the card').toBeFocused();
+	// The arrow keys move the map, and with it the marks.
+	const place = () => page.locator('#smap-marks a', { hasText: 'Andromeda' }).evaluate((a) => a.style.transform);
+	const before = await place();
+	await page.locator('#smap-map').focus();
+	await page.keyboard.press('ArrowRight');
+	await expect.poll(place).not.toBe(before);
+	await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
 });
 
 test('@ci sky map: without the map the list still opens the pictures', async ({ page }) => {

@@ -1,0 +1,80 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["numpy", "scipy", "pillow", "astropy", "astropy-healpix", "mocpy", "openexr"]
+# ///
+"""
+sky_background.py: makes the Milky Way behind the sky map
+(/where-this-light-comes-from/) and uploads it.
+
+    uv run tools/sky_background.py <starmap_2020_16k.exr> --out <folder> [--upload]
+
+Source: NASA's "Deep Star Maps 2020", 1.7 billion stars plotted from the
+Hipparcos-2, Tycho-2 and Gaia DR2 catalogues. NASA's pictures are free to use
+with a credit, which the page has. https://svs.gsfc.nasa.gov/4851
+
+Our own copy, because this is the first thing visitors see. The surveys at CDS
+in Strasbourg, which the map uses close up, were slow on the day it was built,
+and the map opened black.
+"""
+import argparse
+import concurrent.futures as cf
+from pathlib import Path
+
+import numpy as np
+import OpenEXR
+from astropy.coordinates import ICRS
+from astropy_healpix import HEALPix
+from scipy.ndimage import map_coordinates
+
+from sky_tiles import TILE, WITHIN, WORKERS, coarser_tiles, describe, save, upload
+
+NAME = 'milky-way'
+ORDER = 3                # 52 arcseconds per pixel: fine enough until the close-up survey takes over
+STRETCH = 260            # how strongly faint light is raised; judged by eye against the pictures
+
+
+def stretch(light):
+    """Turns the map's linear light (0 to 1) into display values, keeping each star's color."""
+    brightness = light.mean(-1, keepdims=True)
+    raised = np.arcsinh(brightness * STRETCH) / np.arcsinh(STRETCH)
+    return np.clip(light / np.maximum(brightness, 1e-7) * raised, 0, 1) * 255
+
+
+def main():
+    options = argparse.ArgumentParser(description='The Milky Way behind the sky map.')
+    options.add_argument('map', type=Path)
+    options.add_argument('--out', type=Path, required=True)
+    options.add_argument('--upload', action='store_true')
+    args = options.parse_args()
+    folder = args.out / NAME
+    if not (folder / 'properties').exists():          # written last, so it stands for a finished set
+        light = OpenEXR.File(str(args.map)).channels()['RGB'].pixels
+        height, width = light.shape[:2]
+        pixels = HEALPix(nside=2 ** ORDER * TILE, order='nested', frame=ICRS())
+
+        def make(number):
+            lon, lat = pixels.healpix_to_lonlat(number * TILE * TILE + WITHIN)
+            # Right ascension 0 is in the middle of the map and grows to the left; north is up.
+            x = (0.5 - lon.deg / 360) % 1 * width - 0.5
+            y = (0.5 - lat.deg / 180) * height - 0.5
+            rgba = np.full((TILE, TILE, 4), 255, np.uint8)
+            rows = slice(max(0, int(y.min()) - 2), int(y.max()) + 4)
+            part = light[rows].astype(np.float32)
+            color = np.stack([map_coordinates(part[..., c], [y - rows.start, x], order=1, mode='grid-wrap') for c in range(3)], -1)
+            rgba[..., :3] = stretch(color).round()
+            save(folder, ORDER, number, rgba)
+
+        numbers = list(range(12 * 4 ** ORDER))
+        with cf.ThreadPoolExecutor(WORKERS) as pool:
+            list(pool.map(make, numbers))
+        coarser_tiles(numbers, ORDER, folder)
+        describe(folder, NAME, ORDER, numbers, (266.4, -28.9),
+                 ('NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC', 'https://svs.gsfc.nasa.gov/4851'))
+    files = [p for p in folder.rglob('*') if p.is_file()]
+    print(f'{NAME}: {len(files)} files, {sum(p.stat().st_size for p in files) / 1e6:.1f} MB', flush=True)
+    if args.upload:
+        upload(folder, NAME)
+
+
+if __name__ == '__main__':
+    main()

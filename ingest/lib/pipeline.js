@@ -674,9 +674,10 @@ async function runPipeline(jobId, files, body, deps) {
 			? `/assets/img/gallery/${filePrefix}-preview-1200.webp`
 			: null;
 
-		// Two things to know while a cancel still leaves nothing behind.
+		// Two things to know before anything is uploaded.
 		const target = mode === 'new-target' ? null : findTarget(slug);
-		if (target && target.published === false) {
+		const draft = !!target && target.published === false;
+		if (draft) {
 			warn(`"${slug}" is a draft ("published": false in images.json). The site doesn't show it, or this version of it.`);
 		}
 		// Revisions aren't plate-solved. The variant keeps the position, field of view and
@@ -686,7 +687,7 @@ async function runPipeline(jobId, files, body, deps) {
 			const sizes = [{ width: previewWidth, height: previewHeight }];
 			if (tifFile && body.dzi === 'true') sizes.push(await getImageDimensions(tifFile.path));
 			const crop = sizes.find(size => size.width && !sameShape(size.width, size.height, solved.img_w, solved.img_h));
-			if (crop) warn(`This version is cropped differently (${crop.width} x ${crop.height}) from the one that was plate-solved (${solved.img_w} x ${solved.img_h}). The page keeps the field of view, the labels and the sky atlas of the old one, so they may not fit. To have it solved afresh, cancel now and add it as a new variant.`);
+			if (crop) warn(`This version is cropped differently (${crop.width} x ${crop.height}) from the one that was plate-solved (${solved.img_w} x ${solved.img_h}). The page keeps the field of view, the labels and the sky atlas of the old one, so they may not fit. Added as a new variant instead, it would be solved afresh.`);
 		}
 
 		if (isCancelled(jobId)) throw new CancelledError();
@@ -1133,7 +1134,8 @@ async function runPipeline(jobId, files, body, deps) {
 				} });
 				ok('Pushed to GitHub');
 				pushed = true;
-				outcome = live ? 'the image was pushed and will go live' : `the image was pushed to the branch "${branch}", not to the live site`;
+				outcome = draft ? 'the image was pushed, but it is a draft, which the site does not show'
+					: live ? 'the image was pushed and will go live' : `the image was pushed to the branch "${branch}", not to the live site`;
 			} catch (pushErr) {
 				// The commit succeeded but the push failed — images.json is already
 				// updated locally. Tell the user how to recover instead of crashing.
@@ -1146,7 +1148,7 @@ async function runPipeline(jobId, files, body, deps) {
 
 		// ── done ─────────────────────────────────────────────────────────────
 		if (isCancelled(jobId)) warn(`The cancel came too late to stop this job: ${outcome}.`);
-		doneEvent = { type: 'done', slug, title, pushed, pushFailed, otherBranch };
+		doneEvent = { type: 'done', slug, title, pushed, pushFailed, otherBranch, draft };
 
 	} catch (err) {
 		// If DZI tiles reached R2 before the job stopped, they're orphaned unless

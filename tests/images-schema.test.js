@@ -226,7 +226,7 @@ function webpSize(file) {
 
 test('images.json: the stored preview size is the size of the file', () => {
 	// The page reserves room from these numbers; a crop changes the file only.
-	const variants = JSON.parse(fs.readFileSync(IMAGES_JSON, 'utf8')).flatMap(i => i.variants.flatMap(v => [v, ...(v.revisions || [])])).filter(v => v.preview_width);
+	const variants = JSON.parse(fs.readFileSync(IMAGES_JSON, 'utf8')).filter(i => i.published !== false).flatMap(i => i.variants.flatMap(v => [v, ...(v.revisions || [])])).filter(v => v.preview_width);
 	assert.ok(variants.length > 10, `${variants.length} sizes to check`);
 	for (const v of variants) assert.deepEqual([v.preview_width, v.preview_height], webpSize(path.join(__dirname, '../src', v.preview_url)), v.preview_url);
 });

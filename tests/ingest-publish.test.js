@@ -236,15 +236,17 @@ test('ingest: a draft without its files does not stop another picture from being
 	git(f.root, ['init', '--quiet']);
 	git(f.root, ['add', 'src/_data/images.json']);
 	git(f.root, ['commit', '--quiet', '-m', 'Fixture']);
-	const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true', dzi: 'false' }, 'a', {
+	const publish = {
 		validateBuild: async () => ({ ok: true }),
 		runOrThrow: async (command, args) => args[2] === 'push' ? '' : git(f.root, args.slice(2)),
-	});
+	};
+	const result = await f.run({ mode: 'new-target', slug: 'nebula', gitpush: 'true', dzi: 'false' }, 'a', publish);
 	assert.equal(result.error, undefined);
 	assert.match(git(f.root, ['log', '-1', '--format=%s']), /Add image: Nebula/);
 	const drafts = r => r.events.filter(event => event.type === 'warn' && /"later" is a draft/.test(event.message)).length;
-	assert.equal(drafts(result), 0);
-	assert.equal(drafts(await f.run({ mode: 'add-variant', parentSlug: 'later', variantId: 'wide', dzi: 'false' }, 'b')), 1, 'nobody will see this one yet');
+	assert.deepEqual([drafts(result), result.pushed, result.draft], [0, true, false]);
+	const wide = await f.run({ mode: 'add-variant', parentSlug: 'later', variantId: 'wide', gitpush: 'true', dzi: 'false' }, 'b', publish);
+	assert.deepEqual([wide.error, drafts(wide), wide.pushed, wide.draft], [undefined, 1, true, true], 'pushed, but nobody sees it yet');
 });
 
 test('ingest: a writer waits through commit but finishes during a stalled push', { timeout: 5000 }, async t => {

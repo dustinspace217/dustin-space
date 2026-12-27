@@ -331,13 +331,9 @@ homePage: true
 	  below (tagline, CTA) doesn't jump when the logo leaves normal flow.
 
 	  The animation runs on BOTH desktop and mobile (mobile re-enabled
-	  2026-04-22). Two width thresholds appear below and are NOT on/off
-	  switches for the animation:
-	    • 1299px (NAV_COLLAPSE_MAX) — where the nav collapses to the hamburger;
-	      only the menu-open title-snap handler is gated on it.
-	    • 768px — a device-feel tuning threshold inside pickConfig(): it swaps
-	      the ease curve (quadratic on mobile, cubic on desktop), not whether
-	      the animation runs.
+	  2026-04-22). The 768px below is NOT an on/off switch for it: inside
+	  pickConfig() it swaps the ease curve (quadratic on mobile, cubic on
+	  desktop), not whether the animation runs.
 	  The one case that fully skips the animation is prefers-reduced-motion
 	  (handled below), which lets the static nav logo show instead.
 -->
@@ -348,15 +344,6 @@ homePage: true
 	var scrollHint = document.querySelector('.hero-scroll');
 	var slotBorder = document.querySelector('.nav-slot-border');
 	if (!heroLogo) return;
-
-	// Widest viewport at which the nav has collapsed to the hamburger.
-	// MUST stay in sync with the `@media (width < 1300px)` nav-collapse query
-	// in main.css (range syntax since 2026-07-12; collapse applies below 1300,
-	// so this gate is 1299) — the menu-open title-snap handler below is gated
-	// on it. tests/nav-breakpoint.test.js guards this pairing against drift.
-	// (Raised from 768 on 2026-06-10 when the nav split into flanking
-	// clusters and the collapse point moved.)
-	var NAV_COLLAPSE_MAX = 1299;
 
 	// Respect the user's OS-level motion preference (Settings → Accessibility
 	// → Reduce Motion on macOS, or equivalent on other platforms).
@@ -712,9 +699,10 @@ homePage: true
 	// Watch the site header for `.nav-open` class changes. The class is
 	// toggled by the hamburger handler in base.njk (also by the
 	// click-outside-to-close handler), so a MutationObserver is more reliable
-	// than wiring into either entry point. Mobile only — desktop has no
-	// hamburger so the class never toggles there, but check explicitly in
-	// case the breakpoint behavior changes.
+	// than wiring into either entry point. No width check: the hamburger is
+	// the only way to open the menu, and main.css shows it only where the
+	// nav is collapsed. There was a check until 2026-12-27, on innerWidth,
+	// which is rounded: at 1299.6px the menu was open and the title on top.
 	var siteHeaderEl = document.getElementById('site-header');
 	if (siteHeaderEl) {
 
@@ -727,25 +715,6 @@ homePage: true
 				'translateX(-50%) translateY(' + (-phase1End) + 'px) scale(' + navScale + ')';
 		}
 
-		// Compute and apply the transform that matches the current scroll
-		// position — used when the menu closes. Mirrors the math inside
-		// update()'s !inNav block. We don't just call update() here because
-		// update() bails when navForceDocked is true (it's still true at
-		// this moment — we clear the flag below after the transition starts).
-		function restoreFromForceDocked() {
-			heroLogo.style.transition = 'transform 0.2s ease-out';
-			var scrollY = window.scrollY;
-			if (scrollY >= phase1End) {
-				heroLogo.style.transform =
-					'translateX(-50%) translateY(' + (-phase1End) + 'px) scale(' + navScale + ')';
-			} else {
-				var p  = Math.min(1, Math.max(0, scrollY / phase1End));
-				var ep = ease(p);
-				heroLogo.style.transform =
-					'translateX(-50%) translateY(' + (-scrollY) + 'px) scale(' + lerp(1, navScale, ep) + ')';
-			}
-		}
-
 		// Transition-strip timer handle — stored so rapid open→close toggles
 		// can cancel the pending strip. Without the clearTimeout below, an
 		// open immediately followed by a close (<250ms) let the FIRST timer
@@ -756,20 +725,14 @@ homePage: true
 		new MutationObserver(function () {
 			var isOpen = siteHeaderEl.classList.contains('nav-open');
 			if (isOpen && !navForceDocked) {
-				// Width-gate ONLY the snap/open branch. The restore branch is
-				// deliberately ungated: if the viewport crosses the collapse
-				// breakpoint while the menu is open, the eventual close must
-				// still be processed — gating both directions left
-				// navForceDocked stuck true forever (update() bailing on every
-				// scroll frame, title frozen in the nav until reload). That
-				// was QA issue #93. Ungated restore also means recovery never
-				// depends on the manually-synced breakpoint constant.
-				if (window.innerWidth > NAV_COLLAPSE_MAX) return;
 				navForceDocked = true;
 				snapToDocked();
 			} else if (!isOpen && navForceDocked) {
+				// Back to what the scroll position asks for: update() no longer
+				// bails, and it sets the Home link and slot border as well.
 				navForceDocked = false;
-				restoreFromForceDocked();
+				heroLogo.style.transition = 'transform 0.2s ease-out';
+				update();
 			} else {
 				return; // No state change, skip the transition cleanup below.
 			}

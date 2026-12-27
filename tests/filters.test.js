@@ -10,7 +10,7 @@
 
 const { test } = require('node:test');
 const assert   = require('node:assert/strict');
-const { readableDate, formatExposure, dumpSafe, fieldOfView } = require('../lib/filters');
+const { readableDate, formatExposure, dumpSafe, fieldOfView, viewerData } = require('../lib/filters');
 
 // ── readableDate ─────────────────────────────────────────────────────────────
 test('readableDate: ISO date string formats to en-US long form', () => {
@@ -149,4 +149,26 @@ test('fieldOfView: an unsolved image uses the stored numbers, no data gives null
 	assert.deepEqual(fieldOfView({ sky }), { w: 3.53, h: 2.26, deg: 3.53 });
 	assert.equal(fieldOfView({ sky: null }), null);
 	assert.equal(fieldOfView(null), null);
+});
+
+// ── viewerData ───────────────────────────────────────────────────────────────
+
+test('viewerData: names change, and what is missing becomes null or empty', () => {
+	const sky = { aladin_target: 'M 42', ra_deg: 83.8, dec_deg: -5.4, fov_w: 2, fov_h: 1, fov_deg: 2 };
+	// All different, so that two swapped fields show. 1 x 4 - 5 x -1 = 9: 3 degrees a pixel.
+	const wcs = { ra_deg: 84, dec_deg: -5, crpix1: 50.5, crpix2: 25.5, cd11: 1, cd12: 5, cd21: -1, cd22: 4, img_w: 100, img_h: 50, pix_scale_arcsec: 10800 };
+	const [full, bare, noTarget] = viewerData({ variants: [
+		{ id: 'a', dzi_url: 'a.dzi', annotated_dzi_url: 'b.dzi', annotations: [{ name: 'M 42' }], sky, wcs, revisions: [{ id: 'v2' }], equipment: {} },
+		{ id: 'b' }, { id: 'c', sky: { ...sky, aladin_target: null } },
+	] }).variants;
+	assert.deepEqual(full, {
+		id: 'a', dziUrl: 'a.dzi', annotatedDziUrl: 'b.dzi', annotations: [{ name: 'M 42' }],
+		sky: { containerId: 'aladin-a', aladinTarget: 'M 42', fovDeg: 300, raDeg: 83.8, decDeg: -5.4, fovW: 300, fovH: 150 },
+		wcs: { raDeg: 84, decDeg: -5, crpix1: 50.5, crpix2: 25.5, cd11: 1, cd12: 5, cd21: -1, cd22: 4, imgW: 100, imgH: 50 },
+		revisions: [{ id: 'v2' }],
+	});
+	assert.deepEqual(bare, { id: 'b', dziUrl: null, annotatedDziUrl: null, annotations: [], sky: null, wcs: null, revisions: [] });
+	assert.equal(noTarget.sky, null, 'no target, no sky atlas');
+	const [unsolved] = viewerData({ variants: [{ id: 'd', sky: { ...sky, fov_w: 1, fov_h: 2, fov_deg: 3 } }] }).variants;
+	assert.deepEqual([unsolved.sky.fovW, unsolved.sky.fovH, unsolved.sky.fovDeg], [1, 2, 3]);
 });

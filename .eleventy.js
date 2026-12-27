@@ -149,6 +149,7 @@ module.exports = function (eleventyConfig) {
 	// Width, height and longer side of a variant's image in degrees, taken from
 	// its plate solution when it has one. Implementation lives in lib/filters.js.
 	eleventyConfig.addFilter("fieldOfView", filters.fieldOfView);
+	eleventyConfig.addFilter("viewerData", filters.viewerData);
 
 	// Converts field of view from degrees to a human-readable arcminute string.
 	// Accepts width and height in degrees (from the fieldOfView filter).

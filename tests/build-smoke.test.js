@@ -28,7 +28,7 @@ const os          = require('node:os');
 const path        = require('node:path');
 const { spawnSync } = require('node:child_process');
 const crypto      = require('node:crypto');
-const { readableDate } = require('../lib/filters');
+const { readableDate, viewerData } = require('../lib/filters');
 const { ASSETS } = require('../lib/versioned-assets');
 
 const REPO_ROOT     = path.join(__dirname, '..');
@@ -232,6 +232,11 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 			//    loader block has neither src nor href, so it passes.
 			assert.ok(!/<(?:script|link)[^>]*(?:src|href)=["'][^"']*openseadragon/.test(html),
 				`gallery/${img.slug}/: an eager OpenSeadragon <script src>/<link href> is back — D5 lazy-load regressed`);
+
+			// The viewer's data arrives whole. Check 7 covers the hashes in its picture names.
+			const data = html.match(/<script id="image-data" type="application\/json">([\s\S]*?)<\/script>/)[1];
+			assert.deepEqual(JSON.parse(data.replace(/\/immutable(\/img\/[^"]+)\.[0-9a-f]{8}(\.\w+")/g, '$1$2')),
+				JSON.parse(JSON.stringify(viewerData(img))), `gallery/${img.slug}/: #image-data`);
 
 			// The structured data parses, and names whoever took the exposures when
 			// that was not Dustin.

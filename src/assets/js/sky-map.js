@@ -146,9 +146,9 @@
 			survey.setOpacity(Math.min(1, Math.max(0, Math.log(SURVEY_FROM / v.fov) / Math.log(SURVEY_FROM / SURVEY_FULL))));
 			// Around a picture its sky gets as bright as that of the picture, which would
 			// lie on it like a cut-out otherwise. The picture itself never changes.
-			var near = L.inView(v, pictures)[0], part = near ? L.presence(v, near) : 0;
-			survey.setGamma(SURVEY_GAMMA + part * (near ? near.gamma - SURVEY_GAMMA : 0));
-			survey.setBrightness(part * (near ? near.brightness : 0));
+			var tone = L.tone(v, pictures, SURVEY_GAMMA);
+			survey.setGamma(tone.gamma);
+			survey.setBrightness(tone.brightness);
 		}
 
 		// In flight only the destination is loaded, not what it passes over; and what is
@@ -172,11 +172,7 @@
 			}
 		});
 
-		// Down to the finest detail of the picture, or of the survey where there is none,
-		// but no further. The Milky Way alone has little: one degree. If the view is closer
-		// already it stays: a new limit would throw it out.
-		var detail = shown[0] || (survey && survey.added ? { order: SURVEY_ORDER } : null);
-		var closest = Math.min(v.fov, detail ? L.closest(detail, v.width) : 1);
+		var closest = L.limit(v, shown[0] || (survey && survey.added ? { order: SURVEY_ORDER } : null));
 		if (!flying && closest !== limit) {
 			limit = closest;
 			aladin.setFoVRange(limit, 360);
@@ -244,22 +240,57 @@
 		stage.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
 	}
 
+	/** skyAt: the place on the sky at x, y on the map, or null outside the oval, where Aladin throws an error. */
+	function skyAt(x, y) {
+		try {
+			var at = aladin.pix2world(x, y, 'icrs');       // without 'icrs' it answers in galactic coordinates
+			return isFinite(at[0] + at[1]) ? { ra: at[0], dec: at[1] } : null;
+		} catch { return null; }
+	}
+
 	/**
 	 * hold: from now on the place at x, y stays there while zooming. Aladin zooms to the
 	 * middle of the view, so whoever points at a picture and turns the wheel would end
-	 * next to it.
+	 * next to it. A mark stands for its picture, which may be much smaller.
 	 */
 	function hold(x, y) {
-		var at = aladin && aladin.pix2world(x, y, 'icrs');
-		held = at && isFinite(at[0] + at[1]) ? { x: x, y: y, ra: at[0], dec: at[1] } : null;
+		if (!aladin) return;
+		var p = pictures.find(function (q) { return q.at && Math.hypot(q.at.x - x, q.at.y - y) <= 18; });
+		var at = p || skyAt(x, y);
+		held = at ? { x: p ? p.at.x : x, y: p ? p.at.y : y, ra: at.ra, dec: at.dec, fov: aladin.getFov()[0] } : null;
 	}
 
-	/** keepHeld: after each step of a zoom, move the view so that the held place is back where it was. */
+	/**
+	 * keepHeld: after each step of a zoom, move the view so that the held place is back
+	 * where it was. First towards it on the sky, as much as the view has shrunk: that is
+	 * right for small angles and never jumps. Then by what is still missing on screen,
+	 * unless that makes it worse, as it can near the edge of the oval and near a pole.
+	 */
 	function keepHeld() {
 		if (!held || !aladin || flying) return;
-		var now = aladin.world2pix(held.ra, held.dec);
-		var to = now && aladin.pix2world(stage.clientWidth / 2 + now[0] - held.x, stage.clientHeight / 2 + now[1] - held.y, 'icrs');
-		if (to && isFinite(to[0] + to[1])) aladin.gotoRaDec(to[0], to[1]);
+		var v = view(), part = 1 - v.fov / held.fov;
+		if (!part) return;
+		held.fov = v.fov;
+		// On the way out to the whole sky there is no need: it would only end up askew.
+		if (part < 0 && v.fov > 60) return;
+		var missing = function () {
+			var now = aladin.world2pix(held.ra, held.dec);
+			return now ? [now[0] - held.x, now[1] - held.y] : [Infinity, Infinity];
+		};
+		var center = L.along(v, held, part);
+		aladin.gotoRaDec(center.ra, center.dec);
+		for (var k = 0, off = missing(); k < 3 && Math.hypot(off[0], off[1]) > 0.5; k++) {
+			var to = isFinite(off[0]) && skyAt(v.width / 2 + off[0], v.height / 2 + off[1]);
+			if (!to) return;
+			aladin.gotoRaDec(to.ra, to.dec);
+			var left = missing();
+			if (Math.hypot(left[0], left[1]) >= Math.hypot(off[0], off[1])) {
+				aladin.gotoRaDec(center.ra, center.dec);
+				return;
+			}
+			center = to;
+			off = left;
+		}
 	}
 
 	/** between: the point between two fingers, on the map. */
@@ -280,9 +311,8 @@
 		else if (minus) aladin.decreaseZoom();
 		else {
 			var step = Math.min(stage.clientWidth, stage.clientHeight) / 6;
-			// Without 'icrs' it answers in galactic coordinates, like the map lies.
-			var to = aladin.pix2world(stage.clientWidth / 2 + way[0] * step, stage.clientHeight / 2 + way[1] * step, 'icrs');
-			if (to) aladin.gotoRaDec(to[0], to[1]);
+			var to = skyAt(stage.clientWidth / 2 + way[0] * step, stage.clientHeight / 2 + way[1] * step);
+			if (to) aladin.gotoRaDec(to.ra, to.dec);
 		}
 	}
 
@@ -385,8 +415,10 @@
 			box.addEventListener('wheel', function (e) {
 				taken();
 				var at = stage.getBoundingClientRect();
-				hold(e.clientX - at.left, e.clientY - at.top);
+				if (!e.buttons) hold(e.clientX - at.left, e.clientY - at.top);
 			}, before);
+			// Another size, other pixels. Before Aladin hears of it and zooms along.
+			window.addEventListener('resize', function () { held = null; });
 			// Two fingers: the place between them follows them.
 			box.addEventListener('touchstart', function (e) { if (e.touches.length === 2) hold.apply(null, between(e.touches)); }, before);
 			box.addEventListener('touchmove', function (e) {
@@ -395,7 +427,7 @@
 				held.x = at[0];
 				held.y = at[1];
 			}, before);
-			box.addEventListener('touchend', function () { held = null; }, before);
+			['touchend', 'touchcancel'].forEach(function (type) { box.addEventListener(type, function () { held = null; }, before); });
 			list.addEventListener('click', function (e) {
 				var link = e.target.closest('a');
 				if (link) take(e, pictures.find(function (p) { return p.link === link; }));

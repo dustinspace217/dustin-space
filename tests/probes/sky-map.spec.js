@@ -47,10 +47,12 @@ async function open(page, hash = '', { survey = true } = {}) {
 	await page.addInitScript(() => {
 		window.widths = [];
 		window.gone = [];
+		window.centers = [];
 		document.addEventListener('DOMContentLoaded', () => {
 			const map = document.getElementById('smap-map');
 			if (!map) return;
 			map.addEventListener('AL:zoom.changed', (e) => window.widths.push(e.detail.fovX));
+			map.addEventListener('AL:position.changed', (e) => window.centers.push([e.detail.ra, e.detail.dec]));
 			map.addEventListener('AL:Layer.removed', (e) => window.gone.push(e.detail.layer.name));
 		});
 	});
@@ -188,42 +190,77 @@ test('@ci sky map: the flight arrives, and a turn of the wheel goes deeper', asy
 	await expect.poll(async () => { await page.mouse.wheel(0, -400); return deepest(); }, { timeout: 15000 }).toBeGreaterThan(before + 1);
 });
 
-/** turn: the wheel over a place, until the view no longer changes. Returns its width in degrees. */
-async function turn(page, at) {
+/** turn: the wheel over a place, in or out, until the view is as wide as expected. A slow machine only takes longer. */
+async function turn(page, at, width, way = -240) {
 	await page.mouse.move(at.x, at.y);
-	for (let k = 0, still = 0, last = 0; k < 120 && still < 6; k++) {
-		await page.mouse.wheel(0, -240);
-		await page.waitForTimeout(80);
-		const now = await page.evaluate(() => window.widths.at(-1));
-		still = now === last ? still + 1 : 0;
-		last = now;
-	}
-	return page.evaluate(() => window.widths.at(-1));
+	await expect.poll(async () => {
+		for (let k = 0; k < 5; k++) { await page.mouse.wheel(0, way); await page.waitForTimeout(60); }
+		return page.evaluate(() => window.widths.at(-1));
+	}, { timeout: 60000, intervals: [100] }).toBeCloseTo(width, 2);
 }
+const middleOf = ({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 });
 
 test('@ci sky map: the wheel over a mark leads into that picture, down to its finest tiles', async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 850 });
 	const asked = await open(page);
-	const mark = await page.locator('#smap-marks a', { hasText: 'Veil' }).locator('img').boundingBox();
-	const width = await turn(page, { x: mark.x + mark.width / 2, y: mark.y + mark.height / 2 });
-	expect(width).toBeCloseTo(0.209, 2);
+	const mark = middleOf(await page.locator('#smap-marks a', { hasText: 'Veil' }).locator('img').boundingBox());
+	await turn(page, mark, 0.209);
 	await expect.poll(() => asked.some((p) => p.includes('/veil-nebula/Norder8/')), { timeout: 15000 }).toBe(true);
 	expect(asked.filter((p) => /Norder[5-9]/.test(p) && !p.includes('/veil-nebula/')), 'and into no other').toEqual([]);
+});
+
+test('@ci sky map: at the rim of a mark the wheel still finds a tiny picture, and out again nothing leaps', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 850 });
+	const failures = [];
+	page.on('pageerror', (e) => failures.push(e.message));
+	const asked = await open(page);
+	// The Whirlpool is 0.2 degrees wide. Ten pixels beside its middle are 2.5 degrees here.
+	const mark = middleOf(await page.locator('#smap-marks a', { hasText: 'M51' }).locator('img').boundingBox());
+	await turn(page, { x: mark.x + 10, y: mark.y + 4 }, 0.104);
+	await expect.poll(() => asked.some((p) => p.includes('/whirlpool-galaxy/Norder9/')), { timeout: 15000 }).toBe(true);
+	// It lies near a pole of the map, where keeping a place can turn the view upside down.
+	await page.evaluate(() => { window.centers = []; });
+	await turn(page, { x: mark.x, y: mark.y + 330 }, 360, 240);
+	const steps = await page.evaluate(() => window.centers.slice(1).map(([ra, dec], k) => {
+		const r = Math.PI / 180, [ra0, dec0] = window.centers[k];
+		return Math.acos(Math.min(1, Math.sin(dec * r) * Math.sin(dec0 * r) + Math.cos(dec * r) * Math.cos(dec0 * r) * Math.cos((ra - ra0) * r))) / r;
+	}));
+	expect(Math.max(0, ...steps)).toBeLessThan(5);
+	await expect(marks(page)).toHaveCount(await page.locator('#smap-list a').count());
+	// In a corner there is no sky to hold on to.
+	const stage = await page.locator('#smap-stage').boundingBox();
+	await page.mouse.move(stage.x + stage.width - 12, stage.y + 12);
+	for (let k = 0; k < 5; k++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(60); }
+	expect(failures).toEqual([]);
+});
+
+test('@ci sky map: another window size after the wheel leaves the view where it is', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 850 });
+	await open(page, '#veil-nebula');
+	await expect(marks(page)).toHaveCount(0, { timeout: 20000 });
+	const stage = await page.locator('#smap-stage').boundingBox();
+	await turn(page, { x: stage.x + 1100, y: stage.y + 200 }, 0.104);       // beside the Veil
+	const center = () => page.evaluate(() => window.centers.at(-1).map((n) => Number(n.toFixed(3))));
+	const before = await center();
+	await page.setViewportSize({ width: 800, height: 850 });
+	await page.waitForTimeout(1500);
+	expect(await center()).toEqual(before);
 });
 
 test('@ci sky map: where there is no picture it goes down to the detail of the survey', async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 850 });
 	const { survey } = await open(page), stage = await page.locator('#smap-stage').boundingBox();
-	const empty = { x: stage.x + stage.width * 0.3, y: stage.y + stage.height * 0.7 };
-	expect(await turn(page, empty)).toBeCloseTo(0.104, 2);
+	await turn(page, { x: stage.x + stage.width * 0.3, y: stage.y + stage.height * 0.7 }, 0.104);
 	await expect.poll(() => survey.some((p) => p.includes('/Norder9/')), { timeout: 15000 }).toBe(true);
 });
 
 test('@ci sky map: without the survey it stops at one degree', async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 850 });
 	await open(page, '', { survey: false });
-	const stage = await page.locator('#smap-stage').boundingBox();
-	expect(await turn(page, { x: stage.x + stage.width * 0.3, y: stage.y + stage.height * 0.7 })).toBeCloseTo(1, 2);
+	const stage = await page.locator('#smap-stage').boundingBox(), at = { x: stage.x + stage.width * 0.3, y: stage.y + stage.height * 0.7 };
+	await turn(page, at, 1);
+	for (let k = 0; k < 8; k++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(80); }
+	expect(await page.evaluate(() => window.widths.at(-1))).toBeCloseTo(1, 2);
 });
 
 test('@ci sky map: two fingers keep the place between them', async ({ browser }) => {
@@ -265,7 +302,7 @@ test('@ci sky map: the survey takes on the brightness of the sky in the picture'
 	// Aladin: (color + brightness) ^ gamma. The stand-in survey is 35 of 255 green.
 	const green = (gamma, brightness) => 255 * (35 / 255 + brightness) ** gamma;
 	const skyTiles = require('../../src/_data/skyTiles.json');
-	for (const [slug, name] of [['andromeda-galaxy', 'andromeda-galaxy-srgb'], ['hidden-galaxy', 'hidden-galaxy'], ['tarantula-nebula', 'tarantula-nebula-v2']]) {
+	for (const [slug, name] of [['ngc-6914', 'ngc-6914'], ['hidden-galaxy', 'hidden-galaxy'], ['tarantula-nebula', 'tarantula-nebula-v2']]) {
 		await pick(page, slug);
 		await expect.poll(async () => Math.abs((await color(page))[1] - green(skyTiles[name].gamma, skyTiles[name].brightness)), { message: slug, timeout: 20000 }).toBeLessThan(4);
 	}
@@ -277,9 +314,9 @@ test('@ci sky map: the picture itself keeps its colors', async ({ page }) => {
 	await open(page, '#hidden-galaxy');         // where the survey changes most
 	// Here the stand-in picture fills the sky. Its tile is 29, 35, 59.
 	const off = async () => Math.max(...(await color(page)).map((n, k) => Math.abs(n - [29, 35, 59][k])));
+	// When the survey is there, the picture is taken off and put back on top of it.
+	await expect.poll(() => page.evaluate(() => window.gone), { timeout: 20000 }).toContain('The Hidden Galaxy');
 	await expect.poll(off, { timeout: 20000 }).toBeLessThan(4);
-	await page.waitForTimeout(3000);
-	expect(await off()).toBeLessThan(4);
 });
 
 test('@ci sky map: the link on a picture page leads to that picture on the map', async ({ page }) => {

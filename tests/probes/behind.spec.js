@@ -134,8 +134,18 @@ for (const [width, height] of [[1400, 850], [390, 844]]) {
 				return clear.apply(this, arguments);
 			};
 		});
+		// One more galaxy, whose number would lie on the name of M101 above its circle.
+		const m101 = require('../../src/_data/images.json').find((i) => i.slug === 'm101-pinwheel-galaxy').variants[0].annotations.find((a) => a.name.replace(/\s+/g, '') === 'M101');
+		await page.route('**/gallery/m101-pinwheel-galaxy/', async (route) => {
+			const answer = await route.fetch(), html = await answer.text();
+			const top = m101.y - m101.radius * 6252 / 4176 - (width > 1000 ? 0.018 : 0.05);
+			expect(html).toContain('"galaxies":[');
+			await route.fulfill({ response: answer, body: html.replace('"galaxies":[', `"galaxies":[[${m101.x - 0.05},${top},13.5],`) });
+		});
 		await openViewer(page, 'm101-pinwheel-galaxy', 6252, 4176);
 		await page.locator('.osd-behind-btn').click();
+		const lone = await page.evaluate(() => window.numbers.length);
+		expect(lone).toBeGreaterThan(0);
 		await page.locator('.osd-objects-btn').click();
 		const names = page.locator('.osd-annotation:not(.osd-overlay--hidden) .osd-annotation-label:not([data-side="none"])');
 		/** clash: two names, or a name and a number, that lie over each other; empty if none do. */
@@ -150,6 +160,17 @@ for (const [width, height] of [[1400, 850], [390, 844]]) {
 		await expect.poll(clash, { timeout: 10000 }).toEqual([]);
 		const first = await names.count();
 		expect(first).toBeGreaterThan(width > 1000 ? 7 : 2);
+		await expect(names.filter({ hasText: /^M\s*101/ }), 'the galaxy itself is always named').toHaveCount(1);
+		// Another window size, and a kind of object switched off and on.
+		await page.setViewportSize({ width: width + 90, height: height - 120 });
+		await expect.poll(clash, { timeout: 10000 }).toEqual([]);
+		await page.setViewportSize({ width, height });
+		await expect.poll(clash, { timeout: 10000 }).toEqual([]);
+		const chip = page.locator('.osd-filter-chip').first();
+		await chip.click();
+		await expect.poll(clash, { timeout: 10000 }).toEqual([]);
+		await chip.click();
+		await expect(names).toHaveCount(first);
 		await page.evaluate(() => {
 			const v = OpenSeadragon.getViewer('osd-viewer').viewport;
 			v.zoomTo(v.getHomeZoom() * 12);

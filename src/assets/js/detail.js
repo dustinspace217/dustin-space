@@ -2236,12 +2236,11 @@
 				annotationEls.push(el);
 			});
 
-			placeAnnotationLabels();
-
 			// Build the filter chip bar for this variant's mix of categories.
 			// Runs after the elements exist so the counts match what's on
 			// screen; single-category variants get no bar (nothing to filter).
 			buildFilterChips(variant);
+			placeAnnotationLabels();        // after the chips: they reset what is filtered out
 
 			// Reconcile element visibility with the CURRENT toggle state. This
 			// runs in swapTileSource's deferred 'open' handler, and the Objects
@@ -2387,8 +2386,8 @@
 
 		/**
 		 * placeAnnotationLabels — puts each name where it covers no other name and no
-		 * mark: right of its dot or above its circle as long as there is room, on
-		 * another side if not. A name without room waits until zooming in makes some.
+		 * dot: right of its own dot or above its circle as long as there is room, on
+		 * another side if not. The largest object chooses first. A name without room waits until zooming in makes some.
 		 * Runs when the names are made, when a zoom has ended, and when the filters or
 		 * the window change. The view may be anywhere: only distances count.
 		 */
@@ -2396,7 +2395,8 @@
 			if (!viewer || !annotationSpots.length) return;
 			// How many pixels a viewport unit, the width of the picture, takes on screen.
 			var scale = viewer.viewport.getZoom(true) * viewer.viewport.getContainerSize().x;
-			var spots = annotationSpots.filter(function (s) { return activeCategories[s.el.getAttribute('data-object-category')] !== false; });
+			var spots = annotationSpots.filter(function (s) { return activeCategories[s.el.getAttribute('data-object-category')] !== false; })
+				.sort(function (a, b) { return b.r - a.r; });
 			LabelPlaces.place(spots.map(function (s) {
 				var x = s.x * scale, y = s.y * scale, r = s.r * scale, w = s.label.offsetWidth, h = s.label.offsetHeight;
 				// The distances are those of .osd-annotation-label in main.css.

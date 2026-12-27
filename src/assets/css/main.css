@@ -1717,7 +1717,7 @@ p + p {
 
 /* ── OSD catalog object annotations ─────────────────────────────────────
    Each .osd-annotation is a zero-size div anchored by OSD to an image
-   coordinate. The dot marks the exact point; the label extends to the right.
+   coordinate. The dot marks the exact point; the label sits beside it.
    pointer-events:none lets mouse/touch events fall through to OSD.
 ────────────────────────────────────────────────────────────────────────── */
 .osd-annotation {

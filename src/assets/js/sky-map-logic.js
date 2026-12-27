@@ -65,6 +65,16 @@
 	}
 
 	/**
+	 * limit: how narrow the view may get: down to the finest detail of what is shown,
+	 * or to one degree if that is only the Milky Way. If the view is narrower already
+	 * it stays: a wider limit would throw it out.
+	 * @param {{order: number}|null} detail - the picture or survey that is shown
+	 */
+	function limit(view, detail) {
+		return Math.min(view.fov, detail ? closest(detail, view.width) : 1);
+	}
+
+	/**
 	 * flight: the camera path between two views, after van Wijk and Nuij,
 	 * "Smooth and efficient zooming and panning" (2003): out, across and in
 	 * again, at a speed that looks even.
@@ -115,9 +125,22 @@
 	 * picture on screen, from 40 pixels to 200, and falls again as the picture leaves.
 	 */
 	function presence(view, p) {
-		var limit = function (n) { return Math.min(1, Math.max(0, n)); };
+		var part = function (n) { return Math.min(1, Math.max(0, n)); };
 		var reach = Math.hypot(view.fov, view.fov * view.height / view.width) / 2;
-		return limit((p.w / view.fov * view.width - 40) / 160) * limit((reach + Math.hypot(p.w, p.h) / 2 - separation(view, p)) / reach);
+		return part((p.w / view.fov * view.width - 40) / 160) * part((reach + Math.hypot(p.w, p.h) / 2 - separation(view, p)) / reach);
+	}
+
+	/**
+	 * tone: gamma and brightness for the survey, so that around a picture its sky is as
+	 * bright as that of the picture. Between two pictures it is a mixture, without jumps.
+	 * @param {number} gamma - where there is no picture; the brightness is 0 there
+	 */
+	function tone(view, pictures, gamma) {
+		var parts = pictures.map(function (p) { return p.tiles ? presence(view, p) : 0; });
+		var sum = Math.max(1, parts.reduce(function (a, b) { return a + b; }, 0));
+		return pictures.reduce(function (t, p, i) {
+			return { gamma: t.gamma + parts[i] / sum * (p.gamma - gamma), brightness: t.brightness + parts[i] / sum * p.brightness };
+		}, { gamma: gamma, brightness: 0 });
 	}
 
 	/**
@@ -137,5 +160,5 @@
 		}), texts);
 	}
 
-	return { separation: separation, along: along, wholeSky: wholeSky, oval: oval, closeUp: closeUp, closest: closest, flight: flight, inView: inView, presence: presence, placeLabels: placeLabels };
+	return { separation: separation, along: along, wholeSky: wholeSky, oval: oval, closeUp: closeUp, closest: closest, limit: limit, flight: flight, inView: inView, presence: presence, tone: tone, placeLabels: placeLabels };
 }));

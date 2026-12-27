@@ -62,6 +62,7 @@ const CASES = [
 			{ ra: 84.05,  dec: -1.20 },           // reference point exactly
 			{ ra: 84.30,  dec: -1.05 },           // off-center
 			{ ra: 83.80,  dec: -1.45 },           // opposite quadrant
+			{ ra: 86.05,  dec:  0.80 },           // far out, where the sky's curve shows
 		],
 	},
 	{
@@ -181,6 +182,12 @@ test('wcs epsilon boundary: det just BELOW 1e-20 → both sides null', () => {
 		'browser side returned coordinates below its own epsilon');
 	assert.equal(server.skyToPixelFrac(...toServerArgs(wcs, { ra: 10, dec: 10 })), null,
 		'server side returned coordinates below its own epsilon');
+});
+
+test('wcs cross-consistency: the far side of the sky → both sides return null', () => {
+	const { wcs } = CASES[0];
+	assert.equal(DSWcs.skyToPixelFrac(264, 1.2, { ...wcs }), null);
+	assert.equal(server.skyToPixelFrac(...toServerArgs(wcs, { ra: 264, dec: 1.2 })), null);
 });
 
 test('wcs cross-consistency: degenerate CD matrix → both sides return null', () => {

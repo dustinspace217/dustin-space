@@ -196,6 +196,14 @@ test('@ci ingest: a push to another branch than main is not called published', a
 	await expect(page.locator('#progress-log')).not.toContainText('published as');
 });
 
+test('@ci ingest: a version of a draft is not called published', async ({ page }) => {
+	await openIngest(page, { ...PUBLISHED, draft: true });
+	await publish(page);
+	await expect(page.locator('#publish-status')).toHaveText('Pushed as a draft, not shown');
+	await expect(page.locator('#progress-log .log-done')).toContainText('the site does not show it until');
+	await expect(page.locator('#progress-log')).not.toContainText('published as');
+});
+
 test('@ci ingest: Cancel appears only once there is a job to cancel', async ({ page }) => {
 	let finishUpload;
 	await openIngest(page, { type: 'step', message: 'Working' }, new Promise(resolve => { finishUpload = resolve; }));

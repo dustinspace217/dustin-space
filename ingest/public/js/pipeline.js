@@ -295,11 +295,14 @@ function connectToJob(jobId, rejoining) {
 					? `Done! Image "${event.title}" is saved on this computer as ${page}, but not pushed.`
 					: event.otherBranch
 						? `Done! Image "${event.title}" was pushed to the branch "${event.otherBranch}". The live site does not show it until that branch is merged into main.`
-						: `Done! Image "${event.title}" published as ${page}`);
+						: event.draft
+							? `Done! Image "${event.title}" was pushed. It is a draft, so the site does not show it until "published": false is taken out of images.json.`
+							: `Done! Image "${event.title}" published as ${page}`);
 				clearPictureFields();
 				statusEl.textContent = unsure ? 'Saved, push not confirmed'
 					: !online ? 'Saved, not pushed'
-					: event.otherBranch ? `Pushed to ${event.otherBranch}, not the live site` : '✓ Published';
+					: event.otherBranch ? `Pushed to ${event.otherBranch}, not the live site`
+					: event.draft ? 'Pushed as a draft, not shown' : '✓ Published';
 
 				// Refresh the browse panel so the new entry appears immediately.
 				// loadGallery() is defined in browse.js (loaded after this file).

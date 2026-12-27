@@ -15,6 +15,7 @@
 'use strict';
 
 const fs   = require('fs');
+const os   = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { IMAGES_JSON } = require('./gallery');
@@ -41,9 +42,10 @@ async function makeSkyTiles({ dzi, wcs, outDir, run }) {
 	const variant = path.join(path.dirname(outDir), 'sky-variant.json');
 	fs.writeFileSync(variant, JSON.stringify({ dzi_url: pathToFileURL(dzi).href, wcs }));
 	// uv brings Python and its packages along. The largest picture so far, 88 megapixels,
-	// takes about two minutes, the first run on a computer a little longer.
+	// takes about two minutes, the first run on a computer a little longer. uv's installer
+	// puts it into ~/.local/bin, which a program started from the desktop may not search.
 	const { stdout, stderr, error } = await run('uv', ['run', '--quiet', TOOL, '--variant', variant, '--out', path.join(outDir, 'sky')],
-		{ cwd: PROJECT_ROOT, timeout: 15 * 60 * 1000 });
+		{ cwd: PROJECT_ROOT, timeout: 15 * 60 * 1000, env: { ...process.env, PATH: `${process.env.PATH}:${path.join(os.homedir(), '.local/bin')}` } });
 	if (error) {
 		if (error.code === 'ENOENT') throw new Error('"uv" is not installed, which runs tools/sky_tiles.py');
 		// The last line of a Python error says what happened.

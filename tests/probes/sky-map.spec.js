@@ -52,7 +52,13 @@ async function open(page, hash = '', { survey = true } = {}) {
 			const map = document.getElementById('smap-map');
 			if (!map) return;
 			map.addEventListener('AL:zoom.changed', (e) => window.widths.push(e.detail.fovX));
-			map.addEventListener('AL:position.changed', (e) => window.centers.push([e.detail.ra, e.detail.dec]));
+			// Once a frame: a position that is tried and taken back at once is never seen.
+			let center = null;
+			map.addEventListener('AL:position.changed', (e) => { center = [e.detail.ra, e.detail.dec]; });
+			(function look() {
+				if (center && center !== window.centers.at(-1)) window.centers.push(center);
+				requestAnimationFrame(look);
+			}());
 			map.addEventListener('AL:Layer.removed', (e) => window.gone.push(e.detail.layer.name));
 		});
 	});
@@ -245,6 +251,11 @@ async function turn(page, at, width, way = -240) {
 		return page.evaluate(() => window.widths.at(-1));
 	}, { timeout: 60000, intervals: [100] }).toBeCloseTo(width, 2);
 }
+/** largestStep: by how many degrees the center of the view has moved at once, at most. */
+const largestStep = (page) => page.evaluate(() => Math.max(0, ...window.centers.slice(1).map(([ra, dec], k) => {
+	const r = Math.PI / 180, [ra0, dec0] = window.centers[k];
+	return Math.acos(Math.min(1, Math.sin(dec * r) * Math.sin(dec0 * r) + Math.cos(dec * r) * Math.cos(dec0 * r) * Math.cos((ra - ra0) * r))) / r;
+})));
 const middleOf = ({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 });
 
 test('@ci sky map: the wheel over a mark leads into that picture, down to its finest tiles', async ({ page }) => {
@@ -271,17 +282,22 @@ test('@ci sky map: beside the middle of a mark the wheel still finds a tiny pict
 	// It lies near a pole of the map, where keeping a place can turn the view upside down.
 	await page.evaluate(() => { window.centers = []; });
 	await turn(page, { x: mark.x, y: mark.y + 230 }, 360, 240);
-	const steps = await page.evaluate(() => window.centers.slice(1).map(([ra, dec], k) => {
-		const r = Math.PI / 180, [ra0, dec0] = window.centers[k];
-		return Math.acos(Math.min(1, Math.sin(dec * r) * Math.sin(dec0 * r) + Math.cos(dec * r) * Math.cos(dec0 * r) * Math.cos((ra - ra0) * r))) / r;
-	}));
-	expect(Math.max(0, ...steps)).toBeLessThan(5);
+	expect(await largestStep(page)).toBeLessThan(5);
 	await expect(marks(page)).toHaveCount(await page.locator('#smap-list a').count());
 	// In a corner there is no sky to hold on to.
 	const stage = await page.locator('#smap-stage').boundingBox();
 	await page.mouse.move(stage.x + stage.width - 12, stage.y + 12);
 	for (let k = 0; k < 5; k++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(60); }
 	expect(failures).toEqual([]);
+});
+
+test('@ci sky map: near the edge of the sky the wheel goes in and out without leaps', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 850 });
+	await open(page);
+	const stage = await page.locator('#smap-stage').boundingBox();
+	await page.mouse.move(stage.x + stage.width * 0.3, stage.y + stage.height * 0.12);
+	for (const way of [-240, 240]) for (let k = 0; k < 45; k++) { await page.mouse.wheel(0, way); await page.waitForTimeout(35); }
+	expect(await largestStep(page)).toBeLessThan(30);
 });
 
 test('@ci sky map: another window size after the wheel leaves the view where it is', async ({ page }) => {

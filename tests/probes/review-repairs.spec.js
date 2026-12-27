@@ -75,6 +75,7 @@ test('@ci Atlas footprint follows the rotated plate solution', async ({ page }) 
 		const data = JSON.parse(document.getElementById('image-data').textContent);
 		return window.atlasCorners.map(([ra, dec]) => window.DSWcs.skyToPixelFrac(ra, dec, data.variants[0].wcs));
 	});
+	expect(await page.evaluate(() => window.atlasOptions.log), 'by default Aladin reports the page to CDS').toBe(false);
 	const edges = [[0, 0], [1, 0], [1, 1], [0, 1]];
 	for (let index = 0; index < edges.length; index++) {
 		expect(fractions[index].x).toBeCloseTo(edges[index][0], 8);

@@ -1765,11 +1765,15 @@ p + p {
    ButtonGroup) so it sits inline with zoom-in / zoom-out / home. */
 .osd-objects-btn,
 .osd-grid-btn,
-.osd-moon-btn {
+.osd-moon-btn,
+.osd-behind-btn {
 	/* OSD sets display:inline-block and position:relative on its
 	   Button wrappers — no need to override those. */
 	cursor: pointer;
 }
+
+/* The zoom buttons of the sky maps. Aladin's style sheet takes their focus ring away. */
+.aladin-container .aladin-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* Active state: warm-orange tint matching OSD's native hover palette.
    Sepia converts the grayscale sphere to warm tones; saturate boosts
@@ -1826,12 +1830,37 @@ p + p {
 	color: rgba(255, 255, 255, 0.85);
 }
 
+/* The galaxies behind the picture (behind.js). */
+.osd-behind { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.osd-behind-legend {
+	position: absolute;
+	left: 50%;
+	bottom: 74px;                    /* above the coordinates and the hint bar */
+	transform: translateX(-50%);
+	width: max-content;
+	max-width: min(40rem, calc(100% - 24px));
+	margin: 0;
+	padding: 6px 12px;
+	font-size: 0.8125rem;
+	line-height: 1.5;
+	text-align: center;
+	color: rgba(255, 255, 255, 0.92);
+	background: rgba(0, 0, 0, 0.6);
+	border-radius: var(--radius-sm);
+	text-shadow: var(--label-outline);
+	pointer-events: none;
+}
+.osd-behind-legend i { display: inline-block; width: 9px; height: 9px; border: 1.5px solid #ffcd78; border-radius: 50%; }
+.osd-behind-legend .is-quasar { border-color: #7fe3f5; border-radius: 0; transform: rotate(45deg); margin: 0 2px; }
+
 /* Annotations, grid and Moon all fade in and out at one speed. Hidden is a
    class, not display:none: OpenSeadragon's addOverlay() clears an inline
    display, and display cannot fade. visibility changes at the end of the fade
    out, so that the browser stops painting what can't be seen. */
 .osd-annotation,
 .osd-grid-canvas,
+.osd-behind,
+.osd-behind-legend,
 .osd-moon {
 	transition: opacity var(--overlay-fade) ease-in-out;
 }
@@ -2022,7 +2051,8 @@ p + p {
 	/* Anchored inside #osd-viewer (position:relative — detail.js appends
 	   the bar there). The button group renders at top-left 0,0: six
 	   buttons of 35px (zoom in, zoom out, home, Objects, Sky Grid, Moon),
-	   43px tall. left:218px starts the bar one gap after them. ADDING A BUTTON means
+	   43px tall. left:218px starts the bar one gap after them; the rule below
+	   makes room for a seventh, What's Behind It. ADDING A BUTTON means
 	   moving this, because the bar covers whatever it overlaps. top:3px
 	   centers the 37px-tall bar against the 43px button row. max-width
 	   leaves the bar its remaining row width, so overflow chips wrap below
@@ -2054,6 +2084,9 @@ p + p {
    (QA 2026-08-07, CR-1≡AA-1 — a class-hidden bar broke Tab in both
    directions). */
 .osd-filter-chips[hidden] { display: none; }
+@media (min-width: 601px) {              /* on a phone the bar has a row of its own */
+	#osd-viewer:has(.osd-behind-btn) .osd-filter-chips { left: 253px; max-width: calc(100% - 261px); }
+}
 /* Too little room beside the buttons on a phone: a row of its own below them. */
 @media (max-width: 600px) {
 	.osd-filter-chips { top: 46px; left: 4px; max-width: calc(100% - 8px); }
@@ -4649,6 +4682,94 @@ p + p {
 	.ll-back { display: block; }
 	.ll-stop { padding-bottom: min(calc(var(--ll-gap) * 0.4), 60vh); }
 	.ll-stop h2 a { scroll-margin-top: 80px; }
+}
+
+/* ============================================================
+   WHERE THIS LIGHT COMES FROM: the sky map
+   ============================================================ */
+.smap-page { padding-top: 64px; }                 /* under the fixed site header */
+.smap-stage {
+	position: relative;
+	/* The map and the row of pictures below it fill the screen together. */
+	height: calc(100vh - 64px - 132px);
+	height: calc(100svh - 64px - 132px);
+	/* On a phone on its side, still less than the screen: the pictures below must show. */
+	min-height: clamp(220px, calc(100svh - 64px - 60px), 340px);
+	overflow: hidden;
+	background: var(--bg-base);
+}
+/* Aladin's own style sheet positions this element, so its size is set here. */
+.smap-map { width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s ease; }
+.is-ready .smap-map { opacity: 1; }
+/* Above Aladin's own canvases; only the marks take the pointer. */
+.smap-marks { position: absolute; inset: 0; z-index: 25; pointer-events: none; opacity: 0; transition: opacity 1.2s ease; }
+.is-ready .smap-marks { opacity: 1; }
+.smap-marks a { position: absolute; left: 0; top: 0; pointer-events: auto; }
+.smap-marks a[hidden] { display: none; }
+.smap-marks img {
+	position: absolute; left: -15px; top: -15px;
+	width: 30px; height: 30px; max-width: none;
+	object-fit: cover; border-radius: 50%;
+	box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85), 0 0 12px rgba(0, 0, 0, 0.8);
+	transition: transform var(--transition-fast);
+}
+.smap-marks a:hover img { transform: scale(1.35); }
+.smap-marks span {
+	position: absolute; top: -10px; left: 22px;
+	font: 500 0.8125rem/20px var(--font-heading); white-space: nowrap;
+	color: var(--text-primary); text-shadow: var(--label-outline);
+	visibility: hidden;
+}
+.smap-marks [data-side="right"] span,
+.smap-marks a:hover span { visibility: visible; }
+.smap-marks [data-side="left"] span { left: auto; right: 22px; visibility: visible; }
+
+.smap-intro, .smap-card { position: absolute; z-index: 30; left: var(--space-6); max-width: min(30rem, calc(100% - 2 * var(--space-6))); text-shadow: var(--label-outline); }
+.smap-intro { top: var(--space-6); max-width: min(38rem, calc(100% - 2 * var(--space-6))); pointer-events: none; transition: opacity 600ms ease; }
+.smap-intro.is-away { opacity: 0; }
+.smap-intro h1 { width: fit-content; font-size: clamp(1.625rem, 3.4vw, 2.5rem); line-height: 1.1; }
+.smap-intro p { max-width: 28rem; margin-top: var(--space-2); font-size: 1rem; line-height: 1.5; color: var(--text-primary); }
+.smap-card {
+	bottom: 48px;                    /* clear of the zoom buttons */
+	margin-left: calc(-1 * var(--space-3));
+	padding: var(--space-2) var(--space-3);
+	background: rgba(var(--bg-base-rgb), 0.72);   /* links stay readable (4.5:1) over a white star */
+	border-radius: var(--radius-sm);
+}
+.smap-card[hidden] { display: none; }
+.smap-card h2 { font-size: clamp(1.25rem, 2.4vw, 1.75rem); line-height: 1.2; }
+.smap-card h2:focus { outline: none; }            /* moved there by script, not a control */
+.smap-card p { margin-top: var(--space-1); font-size: 0.9375rem; }
+.smap-card-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
+.smap-card a, .smap-card button {
+	padding: var(--space-1) 0; border: 0; background: none; cursor: pointer;
+	font: inherit; color: var(--accent); text-shadow: inherit; text-decoration: underline; text-underline-offset: 3px;
+}
+.smap-note { position: absolute; inset: auto 0 45%; text-align: center; padding: 0 var(--space-6); color: var(--text-secondary); }
+/* Aladin's gray box with "loading": the map shows that by itself. */
+.smap-map .aladin-status-bar,
+.smap-map[hidden] { display: none; }
+.smap-map:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.smap-list { display: flex; gap: var(--space-4); height: 132px; padding: var(--space-4) var(--space-6); margin: 0; overflow-x: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--border-muted) transparent; }
+.smap-list li { flex: 0 0 96px; }
+.smap-list li:first-child { margin-left: auto; }  /* centered when they all fit, scrollable when not */
+.smap-list li:last-child { margin-right: auto; }
+.smap-list a { display: block; color: var(--text-secondary); font-size: 0.75rem; line-height: 1.3; }
+.smap-list img { display: block; width: 96px; height: 60px; object-fit: cover; border-radius: var(--radius-sm); outline: 2px solid transparent; outline-offset: 2px; transition: outline-color var(--transition-fast); }
+.smap-list span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin-top: var(--space-2); }
+.smap-list a:hover, .smap-list [aria-current] { color: var(--text-primary); }
+.smap-list a:hover img { outline-color: var(--border-nav); }
+.smap-list a[aria-current] img { outline-color: var(--accent); }
+.smap-credit { padding: var(--space-4) var(--space-6) var(--space-8); font-size: 0.8125rem; color: var(--text-muted); text-align: center; }
+.smap-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* On a phone the marks need the space under the title: the sentence goes to the bottom. */
+@media (max-width: 700px) {
+	.smap-intro { bottom: 52px; display: flex; flex-direction: column; justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.smap-map, .smap-marks, .smap-intro { transition: none; }
 }
 
 /* Print — force a legible ink-on-paper base and drop screen-only interactive

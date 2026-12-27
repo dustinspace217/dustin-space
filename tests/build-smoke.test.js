@@ -252,7 +252,7 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 			// The viewer's data arrives whole. Check 7 covers the hashes in its picture names.
 			const data = html.match(/<script id="image-data" type="application\/json">([\s\S]*?)<\/script>/)[1];
 			assert.deepEqual(JSON.parse(data.replace(/\/immutable(\/img\/[^"]+)\.[0-9a-f]{8}(\.\w+")/g, '$1$2')),
-				JSON.parse(JSON.stringify(viewerData(img))), `gallery/${img.slug}/: #image-data`);
+				JSON.parse(JSON.stringify(viewerData(img, require('../src/_data/behind.json')[img.slug]))), `gallery/${img.slug}/: #image-data`);
 
 			// The structured data parses, and names whoever took the exposures when
 			// that was not Dustin.
@@ -323,6 +323,14 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 			assert.ok(src && fs.existsSync(path.join(siteDir, src[1])), `when-this-light-left/: ${t.slug}: its picture`);
 			if (w) assert.ok(sections[k].includes(`<p>${w.earth}</p>`) && sections[k].includes(`<p>${w.sky}</p>`), `when-this-light-left/: ${t.slug}: its words (in lightLeft.json write ’, not ')`);
 		});
+
+		// "Where This Light Comes From" lists every published picture that has a plate
+		// solution, as a link that works without its script.
+		const sky = fs.readFileSync(path.join(siteDir, 'where-this-light-comes-from', 'index.html'), 'utf8');
+		const onMap = [...sky.matchAll(/<a href="\/gallery\/([^"/]+)\/" data-slug="([^"]+)" data-ra="([\d.]+)" data-dec="(-?[\d.]+)"/g)];
+		assert.deepEqual(onMap.map((m) => m[1]).sort(), published.filter((t) => t.variants.some((v) => v.wcs)).map((t) => t.slug).sort(),
+			'where-this-light-comes-from/: pictures missing');
+		assert.ok(onMap.every((m) => m[1] === m[2]), 'where-this-light-comes-from/: a link and its data-slug differ');
 
 		// 5. Currently-imaging section ships on the homepage, HIDDEN, with its
 		//    dialog — and does NOT appear on the projects page (spec §6.1). The

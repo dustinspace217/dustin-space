@@ -16,3 +16,6 @@ test-results/
 /*.jpg
 /*.jpeg
 /*.png
+
+# Python scripts in tools/
+__pycache__/

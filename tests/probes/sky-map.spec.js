@@ -1,0 +1,229 @@
+// tests/probes/sky-map.spec.js: the map on "Where This Light Comes From".
+//
+// The sky surveys come from CDS in Strasbourg and the pictures' tiles from R2.
+// Both are answered here, with one plain tile for everything, so the test needs
+// neither. What the map asks for shows where it is looking: tile numbers are
+// places on the sky.
+'use strict';
+const { test, expect } = require('@playwright/test');
+const fs   = require('node:fs');
+const path = require('node:path');
+
+const PAGE = '/where-this-light-comes-from/';
+const tile = (type) => fs.readFileSync(path.join(__dirname, 'fixtures', `sky-tile.${type}`));
+// Aladin tells surveys apart by creator_did.
+const about = ({ host, pathname }) => [`creator_did = ivo://test${pathname}`, 'obs_title = test', 'dataproduct_type = image', 'dataproduct_subtype = color', 'hips_version = 1.4',
+	'hips_order = 9', 'hips_order_min = 0', 'hips_tile_width = 512', `hips_tile_format = ${host.startsWith('tiles') ? 'webp' : 'jpeg'}`,
+	'hips_frame = equatorial', ''].join('\n');
+
+/**
+ * open: the page with a stand-in sky. Returns the paths asked for on
+ * tiles.dustin.space, without those of the Milky Way.
+ * @param {string} [hash]
+ * @param {object} [how] - survey: false, CDS takes the question and never answers;
+ *                         'once', it answers the first question and then no more
+ */
+async function open(page, hash = '', { survey = true } = {}) {
+	const asked = [];
+	asked.survey = [];
+	const answer = (route) => {
+		const url = new URL(route.request().url());
+		if (url.host !== 'tiles.dustin.space') {
+			expect(url.pathname, 'the page is reported to nobody').not.toMatch(/log|cgi/i);
+			asked.survey.push(url.pathname);
+			if (!survey) return undefined;
+			if (survey === 'once' && asked.survey.length > 1) return route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } });
+		} else if (!url.pathname.startsWith('/sky/milky-way')) asked.push(url.pathname);
+		const headers = { 'access-control-allow-origin': '*' };
+		if (url.pathname.endsWith('/properties')) return route.fulfill({ body: about(url), contentType: 'text/plain', headers });
+		const type = (url.pathname.match(/Npix\d+\.(webp|jpg)$/) || [])[1];
+		if (type) return route.fulfill({ body: tile(type), contentType: type === 'jpg' ? 'image/jpeg' : 'image/webp', headers });
+		// Everything else, the overview Allsky too: Aladin does without.
+		return route.fulfill({ status: 404, headers });
+	};
+	await page.route(/^https:\/\/([a-z0-9.-]+\.)?(unistra|u-strasbg)\.fr\//, answer);
+	await page.route('https://tiles.dustin.space/sky/**', answer);
+	// What Aladin says about itself: the widths of the view, and the layers that go.
+	await page.addInitScript(() => {
+		window.widths = [];
+		window.gone = [];
+		document.addEventListener('DOMContentLoaded', () => {
+			const map = document.getElementById('smap-map');
+			if (!map) return;
+			map.addEventListener('AL:zoom.changed', (e) => window.widths.push(e.detail.fovX));
+			map.addEventListener('AL:Layer.removed', (e) => window.gone.push(e.detail.layer.name));
+		});
+	});
+	await page.goto(PAGE + hash);
+	await expect(page.locator('#smap-stage')).toHaveClass(/is-ready/, { timeout: 30000 });
+	return asked;
+}
+const marks = (page) => page.locator('#smap-marks a:not([hidden])');
+const pick  = (page, slug) => page.locator(`#smap-list a[data-slug="${slug}"]`).click();
+
+// Software WebGL on a busy machine is slow.
+test.beforeEach(() => { test.setTimeout(90000); });
+
+test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
+
+test('@ci sky map: every picture has its mark, one is chosen and comes up close, and back', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 850 });
+	await page.emulateMedia({ reducedMotion: 'reduce' });   // jumps instead of flying
+	const asked = await open(page);
+	const count = await page.locator('#smap-list a').count();
+	await expect(marks(page)).toHaveCount(count);
+	expect([...asked], 'no picture is loaded for the whole sky').toEqual([]);
+	expect(asked.survey, 'and nothing from CDS').toEqual([]);
+
+	await pick(page, 'm101-pinwheel-galaxy');
+	await expect(page.locator('#smap-card')).toBeVisible();
+	await expect(page.locator('#smap-card-title')).toHaveText('M101 — The Pinwheel Galaxy');
+	await expect(page.locator('#smap-card-link')).toHaveAttribute('href', /\/gallery\/m101-pinwheel-galaxy\/$/);
+	expect(new URL(page.url()).hash).toBe('#m101-pinwheel-galaxy');
+	await expect(marks(page), 'the picture itself replaces its mark').toHaveCount(0);
+	// Tile 2858 of order 5 holds the middle of M101 (checked with astropy-healpix).
+	await expect.poll(() => asked.some((p) => p.endsWith('/m101-pinwheel-galaxy/Norder5/Dir0/Npix2858.webp')), { timeout: 15000 }).toBe(true);
+	expect(asked.filter((p) => !p.includes('/m101-pinwheel-galaxy/')), 'only the chosen picture is loaded').toEqual([]);
+	await expect.poll(() => asked.survey.some((p) => /DSSColor\/Norder\d/.test(p)), { timeout: 15000 }).toBe(true);
+
+	await page.locator('#smap-back').click();
+	await expect(marks(page)).toHaveCount(count);
+	await expect(page.locator('#smap-card')).toBeHidden();
+	expect(new URL(page.url()).hash).toBe('');
+	// The picture's address, typed or from the history, works later too.
+	await page.evaluate(() => { location.hash = '#veil-nebula'; });
+	await expect(page.locator('#smap-card-title')).toHaveText('The Veil Nebula');
+});
+
+test('@ci sky map: a survey that never answers holds up neither the map nor the pictures', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	const asked = await open(page, '#omega-nebula', { survey: false });
+	await expect.poll(() => asked.filter((p) => /omega-nebula\/Norder[5-9]\//.test(p)).length, { timeout: 15000 }).toBeGreaterThan(0);
+});
+
+test('@ci sky map: a survey that fails when it is added leaves the picture alone', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	const asked = await open(page, '#omega-nebula', { survey: 'once' });
+	await expect.poll(() => asked.survey.length, { timeout: 15000 }).toBeGreaterThan(1);
+	await expect.poll(() => asked.filter((p) => /omega-nebula\/Norder[5-9]\//.test(p)).length, { timeout: 15000 }).toBeGreaterThan(0);
+	await page.waitForTimeout(1500);
+	expect(await page.evaluate(() => window.gone)).toEqual([]);
+});
+
+test('@ci sky map: another choice on the way, and the first picture is gone', async ({ page }) => {
+	// Without the survey: adding it takes pictures off and on again, which would count here.
+	const asked = await open(page, '', { survey: false });
+	await pick(page, 'andromeda-galaxy');
+	await expect.poll(() => asked.some((p) => p.includes('/andromeda-galaxy-srgb/')), { timeout: 15000 }).toBe(true);
+	await pick(page, 'rosette-nebula');
+	await expect(page.locator('#smap-card-title')).toHaveText('The Rosette Nebula');
+	await expect.poll(() => asked.some((p) => /rosette-nebula\/Norder[5-9]\//.test(p)), { timeout: 20000 }).toBe(true);
+	await expect.poll(() => page.evaluate(() => window.gone), { timeout: 15000 }).toContain('The Andromeda Galaxy');
+	expect(await page.evaluate(() => window.gone)).not.toContain('The Rosette Nebula');
+});
+
+test('@ci sky map: a picture whose tiles fail keeps its mark, and the others still load', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	const asked = await open(page);
+	await page.route('**/sky/veil-nebula/properties', (route) => route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } }));
+	await pick(page, 'veil-nebula');
+	await expect(page.locator('#smap-card-title')).toHaveText('The Veil Nebula');
+	await page.waitForTimeout(1500);
+	await expect(marks(page)).toHaveText(['The Veil Nebula']);
+	// The survey waits for pictures that are still loading. This one must not count as that for good.
+	await expect.poll(() => asked.survey.some((p) => /DSSColor\/Norder\d/.test(p)), { timeout: 15000 }).toBe(true);
+	await pick(page, 'omega-nebula');
+	await expect.poll(() => asked.some((p) => /omega-nebula\/Norder[5-9]\//.test(p)), { timeout: 15000 }).toBe(true);
+});
+
+test('@ci sky map: a phone turned on its side, and every mark is where its picture is', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await open(page);
+	const places = () => page.evaluate(() => [...document.querySelectorAll('#smap-marks a:not([hidden])')].map((a) => `${a.textContent} ${a.style.transform.replace(/\.\d+/g, '')}`));
+	const upright = await places();
+	await page.setViewportSize({ width: 844, height: 390 });
+	await expect.poll(async () => (await places()).join() !== upright.join()).toBe(true);
+	await page.waitForTimeout(500);
+	const turned = await places();
+	expect(turned.length, 'more of the sky fits in now').toBeGreaterThan(upright.length);
+	// The same view opened afresh at this size has them in the same places.
+	await page.reload();
+	await expect(page.locator('#smap-stage')).toHaveClass(/is-ready/, { timeout: 30000 });
+	await expect.poll(places).toEqual(turned);
+	// The pictures below the map must show, or nobody finds them.
+	expect(await page.locator('#smap-list').evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(390 - 40);
+});
+
+test('@ci sky map: a picture without tiles keeps its mark close up', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.route('**' + PAGE, async (route) => {
+		const answer = await route.fetch();
+		await route.fulfill({ response: answer, body: (await answer.text()).replace(/ data-tiles="[^"]*ngc-6914"/, '') });
+	});
+	await open(page, '#ngc-6914');
+	await expect(page.locator('#smap-card-title')).toHaveText('NGC 6914');
+	await expect(marks(page)).toHaveText(['NGC 6914']);
+});
+
+test('@ci sky map: if the browser takes WebGL away, the links open the pictures again', async ({ page }) => {
+	await open(page);
+	await page.evaluate(() => document.querySelector('.aladin-imageCanvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+	await expect(page.locator('#smap-note')).toContainText('can’t be shown');
+	await page.locator('#smap-list a').first().click();
+	await expect(page).toHaveURL(/\/gallery\/[^/]+\/$/);
+});
+
+test('@ci sky map: the flight arrives, and a turn of the wheel goes deeper', async ({ page }) => {
+	await page.setViewportSize({ width: 900, height: 700 });
+	const asked = await open(page, '#orion-nebula');
+	await expect(page.locator('#smap-card-title')).toHaveText('The Great Orion Nebula');
+	const deepest = () => Math.max(0, ...asked.map((p) => Number((p.match(/orion-nebula\/Norder(\d+)\/Dir/) || [])[1] || 0)));
+	await expect.poll(deepest, { timeout: 15000 }).toBeGreaterThanOrEqual(4);
+	await expect(marks(page)).toHaveCount(0, { timeout: 15000 });
+	// It flew: a jump has no view between the whole sky and the close-up.
+	expect((await page.evaluate(() => window.widths)).some((w) => w > 10 && w < 150)).toBe(true);
+	const before = deepest();
+	await page.mouse.move(450, 300);
+	await expect.poll(async () => { await page.mouse.wheel(0, -400); return deepest(); }, { timeout: 15000 }).toBeGreaterThan(before + 1);
+});
+
+test('@ci sky map: with the keyboard, the focus goes along', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page);
+	await page.locator('#smap-list a[data-slug="veil-nebula"]').focus();
+	await page.keyboard.press('Enter');
+	await expect(page.locator('#smap-card-title')).toBeFocused();
+	await expect(page.locator('#smap-list a[data-slug="veil-nebula"]')).toHaveAttribute('aria-current', 'true');
+	await page.keyboard.press('Tab');
+	await expect(page.locator('#smap-card-link')).toBeFocused();
+	await page.locator('#smap-back').focus();
+	await page.keyboard.press('Enter');
+	await expect(page.locator('#smap-list a[data-slug="veil-nebula"]'), 'not lost with the card').toBeFocused();
+	// The arrow keys move the map by a sixth of its height: what is in the middle goes the other way.
+	const place = () => page.locator('#smap-marks a', { hasText: 'Andromeda' }).evaluate((a) => a.style.transform.match(/-?[\d.]+/g).map(Number));
+	await expect.poll(() => page.evaluate(() => window.widths.at(-1))).toBeGreaterThan(300);
+	const [x, y] = await place(), step = (await page.locator('#smap-stage').boundingBox()).height / 6;
+	await page.locator('#smap-map').focus();
+	await page.keyboard.press('ArrowRight');
+	await expect.poll(async () => Math.round((x - (await place())[0]) / step)).toBe(1);
+	expect(Math.abs((await place())[1] - y)).toBeLessThan(step / 2);
+	await page.keyboard.press('ArrowLeft');
+	await page.keyboard.press('ArrowDown');
+	await expect.poll(async () => Math.round((y - (await place())[1]) / step)).toBe(1);
+	// The card says "press +", and the focus is on the card.
+	await pick(page, 'veil-nebula');
+	await expect(page.locator('#smap-card-title')).toBeFocused();
+	const width = await page.evaluate(() => window.widths.at(-1));
+	await page.keyboard.press('+');
+	await expect.poll(() => page.evaluate(() => window.widths.at(-1))).toBeLessThan(width);
+	await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+});
+
+test('@ci sky map: without the map the list still opens the pictures', async ({ page }) => {
+	await page.route('**/aladin-3.8.2.js', (route) => route.abort());
+	await page.goto(PAGE);
+	await expect(page.locator('#smap-note')).toContainText('can’t be shown');
+	await page.locator('#smap-list a').first().click();
+	await expect(page).toHaveURL(/\/gallery\/[^/]+\/$/);
+});

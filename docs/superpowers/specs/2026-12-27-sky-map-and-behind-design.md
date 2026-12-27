@@ -1,0 +1,52 @@
+# Two additions: the sky map, and what is behind M101
+
+## Status (updated 2026-12-27)
+Phase: 2 of 3 (review)
+Done: both built in one pull request; sky tiles of all 12 pictures on R2; scope audit (REWRITE-SMALLER, followed)
+Next: reviews, Dustin's look at the preview, then publish
+Blocked: publishing waits for his yes
+
+Changed after the scope audit and while building:
+- No sky_tiles_url in images.json and no change to the ingest tool: src/_data/skyTiles.json lists the deep zooms that have tiles, with their depth.
+- Cut: the "Show the farthest" button, outlines for pictures without tiles, the link in each picture's Sky Position panel. To be offered, not built.
+- Own flight after all: Aladin's zoomToFoV runs at 20 frames a second and does most of the zoom in the last tenth of the time (read in its source).
+- Prior art for the tiles: Python reproject and CDS Hipsgen make HiPS too; reproject writes no WebP (searched its source), and PNG with transparency would be several times larger. The trial script already did the job, so it was finished.
+- Marked are 590 galaxies and 47 quasars: only what can be made out by eye (brightness limit; the quasars were looked at one by one).
+
+Goal (quoted, 2026-12-27 05:45): "3 is the one that excites me most, but with the ability to zoom in to my picture. 1 is also really cool. Do them both"
+- 3 was offered as: "All your pictures on one sky map: each sits where it belongs in the sky, and you click to open it."
+- 1 was offered as: "a button on M101 that marks distant galaxies and how long their light has traveled ... I'd check each one before labeling it."
+
+## A. Sky map: "Where This Light Comes From" (/where-this-light-comes-from/)
+Sister page of "When This Light Left". One interactive sky (Aladin Lite, already on the site and self-hosted). Wide view: the Milky Way with a marker for each of the 12 published pictures. Choosing one flies there, and the picture itself lies in the sky at its place and scale. Zooming on goes down to its full resolution without a break.
+
+Parts
+1. Sky tiles: tools/sky_tiles.py turns the published deep zoom of a picture into HiPS tiles (WebP, transparent outside the picture), one set per picture, on R2 beside the deep zooms: tiles.dustin.space/sky/<name>/. Source is the deep zoom, so the map shows exactly the published picture. Depth: the first HiPS order at least as fine as the picture.
+2. src/_data/skyTiles.json: the deep zooms that have tiles. Each version of a picture has its own deep zoom, so an old picture can't show up. A picture without tiles gets its mark only.
+3. Page: works as a list of links without JavaScript or WebGL. With it, the links fly the map. /where-this-light-comes-from/#<slug> opens at that picture. Link from the gallery page. On arrival a card links to the picture's own page.
+4. src/assets/js/sky-map.js (page) and sky-map-logic.js (pure: flight path, which layers to load, which labels fit; tested in Node).
+
+Decisions
+- One tile set per picture, not one for all: in a combined set the viewer asks for the deepest order everywhere and falls back three orders where it is missing (measured), which looks blurred.
+- Layers are added only near a picture and removed again (each one takes graphics memory on a phone).
+- Backgrounds: far out the Milky Way from NASA's Deep Star Maps 2020, tiles of our own (tools/sky_background.py); close in the DSS survey from CDS, asked for only when someone goes closer. First it was Mellinger's panorama from CDS: CDS was slow on the day, the map opened black, and its licence was not clear for this use.
+- Reduced motion: no flight, a jump.
+
+Rejected: the 2400 pixel preview laid on the sky (blurs at once when zoomed, which is the part he asked for); a click that opens the deep zoom instead (a break).
+
+## B. "What's behind it" button on M101
+A fourth toggle in the picture's viewer. Rings mark galaxies and quasars behind M101 whose distance is measured; the label says how long the light has traveled. A caption explains the signs and gives the counts.
+
+Data: src/_data/behind.json, made once by tools/behind.py and checked in.
+- Positions and redshifts from NED, spectroscopic only. Star positions from Gaia DR3 to correct the lens distortion (0.1 arcsec afterwards; the published plate solution is up to 28 pixels off at the edges).
+- Only objects that the picture shows: a source detected within 1.6 arcsec. Chance matches: 0.2%.
+- Left out: "galaxies" with z > 1 (three, doubtful), and whatever is too faint to be made out by eye.
+- Light travel time from the redshift with H0 = 67.7, Om = 0.31, flat.
+
+Tied to one picture: the entry names the deep zoom it was made for, and the button appears only for that one.
+
+Not doing: other pictures (Whirlpool shows 1 of 15), clicking single objects, names of the galaxies, sound, tours.
+
+## Checks
+- Node tests for the logic modules and the data; a browser test per feature; real pictures compared with the sky survey.
+- Reviews: scope audit before the build; full review of each pull request.

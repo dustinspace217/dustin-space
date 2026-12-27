@@ -98,7 +98,10 @@ test('tone: that of the picture close up, the usual one far away, a mixture betw
 	const at = (ra, fov) => ({ ra, dec: 0, fov, width: 1000, height: 600 });
 	assert.deepEqual(L.tone(at(10, 2), [a, b], 1.4), { gamma: 1.4, brightness: 0.2 });
 	assert.deepEqual(L.tone(at(10, 90), [a, b], 1.4), { gamma: 1.4, brightness: 0 });
-	assert.deepEqual(L.tone(at(10, 2), [{ ...a, tiles: '' }], 1.4), { gamma: 1.4, brightness: 0 }, 'nothing to match without tiles');
+	// A new picture that has no sky tiles yet has no numbers either, and must not spoil the rest.
+	const fresh = { ...a, tiles: '', gamma: NaN, brightness: NaN };
+	assert.deepEqual(L.tone(at(10, 2), [fresh], 1.4), { gamma: 1.4, brightness: 0 });
+	assert.deepEqual(L.tone(at(10, 2), [fresh, a], 1.4), { gamma: 1.4, brightness: 0.2 });
 	const both = L.tone(at(11, 4), [a, b], 1.4);
 	near(both.gamma, 1.9, 1e-9);
 	near(both.brightness, 0.1, 1e-9);

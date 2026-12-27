@@ -172,15 +172,47 @@ test('@ci sky map: a phone turned on its side, and every mark is where its pictu
 	expect(await page.locator('#smap-list').evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(390 - 40);
 });
 
-test('@ci sky map: a picture without tiles keeps its mark close up', async ({ page }) => {
+test('@ci sky map: a picture without tiles keeps its mark close up, and the sky around it', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 850 });
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.route('**' + PAGE, async (route) => {
 		const answer = await route.fetch();
-		await route.fulfill({ response: answer, body: (await answer.text()).replace(/ data-tiles="[^"]*ngc-6914"/, '') });
+		await route.fulfill({ response: answer, body: (await answer.text()).replace(/ data-order="[^>]* data-tiles="[^"]*ngc-6914"/, '') });
 	});
 	await open(page, '#ngc-6914');
 	await expect(page.locator('#smap-card-title')).toHaveText('NGC 6914');
 	await expect(marks(page)).toHaveText(['NGC 6914']);
+	expect(await page.locator('#smap-list a[data-slug="ngc-6914"]').getAttribute('data-gamma')).toBe(null);
+	// The survey as it is without a picture: 35 of 255 green, darkened.
+	await expect.poll(async () => Math.abs((await color(page))[1] - 255 * (35 / 255) ** 1.4), { timeout: 20000 }).toBeLessThan(4);
+	// The mark is large here and shows the picture. The map under it can still be dragged.
+	const image = page.locator('#smap-marks a:not([hidden]) img'), before = await image.boundingBox();
+	expect(before.width).toBeGreaterThan(200);
+	const at = { x: before.x + before.width / 2 - 40, y: before.y + before.height / 2 + 50 };       // beside its ring and name
+	await page.mouse.move(at.x, at.y);
+	await page.mouse.down();
+	await page.mouse.move(at.x + 90, at.y, { steps: 6 });
+	await page.mouse.up();
+	await expect.poll(async () => (await image.boundingBox()).x - before.x, { timeout: 10000 }).toBeGreaterThan(50);
+});
+
+test('@ci sky map: a picture at the rim of the sky does not stretch across it', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 850 });
+	await open(page);
+	const stage = await page.locator('#smap-stage').boundingBox(), y = stage.y + stage.height * 0.75;
+	let widest = 0;
+	// Once around the sky: every picture crosses the rim.
+	for (let turns = 0; turns < 5; turns++) {
+		await page.mouse.move(stage.x + 1000, y);
+		await page.mouse.down();
+		for (let x = 1000; x > 500; x -= 10) {
+			await page.mouse.move(stage.x + x, y);
+			await page.waitForTimeout(16);
+			widest = Math.max(widest, ...await page.evaluate(() => [...document.querySelectorAll('#smap-marks a:not([hidden]) img')].map((i) => i.getBoundingClientRect().width)));
+		}
+		await page.mouse.up();
+	}
+	expect(widest).toBeLessThan(60);
 });
 
 test('@ci sky map: if the browser takes WebGL away, the links open the pictures again', async ({ page }) => {
@@ -224,18 +256,21 @@ test('@ci sky map: the wheel over a mark leads into that picture, down to its fi
 	expect(asked.filter((p) => /Norder[5-9]/.test(p) && !p.includes('/veil-nebula/')), 'and into no other').toEqual([]);
 });
 
-test('@ci sky map: at the rim of a mark the wheel still finds a tiny picture, and out again nothing leaps', async ({ page }) => {
-	await page.setViewportSize({ width: 1400, height: 850 });
+test('@ci sky map: beside the middle of a mark the wheel still finds a tiny picture, and out again nothing leaps', async ({ page }) => {
+	await page.setViewportSize({ width: 900, height: 850 });
 	const failures = [];
 	page.on('pageerror', (e) => failures.push(e.message));
 	const asked = await open(page);
-	// The Whirlpool is 0.2 degrees wide. Ten pixels beside its middle are 2.5 degrees here.
-	const mark = middleOf(await page.locator('#smap-marks a', { hasText: 'M51' }).locator('img').boundingBox());
-	await turn(page, { x: mark.x + 10, y: mark.y + 4 }, 0.104);
+	// The Whirlpool is 0.2 degrees wide, a few pixels beside its middle are degrees here.
+	// Between it and M101 both marks are in reach (18 pixels), and the nearer one counts.
+	const [mark, other] = await Promise.all(['M51', 'M101'].map(async (name) => middleOf(await page.locator('#smap-marks a', { hasText: name }).locator('img').boundingBox())));
+	const at = { x: mark.x + 0.45 * (other.x - mark.x), y: mark.y + 0.45 * (other.y - mark.y) };
+	expect(Math.hypot(other.x - at.x, other.y - at.y), 'M101 is in reach').toBeLessThan(18);
+	await turn(page, at, 0.067);
 	await expect.poll(() => asked.some((p) => p.includes('/whirlpool-galaxy/Norder9/')), { timeout: 15000 }).toBe(true);
 	// It lies near a pole of the map, where keeping a place can turn the view upside down.
 	await page.evaluate(() => { window.centers = []; });
-	await turn(page, { x: mark.x, y: mark.y + 330 }, 360, 240);
+	await turn(page, { x: mark.x, y: mark.y + 230 }, 360, 240);
 	const steps = await page.evaluate(() => window.centers.slice(1).map(([ra, dec], k) => {
 		const r = Math.PI / 180, [ra0, dec0] = window.centers[k];
 		return Math.acos(Math.min(1, Math.sin(dec * r) * Math.sin(dec0 * r) + Math.cos(dec * r) * Math.cos(dec0 * r) * Math.cos((ra - ra0) * r))) / r;

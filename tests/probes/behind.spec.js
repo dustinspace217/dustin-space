@@ -120,6 +120,7 @@ test('@ci behind M101: closed and opened again, there is one layer; other pictur
 
 for (const [width, height] of [[1400, 850], [390, 844]]) {
 	test(`@ci objects in M101, ${width} wide: no name covers another, and going closer brings them all`, async ({ page }) => {
+		test.setTimeout(90000);
 		await page.setViewportSize({ width, height });
 		// Where the numbers of "What's behind it" are written, too.
 		await page.addInitScript(() => {

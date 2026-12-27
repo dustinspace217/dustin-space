@@ -64,6 +64,6 @@ test('_headers: CSP allows live.dustin.space for images and fetches, nowhere els
 test('_headers: no other site may show these pages in a frame', () => {
 	// frame-ancestors is the current form; X-Frame-Options is for old browsers.
 	const text = fs.readFileSync(HEADERS_PATH, 'utf8');
-	assert.match(text, /^\s*Content-Security-Policy:.*; frame-ancestors 'none'$/m);
+	assert.match(text, /^\s*Content-Security-Policy:.*; frame-ancestors 'none'(;|$)/m);
 	assert.match(text, /^\s*X-Frame-Options: DENY$/m);
 });

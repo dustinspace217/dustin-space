@@ -5,7 +5,7 @@
 // Filter implementations live in lib/filters.js so they can be unit-tested
 // with `node --test` without spinning up the Eleventy runtime. Issue #87.
 const filters = require('./lib/filters');
-const { ASSETS, writeVersionedCopies } = require('./lib/versioned-assets');
+const { writeVersionedCopies } = require('./lib/versioned-assets');
 const lightLeft = require("./src/assets/js/light-left-logic.js");
 
 module.exports = function (eleventyConfig) {
@@ -23,10 +23,8 @@ module.exports = function (eleventyConfig) {
 	eleventyConfig.addPassthroughCopy("src/assets");
 
 	// The stylesheets and scripts also go out under a name that carries their content's
-	// hash; the pages link to those (lib/versioned-assets.js). In the preview server an
-	// edit must rebuild the pages too, since it changes the address.
+	// hash; the pages link to those (lib/versioned-assets.js).
 	eleventyConfig.on("eleventy.after", ({ directories }) => writeVersionedCopies(directories.output));
-	for (const file of Object.values(ASSETS)) eleventyConfig.addWatchTarget(`./src/${file}`);
 
 	// Favicon and apple-touch-icon — must land at the root of _site/, not under assets/.
 	// The object form maps src path → output path relative to _site/.

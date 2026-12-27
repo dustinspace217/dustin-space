@@ -4,7 +4,7 @@
  * Issue #96: the unit tests pin individual functions and data shapes, but
  * nothing exercised the actual build. This runs `@11ty/eleventy` into the
  * default _site/ and asserts the things that have silently broken before
- * (numbered 1-5 in the test body; the list below covers the original three):
+ * (numbered 1-6 in the test body; the list below covers the original three):
  *   1. the homepage renders with the hero wordmark (<h1 class="hero-logo">,
  *      added this session) — catches a broken index template or missing partial;
  *   2. the projects page renders exactly one <article> per projects.json entry
@@ -321,6 +321,10 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 		// 6. Every stylesheet and script a page links from /assets/ is there, under a
 		//    name that carries its content's hash. Cloudflare keeps these for a year,
 		//    so a plain name would go stale, and so would a version in the query (#229).
+		//    Not seen here: files that scripts load themselves (Aladin, whose name
+		//    carries its version).
+		assert.ok(fs.existsSync(path.join(siteDir, '404.html')),
+			'without a 404 page, Cloudflare answers an unknown file name with the home page and keeps that for a year');
 		const linked = new Set(fs.readdirSync(siteDir, { recursive: true }).filter(name => name.endsWith('.html'))
 			.flatMap(name => [...fs.readFileSync(path.join(siteDir, name), 'utf8').matchAll(/(?:src|href)="(\/assets\/[^"]+?\.(?:css|js)[^"]*|\/assets\/img\/setup\/[^"]+)"/g)].map(m => m[1])));
 		assert.equal(linked.size, Object.keys(ASSETS).length, [...linked].join('\n'));

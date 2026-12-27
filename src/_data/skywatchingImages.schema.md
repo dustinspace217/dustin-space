@@ -58,13 +58,13 @@ For each new skywatching photograph:
 
 ```bash
 # Thumbnail — 600px on long edge, Q=80
-vips thumbnail SOURCE.jpg 'src/assets/img/skywatching/<slug>-thumb.webp[Q=80,strip=true]' 600
+vips thumbnail SOURCE.jpg 'src/assets/img/skywatching/<slug>-thumb.webp[Q=80,strip=true]' 600 --output-profile srgb
 
 # Preview — 2400px on long edge, Q=82
-vips thumbnail SOURCE.jpg 'src/assets/img/skywatching/<slug>-preview.webp[Q=82,strip=true]' 2400
+vips thumbnail SOURCE.jpg 'src/assets/img/skywatching/<slug>-preview.webp[Q=82,strip=true]' 2400 --output-profile srgb
 ```
 
-`strip=true` removes EXIF and any embedded color profile — same reasoning as the hero WebPs (see `src/assets/img/hero-bg-veil-srgb.webp` history). Both browsers render raw sRGB pixel values identically without an embedded profile that they might interpret differently.
+`strip=true` removes EXIF and the embedded color profile. Browsers read a picture without one as sRGB, so `--output-profile srgb` converts it first. Phone photos are often Display P3 and would look dull otherwise.
 
 ## Why this schema is separate from images.json
 

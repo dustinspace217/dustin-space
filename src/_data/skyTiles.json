@@ -1,14 +1,14 @@
 {
-	"hidden-galaxy": 9,
-	"ngc-6914": 8,
-	"orion-nebula": 9,
-	"veil-nebula": 8,
-	"pleiades-cluster-cropped": 8,
-	"omega-nebula": 10,
-	"andromeda-galaxy-srgb": 9,
-	"m101-pinwheel-galaxy": 9,
-	"tarantula-nebula-v2": 11,
-	"flaming-star-nebula": 8,
-	"rosette-nebula": 10,
-	"whirlpool-galaxy": 9
+	"hidden-galaxy": { "order": 9, "gamma": 1.4, "brightness": 0.267 },
+	"ngc-6914": { "order": 8, "gamma": 1.4, "brightness": 0.211 },
+	"orion-nebula": { "order": 9, "gamma": 1.4, "brightness": 0.025 },
+	"veil-nebula": { "order": 8, "gamma": 1.4, "brightness": 0.179 },
+	"pleiades-cluster-cropped": { "order": 8, "gamma": 1.4, "brightness": 0.01 },
+	"omega-nebula": { "order": 10, "gamma": 1.44, "brightness": 0 },
+	"andromeda-galaxy-srgb": { "order": 9, "gamma": 1.4, "brightness": 0.011 },
+	"m101-pinwheel-galaxy": { "order": 9, "gamma": 1.4, "brightness": 0.131 },
+	"tarantula-nebula-v2": { "order": 11, "gamma": 2.23, "brightness": 0 },
+	"flaming-star-nebula": { "order": 8, "gamma": 1.4, "brightness": 0.017 },
+	"rosette-nebula": { "order": 10, "gamma": 1.4, "brightness": 0 },
+	"whirlpool-galaxy": { "order": 9, "gamma": 1.4, "brightness": 0.087 }
 }

@@ -1,7 +1,7 @@
 /**
  * behind.js: the "What's behind it" layer in a picture's viewer. It rings the
- * distant galaxies and quasars that the picture shows and says how long the
- * light of each has been traveling. Data: src/_data/behind.json, made by
+ * distant galaxies and quasars that the picture shows and says how far the
+ * light of each has traveled. Data: src/_data/behind.json, made by
  * tools/behind.py. detail.js adds the button and creates the layer.
  *
  * A canvas, not one element per object as for the other labels: there are
@@ -14,9 +14,13 @@
 }(typeof self !== 'undefined' ? self : this, function () {
 	'use strict';
 
-	/** travel: how long light has been on its way, in words. Receives billions of years. */
+	/**
+	 * travel: how far light has traveled, in words. Receives billions of years, because a
+	 * light-year is what light travels in one. (While it was on its way space grew, so
+	 * today these objects are farther than that.)
+	 */
 	function travel(age) {
-		return age < 1 ? Math.max(1, Math.round(age * 100)) * 10 + ' million years' : age.toFixed(1) + ' billion years';
+		return age < 1 ? Math.max(1, Math.round(age * 100)) * 10 + ' million light-years' : age.toFixed(1) + ' billion light-years';
 	}
 
 	/**
@@ -25,9 +29,9 @@
 	 * @param {string} looks - what it looks like, to help the eye ("faint orange-red speck")
 	 */
 	function farthest(object, looks) {
-		return 'The ' + looks + ' in the middle is the farthest one measured here, a ' + (object.quasar ? 'quasar' : 'galaxy') + '. Its light set out ' + object.text + ' ago'
+		return 'The ' + looks + ' in the middle is the farthest one measured here, a ' + (object.quasar ? 'quasar' : 'galaxy') + '. Its light has traveled ' + object.text + ' to get here'
 			// The Sun is 4.6 billion years old.
-			+ (object.at[2] > 5.6 ? ', about ' + Math.round(object.at[2] - 4.6) + ' billion years before there was a Sun.' : '.');
+			+ (object.at[2] > 5.6 ? ', and set out about ' + Math.round(object.at[2] - 4.6) + ' billion years before there was a Sun.' : '.');
 	}
 
 	/**
@@ -60,7 +64,8 @@
 	 * @param {Element} box  - the element around the viewer
 	 * @param {{name: string, farthestLooks: string, galaxies: number[][], quasars: number[][]}} data -
 	 *        each object is [x, y, age]: parts of the picture's width and height, billions of years
-	 * @returns {{toggle: function(): boolean, destroy: function()}} toggle returns whether it shows now
+	 * @returns {{toggle: function(): boolean, draw: function(), destroy: function()}} toggle
+	 *        returns whether it shows now; draw is for when the names of objects come or go
 	 */
 	function create(viewer, box, data) {
 		var showing = false, there = false;      // there: the farthest one is close up and in the middle
@@ -93,7 +98,7 @@
 
 		legend.append('Behind ' + data.name + ' this picture shows ', key(false), ' ' + data.galaxies.length + ' galaxies and ', key(true), ' '
 			+ data.quasars.length + ' quasars (galaxy cores lit up by matter falling into a black hole) whose distance has been measured. '
-			+ 'Each number is how long that light has been traveling. Zoom in to see them.');
+			+ 'Each number is how far that light has traveled to get here. Zoom in to see them.');
 
 		function draw() {
 			var item = viewer.world.getItemAt(0);
@@ -151,7 +156,12 @@
 					var next = button.getBoundingClientRect(), gap = next.top - r.bottom;
 					return [r.left - at.left, r.right - at.left, r.top - at.top, (gap > 0 && gap < 20 ? next.bottom : r.bottom) - at.top];
 				});
-			pickLabels(seen, radius, zoom, w, covers).forEach(function (o) {
+			// The names of the objects in the picture lie there too, if they are switched on.
+			var names = Array.prototype.map.call(box.querySelectorAll('.osd-annotation:not(.osd-overlay--hidden) .osd-annotation-label:not([data-side="none"])'), function (el) {
+				var r = el.getBoundingClientRect();
+				return [r.left - at.left, r.right - at.left, r.top - at.top, r.bottom - at.top];
+			});
+			pickLabels(seen, radius, zoom, w, covers.concat(names)).forEach(function (o) {
 				var x = o.x + radius * (o.quasar ? 1.35 : 1) + 5;
 				ctx.strokeText(o.text, x, o.y);
 				ctx.fillStyle = o.quasar ? '#b8f1fb' : '#ffe0ab';
@@ -174,6 +184,7 @@
 		['animation', 'animation-finish', 'resize'].forEach(function (name) { viewer.addHandler(name, draw); });
 
 		return {
+			draw: draw,
 			toggle: function () {
 				showing = !showing;
 				canvas.classList.toggle('osd-overlay--hidden', !showing);

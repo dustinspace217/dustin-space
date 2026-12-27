@@ -1,10 +1,18 @@
 # Two additions: the sky map, and what is behind M101
 
 ## Status (updated 2026-12-27)
-Phase: 3 of 3 (published)
-Done: both live since #248; sky tiles of all 12 pictures on R2; the two extras cut at first are in #249
-Next: nothing planned
+Phase: follow-up on Dustin's first look
+Done: both live since #248, two extras since #249. Built: deeper zoom, brightness matching, light-years, names that don't overlap, marks at their true size
+Next: last review, publish; then the ingest tool makes the sky tiles of a new picture itself (his yes, 2026-12-27)
 Blocked: nothing
+
+Follow-up (his words: "allow fullres zooming on the map", "blend the background into the map better ... without ruining the picture", "say lightyears instead of years", "two annotation labels overlap"):
+- The pictures did go down to full detail, but Aladin zooms to the middle of the view: the wheel over a mark ended on empty sky, where the map stopped at one degree. Now zooming keeps the place under the pointer or the fingers, and without a picture the limit is the finest detail of the survey.
+- Blending changes only the survey: near a picture it gets the brightness of that picture's sky (gamma and brightness in skyTiles.json, measured by tools/sky_tiles.py). No pixel of a picture changes. Tried and dropped: a glow around the picture (looks smeared). Fading the outer tenth of the picture was built as a second preview; he looked at both: "B looks worse. Go with A."
+- "Light-years" is the distance the light has traveled. Space grew meanwhile: the farthest quasar is 24 billion light-years away today. The text says "has traveled".
+- Names of objects take the first free of eight places around their mark, the largest object first; one without room waits for a closer view. In M101 two of eleven wait on a desktop, seven on a phone.
+- Marks on the whole sky (his question: "Are these images sized on the galactic map to how much area the FOV actually covers? If not, can we do so?"): a ring of 30 pixels with the picture in it at its true size, angle and side, from two points on its edges. The Veil is 16 pixels wide on a desktop, the Whirlpool less than one: it is drawn with two.
+- Keeping the place under the pointer: first a move towards it on the sky, then by the pixels that are missing, undone if it gets worse. The pixels alone leapt up to 135 degrees near the edge of the oval and near the poles (seen in the browser).
 
 Changed after the scope audit and while building:
 - No sky_tiles_url in images.json and no change to the ingest tool: src/_data/skyTiles.json lists the deep zooms that have tiles, with their depth.
@@ -35,7 +43,7 @@ Decisions
 Rejected: the 2400 pixel preview laid on the sky (blurs at once when zoomed, which is the part he asked for); a click that opens the deep zoom instead (a break).
 
 ## B. "What's behind it" button on M101
-A fourth toggle in the picture's viewer. Rings mark galaxies and quasars behind M101 whose distance is measured; the label says how long the light has traveled. A caption explains the signs and gives the counts.
+A fourth toggle in the picture's viewer. Rings mark galaxies and quasars behind M101 whose distance is measured; the label says how far the light has traveled. A caption explains the signs and gives the counts.
 
 Data: src/_data/behind.json, made once by tools/behind.py and checked in.
 - Positions and redshifts from NED, spectroscopic only. Star positions from Gaia DR3 to correct the lens distortion (0.1 arcsec afterwards; the published plate solution is up to 28 pixels off at the edges).

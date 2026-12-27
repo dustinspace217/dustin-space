@@ -21,7 +21,8 @@ half an arcminute off its place, a third of a percent of M101's width.
 
 The tiles are named after the deep zoom they were made from. A picture that is
 replaced gets a new deep zoom, so it can never show up here with its old pixels.
-After an upload, add the printed line to src/_data/skyTiles.json.
+After an upload, add the printed line to src/_data/skyTiles.json. Its gamma and
+brightness are for the survey behind the picture (survey_tone).
 
 --upload needs `wrangler login` (https://developers.cloudflare.com/workers/wrangler/).
 """
@@ -33,6 +34,7 @@ import math
 import re
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -51,6 +53,7 @@ TILE = 512                             # pixels on each side of a sky tile
 TILES_URL = 'https://tiles.dustin.space'
 BUCKET = 'dustinspace'
 WORKERS = 10
+GAMMA = 1.4                            # of the survey where there is no picture; the same as in sky-map.js
 
 
 def fetch(url, tries=4):
@@ -64,12 +67,16 @@ def fetch(url, tries=4):
                 raise
 
 
-def full_picture(dzi_url):
-    """Puts the picture together from the finest level of its deep zoom. Returns a height x width x 3 array."""
+def full_picture(dzi_url, coarser=0):
+    """
+    Puts the picture together from the finest level of its deep zoom, or from one that is
+    `coarser` times halved. Returns a height x width x 3 array.
+    """
     xml = fetch(dzi_url).decode()
     size = {k: re.search(k + r'="([^"]+)"', xml)[1] for k in ('Width', 'Height', 'TileSize', 'Overlap', 'Format')}
     width, height, step, overlap = (int(size[k]) for k in ('Width', 'Height', 'TileSize', 'Overlap'))
-    level = math.ceil(math.log2(max(width, height)))
+    level = math.ceil(math.log2(max(width, height))) - coarser
+    width, height = math.ceil(width / 2 ** coarser), math.ceil(height / 2 ** coarser)
     picture = np.zeros((height, width, 3), np.uint8)
 
     def place(cell):
@@ -96,6 +103,40 @@ def plate_solution(wcs, width):
     solution.wcs.crpix = [(wcs['crpix1'] - .5) * k + .5, (wcs['crpix2'] - .5) * k + .5]
     solution.wcs.cd = np.array([[wcs['cd11'], wcs['cd12']], [wcs['cd21'], wcs['cd22']]]) / k
     return solution
+
+
+def sky_level(pixels, part=50):
+    """How bright the sky between the stars is, 0 to 1: a percentile of the medians of small blocks. Pixels: rows x columns x 3."""
+    rows, columns = pixels.shape[0] // 5, pixels.shape[1] // 5
+    blocks = pixels[:rows * 5, :columns * 5].reshape(rows, 5, columns, 5, 3).transpose(0, 2, 1, 3, 4).reshape(rows, columns, 25, 3)
+    return np.percentile(np.median(blocks, 2).mean(-1), part) / 255
+
+
+def survey_tone(variant):
+    """
+    What makes the sky of the survey as bright as that of the picture, so that the
+    picture doesn't lie on it like a cut-out: the gamma and the brightness for the
+    survey in Aladin, which adds the brightness first. Receives a variant from
+    images.json.
+    """
+    picture = full_picture(variant['dzi_url'], coarser=2)
+    height, width = picture.shape[:2]
+    around = min(width, height) // 3
+    solution = plate_solution(variant['wcs'], width)
+    solution.wcs.crpix = solution.wcs.crpix + around
+    header = dict(solution.to_header())
+    header.update(NAXIS=2, NAXIS1=width + 2 * around, NAXIS2=height + 2 * around)
+    query = urllib.parse.urlencode({'hips': 'CDS/P/DSS2/color', 'wcs': json.dumps(header), 'format': 'png'})
+    # It counts rows from below, but the frame around the picture is the same either way.
+    survey = np.asarray(Image.open(io.BytesIO(fetch(f'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?{query}'))).convert('RGB'))
+    frame = [survey[:around], survey[-around:], survey[:, :around], survey[:, -around:]]
+    there = np.mean([sky_level(side) for side in frame])
+    # In the picture its outer eighth, and there the darker places: a nebula at the edge is not the sky.
+    rim = min(width, height) // 8
+    here = np.mean([sky_level(side, 20) for side in (picture[:rim], picture[-rim:], picture[:, :rim], picture[:, -rim:])])
+    if here > there ** GAMMA:
+        return GAMMA, round(here ** (1 / GAMMA) - there, 3)
+    return round(min(2.6, max(GAMMA, math.log(max(here, .02)) / math.log(there))), 2), 0
 
 
 def spread(n):
@@ -252,8 +293,10 @@ def main():
         print(f'{name}: {len(files)} files, {sum(p.stat().st_size for p in files) / 1e6:.1f} MB', flush=True)
         if args.upload:
             upload(folder, name)
-        order = re.search(r'hips_order += (\d+)', (folder / 'properties').read_text())[1]
-        print(f'for src/_data/skyTiles.json:  "{name}": {order}')
+        order = int(re.search(r'hips_order += (\d+)', (folder / 'properties').read_text())[1])
+        gamma, brightness = survey_tone(variant)
+        line = json.dumps({'order': order, 'gamma': gamma, 'brightness': brightness})
+        print(f'for src/_data/skyTiles.json:  "{name}": {line}')
 
 
 if __name__ == '__main__':

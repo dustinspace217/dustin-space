@@ -55,7 +55,7 @@ test('@ci behind M101: the button rings the galaxies and says what they are, and
 	await page.keyboard.press('Enter');
 	const story = page.locator('.osd-behind-legend', { hasText: 'before there was a Sun' });
 	await expect(story).toBeVisible({ timeout: 10000 });
-	await expect(page.locator('#osd-viewer [role="status"]')).toHaveText(/12\.3 billion years ago/);
+	await expect(page.locator('#osd-viewer [role="status"]')).toHaveText(/12\.3 billion light-years to get here/);
 	await expect(far).toBeFocused();
 	// The viewer's middle is the oldest place in the data, and a diamond is drawn around it.
 	await expect.poll(() => middle(page)).toEqual(oldest.map((n) => Math.round(n * 1000)));
@@ -117,3 +117,66 @@ test('@ci behind M101: closed and opened again, there is one layer; other pictur
 	await openViewer(page, 'orion-nebula', 6179, 4081);
 	await expect(page.locator('.osd-behind-btn')).toHaveCount(0);
 });
+
+for (const [width, height] of [[1400, 850], [390, 844]]) {
+	test(`@ci objects in M101, ${width} wide: no name covers another, and going closer brings them all`, async ({ page }) => {
+		test.setTimeout(90000);
+		await page.setViewportSize({ width, height });
+		// Where the numbers of "What's behind it" are written, too.
+		await page.addInitScript(() => {
+			const write = CanvasRenderingContext2D.prototype.fillText, clear = CanvasRenderingContext2D.prototype.clearRect;
+			window.numbers = [];
+			CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
+				if (this.canvas.className.includes('osd-behind')) window.numbers.push([x, x + this.measureText(text).width, y - 7, y + 7]);
+				return write.apply(this, arguments);
+			};
+			CanvasRenderingContext2D.prototype.clearRect = function (x, y, w) {
+				if (this.canvas.className.includes('osd-behind') && !x && !y && w >= this.canvas.clientWidth) window.numbers = [];
+				return clear.apply(this, arguments);
+			};
+		});
+		// One more galaxy, whose number would lie on the name of M101 above its circle.
+		const m101 = require('../../src/_data/images.json').find((i) => i.slug === 'm101-pinwheel-galaxy').variants[0].annotations.find((a) => a.name.replace(/\s+/g, '') === 'M101');
+		await page.route('**/gallery/m101-pinwheel-galaxy/', async (route) => {
+			const answer = await route.fetch(), html = await answer.text();
+			const top = m101.y - m101.radius * 6252 / 4176 - (width > 1000 ? 0.018 : 0.05);
+			expect(html).toContain('"galaxies":[');
+			await route.fulfill({ response: answer, body: html.replace('"galaxies":[', `"galaxies":[[${m101.x - 0.05},${top},13.5],`) });
+		});
+		await openViewer(page, 'm101-pinwheel-galaxy', 6252, 4176);
+		await page.locator('.osd-behind-btn').click();
+		const lone = await page.evaluate(() => window.numbers.length);
+		expect(lone).toBeGreaterThan(0);
+		await page.locator('.osd-objects-btn').click();
+		const names = page.locator('.osd-annotation:not(.osd-overlay--hidden) .osd-annotation-label:not([data-side="none"])');
+		/** clash: two names, or a name and a number, that lie over each other; empty if none do. */
+		const clash = () => page.evaluate(() => {
+			const box = document.getElementById('osd-viewer').getBoundingClientRect();
+			const names = [...document.querySelectorAll('.osd-annotation:not(.osd-overlay--hidden) .osd-annotation-label:not([data-side="none"])')]
+				.map((el) => { const r = el.getBoundingClientRect(); return [r.left - box.left, r.right - box.left, r.top - box.top, r.bottom - box.top, el.textContent]; });
+			const over = (a, b) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[2], b[2]) > 1;
+			return names.flatMap((a, i) => names.slice(i + 1).concat(window.numbers).filter((b) => over(a, b)).map((b) => `${a[4]} / ${b[4] || 'a number'}`));
+		});
+		await expect(names.first()).toBeVisible();
+		await expect.poll(clash, { timeout: 10000 }).toEqual([]);
+		const first = await names.count();
+		expect(first).toBeGreaterThan(width > 1000 ? 7 : 2);
+		await expect(names.filter({ hasText: /^M\s*101/ }), 'the galaxy itself is always named').toHaveCount(1);
+		// Another window size, and a kind of object switched off and on.
+		await page.setViewportSize({ width: width + 90, height: height - 120 });
+		await expect.poll(clash, { timeout: 10000 }).toEqual([]);
+		await page.setViewportSize({ width, height });
+		await expect.poll(clash, { timeout: 10000 }).toEqual([]);
+		const chip = page.locator('.osd-filter-chip').first();
+		await chip.click();
+		await expect.poll(clash, { timeout: 10000 }).toEqual([]);
+		await chip.click();
+		await expect(names).toHaveCount(first);
+		await page.evaluate(() => {
+			const v = OpenSeadragon.getViewer('osd-viewer').viewport;
+			v.zoomTo(v.getHomeZoom() * 12);
+		});
+		await expect(names).toHaveCount(11, { timeout: 10000 });
+		await expect.poll(clash, { timeout: 10000 }).toEqual([]);
+	});
+}

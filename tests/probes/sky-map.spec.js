@@ -24,10 +24,12 @@ const about = ({ host, pathname }) => [`creator_did = ivo://test${pathname}`, 'o
  */
 async function open(page, hash = '', { survey = true } = {}) {
 	const asked = [];
+	asked.survey = [];
 	const answer = (route) => {
 		const url = new URL(route.request().url());
 		if (url.host !== 'tiles.dustin.space') {
 			expect(url.pathname, 'the page is reported to nobody').not.toMatch(/log|cgi/i);
+			asked.survey.push(url.pathname);
 			if (!survey) return undefined;
 		} else if (!url.pathname.startsWith('/sky/milky-way/')) asked.push(url.pathname);
 		const headers = { 'access-control-allow-origin': '*' };
@@ -57,7 +59,8 @@ test('@ci sky map: every picture has its mark, one is chosen and comes up close,
 	const asked = await open(page);
 	const count = await page.locator('#smap-list a').count();
 	await expect(marks(page)).toHaveCount(count);
-	expect(asked, 'no picture is loaded for the whole sky').toEqual([]);
+	expect([...asked], 'no picture is loaded for the whole sky').toEqual([]);
+	expect(asked.survey, 'and nothing from CDS').toEqual([]);
 
 	await pick(page, 'm101-pinwheel-galaxy');
 	await expect(page.locator('#smap-card')).toBeVisible();
@@ -68,6 +71,7 @@ test('@ci sky map: every picture has its mark, one is chosen and comes up close,
 	// Tile 2858 of order 5 holds the middle of M101 (checked with astropy-healpix).
 	await expect.poll(() => asked.some((p) => p.endsWith('/m101-pinwheel-galaxy/Norder5/Dir0/Npix2858.webp')), { timeout: 15000 }).toBe(true);
 	expect(asked.filter((p) => !p.includes('/m101-pinwheel-galaxy/')), 'only the chosen picture is loaded').toEqual([]);
+	await expect.poll(() => asked.survey.some((p) => /DSSColor\/Norder\d/.test(p)), { timeout: 15000 }).toBe(true);
 
 	await page.locator('#smap-back').click();
 	await expect(marks(page)).toHaveCount(count);

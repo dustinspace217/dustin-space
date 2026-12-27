@@ -29,7 +29,7 @@ Parts
 Decisions
 - One tile set per picture, not one for all: in a combined set the viewer asks for the deepest order everywhere and falls back three orders where it is missing (measured), which looks blurred.
 - Layers are added only near a picture and removed again (each one takes graphics memory on a phone).
-- Backgrounds: Mellinger's Milky Way far out, DSS close in, both from CDS (already allowed by the site's security policy), both credited on the page.
+- Backgrounds: far out the Milky Way from NASA's Deep Star Maps 2020, tiles of our own (tools/sky_background.py); close in the DSS survey from CDS, asked for only when someone goes closer. First it was Mellinger's panorama from CDS: CDS was slow on the day, the map opened black, and its licence was not clear for this use.
 - Reduced motion: no flight, a jump.
 
 Rejected: the 2400 pixel preview laid on the sky (blurs at once when zoomed, which is the part he asked for); a click that opens the deep zoom instead (a break).

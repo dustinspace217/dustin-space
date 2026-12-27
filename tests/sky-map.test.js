@@ -76,6 +76,7 @@ test('placeLabels: right if there is room, else left, else nowhere', () => {
 	assert.deepEqual(L.placeLabels([mark(950, 100)], 1000), ['left']);
 	assert.deepEqual(L.placeLabels([mark(60, 100)], 130), [null]);
 	assert.deepEqual(L.placeLabels([mark(500, 100), mark(560, 100)], 1000), ['left', 'right']);
+	assert.deepEqual(L.placeLabels([mark(500, 100)], 1000, [[520, 700, 90, 130]]), ['left'], 'clear of the title');
 	assert.deepEqual(L.placeLabels([mark(500, 100), mark(500, 104), mark(500, 108)], 1000), ['right', 'left', null]);
 });
 

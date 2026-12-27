@@ -117,10 +117,10 @@ def tile_path(folder, order, number):
     return folder / f'Norder{order}' / f'Dir{number // 10000 * 10000}' / f'Npix{number}.webp'
 
 
-def save(folder, order, number, rgba):
+def save(folder, order, number, rgba, quality=88):
     path = tile_path(folder, order, number)
     path.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(rgba, 'RGBA').save(path, quality=88, method=4)
+    Image.fromarray(rgba, 'RGBA').save(path, quality=quality, method=4)
 
 
 def finest_order(solution):
@@ -159,7 +159,7 @@ def finest_tiles(picture, solution, order, folder):
         return [n for n in pool.map(make, numbers[numbers >= 0]) if n is not None]
 
 
-def coarser_tiles(numbers, order, folder):
+def coarser_tiles(numbers, order, folder, quality=88):
     """Makes the tiles of the order above from four each, down to order 0. Transparent pixels don't darken the edge."""
     for o in range(order - 1, -1, -1):
         def make(parent, below=o + 1):
@@ -175,7 +175,7 @@ def coarser_tiles(numbers, order, folder):
                 total[row:row + 256, column:column + 256] = small
             alpha = total[..., 3:]
             colour = np.where(alpha > 0, total[..., :3] / np.maximum(alpha, 1e-6), 0)
-            save(folder, o, parent, np.concatenate([colour, alpha * 255], 2).round().clip(0, 255).astype(np.uint8))
+            save(folder, o, parent, np.concatenate([colour, alpha * 255], 2).round().clip(0, 255).astype(np.uint8), quality)
         numbers = sorted({n // 4 for n in numbers})
         with cf.ThreadPoolExecutor(WORKERS) as pool:
             list(pool.map(make, numbers))

@@ -4723,7 +4723,7 @@ p + p {
 .smap-intro, .smap-card { position: absolute; z-index: 30; left: var(--space-6); max-width: min(30rem, calc(100% - 2 * var(--space-6))); text-shadow: var(--label-outline); }
 .smap-intro { top: var(--space-6); max-width: min(38rem, calc(100% - 2 * var(--space-6))); pointer-events: none; transition: opacity 600ms ease; }
 .smap-intro.is-away { opacity: 0; }
-.smap-intro h1 { font-size: clamp(1.625rem, 3.4vw, 2.5rem); line-height: 1.1; }
+.smap-intro h1 { width: fit-content; font-size: clamp(1.625rem, 3.4vw, 2.5rem); line-height: 1.1; }
 .smap-intro p { max-width: 28rem; margin-top: var(--space-2); font-size: 1rem; line-height: 1.5; color: var(--text-primary); }
 .smap-card {
 	bottom: 48px;                    /* clear of the zoom buttons */
@@ -4742,6 +4742,8 @@ p + p {
 	font: inherit; color: var(--accent); text-shadow: inherit; text-decoration: underline; text-underline-offset: 3px;
 }
 .smap-note { position: absolute; inset: auto 0 45%; text-align: center; padding: 0 var(--space-6); color: var(--text-secondary); }
+/* Aladin's gray box with "loading": the map shows that by itself. */
+.smap-map .aladin-status-bar { display: none; }
 .smap-map:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .smap-list { display: flex; gap: var(--space-4); height: 132px; padding: var(--space-4) var(--space-6); margin: 0; overflow-x: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--border-muted) transparent; }

@@ -30,14 +30,19 @@ from sky_tiles import TILE, WITHIN, WORKERS, coarser_tiles, describe, save, uplo
 
 NAME = 'milky-way'
 ORDER = 3                # 52 arcseconds per pixel: fine enough until the close-up survey takes over
-STRETCH = 260            # how strongly faint light is raised; judged by eye against the pictures
+# How strongly faint light is raised, and how much of the color stays. By eye, from
+# six versions: bright enough to show the dust lanes, dark enough for the pictures.
+STRETCH = 1500
+COLOR = 0.7
+QUALITY = 62             # of 100: the grain of a million stars compresses badly, and this is only the background
 
 
 def stretch(light):
-    """Turns the map's linear light (0 to 1) into display values, keeping each star's color."""
+    """Turns the map's linear light (0 to 1) into display values."""
     brightness = light.mean(-1, keepdims=True)
     raised = np.arcsinh(brightness * STRETCH) / np.arcsinh(STRETCH)
-    return np.clip(light / np.maximum(brightness, 1e-7) * raised, 0, 1) * 255
+    color = light / np.maximum(brightness, 1e-7) * raised
+    return np.clip(raised + (color - raised) * COLOR, 0, 1) * 255
 
 
 def main():
@@ -62,12 +67,12 @@ def main():
             part = light[rows].astype(np.float32)
             color = np.stack([map_coordinates(part[..., c], [y - rows.start, x], order=1, mode='grid-wrap') for c in range(3)], -1)
             rgba[..., :3] = stretch(color).round()
-            save(folder, ORDER, number, rgba)
+            save(folder, ORDER, number, rgba, QUALITY)
 
         numbers = list(range(12 * 4 ** ORDER))
         with cf.ThreadPoolExecutor(WORKERS) as pool:
             list(pool.map(make, numbers))
-        coarser_tiles(numbers, ORDER, folder)
+        coarser_tiles(numbers, ORDER, folder, QUALITY)
         describe(folder, NAME, ORDER, numbers, (266.4, -28.9),
                  ('NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC', 'https://svs.gsfc.nasa.gov/4851'))
     files = [p for p in folder.rglob('*') if p.is_file()]

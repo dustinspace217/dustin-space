@@ -31,10 +31,11 @@
 			layer: null,           // its tiles on the map, while they are there
 		};
 	});
-	var A, aladin = null, canvas, survey = null;
+	var A, aladin = null, canvas;
+	var survey = null, surveyAsked = false, surveyThere = false;     // the layer; whether CDS was asked, and answered
 	var chosen = null;             // the picture the card is about
 	var framed = true;             // nobody has moved the map since it was last pointed: a new window size may point it again
-	var flying = 0, queued = false, limit = 0;
+	var flying = 0, queued = false, limit = 0, titles = [];
 
 	function view() {
 		var c = aladin.getRaDec();
@@ -123,6 +124,9 @@
 	function update() {
 		if (!aladin) return;
 		var v = view();
+		if (!surveyAsked && v.fov < 150) askSurvey();
+		// Not while a picture is still being added: it couldn't be taken off yet.
+		if (surveyThere && !survey && pictures.every(function (p) { return !p.layer || p.layer.added; })) addSurvey();
 		if (survey) survey.setOpacity(Math.min(1, Math.max(0, Math.log(SURVEY_FROM / v.fov) / Math.log(SURVEY_FROM / SURVEY_FULL))));
 
 		// In flight only the destination is loaded, not what it passes over; and what is
@@ -131,7 +135,7 @@
 		pictures.forEach(function (p) {
 			var wanted = shown.indexOf(p) >= 0;
 			if (wanted && !p.layer) {
-				p.layer = A.HiPS(p.tiles, { name: p.slug });
+				p.layer = A.HiPS(p.tiles, { name: p.title });
 				aladin.setOverlayImageLayer(p.layer, p.slug);
 			} else if (!wanted && !flying && p.layer && p.layer.added) {
 				// Not before it has been added: Aladin ignores that, and adds it later. It
@@ -155,6 +159,15 @@
 		placeMarks(v);
 	}
 
+	/** measureTitles: where the title and the sentence under it are, for the names to keep clear of. */
+	function measureTitles() {
+		var at = stage.getBoundingClientRect();
+		titles = Array.prototype.map.call(intro.children, function (el) {
+			var r = el.getBoundingClientRect();
+			return [r.left - at.left, r.right - at.left, r.top - at.top, r.bottom - at.top];
+		});
+	}
+
 	function placeMarks(v) {
 		var on = pictures.filter(function (p) {
 			var xy = aladin.world2pix(p.ra, p.dec);
@@ -164,7 +177,8 @@
 			p.mark.hidden = !p.at;
 			return p.at;
 		});
-		L.placeLabels(on.map(function (p) { return p.at; }), v.width).forEach(function (side, i) {
+		var texts = chosen ? [] : titles;
+		L.placeLabels(on.map(function (p) { return p.at; }), v.width, texts).forEach(function (side, i) {
 			var p = on[i];
 			p.mark.style.transform = 'translate(' + p.at.x + 'px,' + p.at.y + 'px)';
 			p.mark.dataset.side = side || '';
@@ -239,29 +253,30 @@
 	}
 
 	/**
-	 * addSurvey: the close-up sky from CDS in Strasbourg, if it answers within
-	 * eight seconds. Asked first, because Aladin adds no further layer, not even
-	 * our own pictures, while one before it waits for an answer.
+	 * askSurvey: find out whether CDS in Strasbourg answers, within eight seconds.
+	 * Asked first, because Aladin adds no further layer, not even our own pictures,
+	 * while one before it waits for an answer. If not, the pictures lie on the Milky
+	 * Way alone.
 	 */
-	async function addSurvey() {
-		try {
-			var answer = await fetch(SURVEY + '/properties', { signal: AbortSignal.timeout(8000) });
-			if (!answer.ok || !aladin) return;
-		} catch (error) {
-			return;                // the pictures then lie on the Milky Way alone
-		}
+	function askSurvey() {
+		surveyAsked = true;
+		fetch(SURVEY + '/properties', { signal: AbortSignal.timeout(8000) })
+			.then(function (answer) { surveyThere = answer.ok; refresh(); }, function () {});
+	}
+
+	/** addSurvey: put the close-up sky on the map, over the Milky Way and under the pictures. */
+	function addSurvey() {
 		survey = A.HiPS(SURVEY, { name: 'survey' });
-		survey.setOpacity(0);
 		// Darker and paler, so that the picture stands out. Not setBrightness: it
 		// leaves black rings around the stars.
 		survey.setGamma(1.4);
 		survey.setSaturation(-0.5);
 		aladin.setOverlayImageLayer(survey, 'survey');
-		// Layers lie in the order they came in: those of pictures go on top again.
+		// Layers lie in the order they came in: pictures that were first come again.
 		pictures.forEach(function (p) {
-			if (p.layer && p.layer.added) { aladin.removeImageLayer(p.slug); p.layer = null; }
+			if (p.layer) aladin.removeImageLayer(p.slug);
+			p.layer = null;
 		});
-		refresh();
 	}
 
 	note.textContent = 'Loading the sky';
@@ -281,6 +296,7 @@
 			canvas.addEventListener('webglcontextlost', fail);
 			aladin = map;
 			makeMarks();
+			measureTitles();
 			look(target().place, target().fov);
 
 			box.tabIndex = 0;
@@ -298,6 +314,7 @@
 			box.addEventListener('AL:zoom.changed', refresh);
 			aladin.on('stackChanged', refresh);
 			aladin.on('resizeChanged', function () {
+				measureTitles();
 				if (!framed) return refresh();
 				stop();
 				look(target().place, target().fov);
@@ -320,7 +337,6 @@
 			note.textContent = '';
 			stage.classList.add('is-ready');
 			update();
-			addSurvey();
 			if (fromAddress()) choose(fromAddress());
 		} catch (error) {
 			fail(error);

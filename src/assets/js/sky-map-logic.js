@@ -114,9 +114,11 @@
 	 * placeLabels: where each mark's name goes, 'right' or 'left' of it, or
 	 * null where it would cover another mark or name, or leave the map.
 	 * @param {{x: number, y: number, width: number}[]} marks - width of the name in pixels
+	 * @param {number} width         - of the map
+	 * @param {number[][]} [texts]   - other texts on the map to keep clear of, each [left, right, top, bottom]
 	 */
-	function placeLabels(marks, width) {
-		var R = 18, H = 20, taken = marks.map(function (m) { return [m.x - R, m.x + R, m.y - R, m.y + R]; });
+	function placeLabels(marks, width, texts) {
+		var R = 18, H = 20, taken = marks.map(function (m) { return [m.x - R, m.x + R, m.y - R, m.y + R]; }).concat(texts || []);
 		return marks.map(function (m, i) {
 			return ['right', 'left'].find(function (side) {
 				var left = side === 'right' ? m.x + R + 4 : m.x - R - 4 - m.width;

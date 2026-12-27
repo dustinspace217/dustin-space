@@ -220,9 +220,14 @@
 		var right = aladin.world2pix(p.right[0], p.right[1]), top = aladin.world2pix(p.top[0], p.top[1]);
 		if (!right || !top) return;
 		var a = [right[0] - p.at.x, right[1] - p.at.y], b = [top[0] - p.at.x, top[1] - p.at.y];      // half its width and height
-		var long = 2 * Math.max(Math.hypot(a[0], a[1]), Math.hypot(b[0], b[1])), k = Math.max(1, 2 / long) / 50;
-		// At the rim of the oval a point on its edge can already lie on the other side of the map.
-		if (long > 4 * Math.max(p.w, p.h) / v.fov * v.width) return;
+		var long = 2 * Math.max(Math.hypot(a[0], a[1]), Math.hypot(b[0], b[1])), scale = v.width / v.fov;
+		if (long > 4 * Math.max(p.w, p.h) * scale) {
+			// At the rim of the oval one of these points can lie on the other side of the map.
+			a = [p.w * scale / 2, 0];
+			b = [0, -p.h * scale / 2];
+			long = Math.max(p.w, p.h) * scale;
+		}
+		var k = Math.max(1, 2 / long) / 50;
 		// Its element is 100 x 100 pixels around the middle: 50 to the right is a, 50 down is -b.
 		p.image.style.transform = 'matrix(' + [a[0] * k, a[1] * k, -b[0] * k, -b[1] * k, 0, 0].map(function (n) { return n.toFixed(5); }) + ')';
 		p.mark.classList.toggle('is-large', long > 30);

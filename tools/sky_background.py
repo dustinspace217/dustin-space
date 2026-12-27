@@ -24,18 +24,22 @@ import numpy as np
 import OpenEXR
 from astropy.coordinates import ICRS
 from astropy_healpix import HEALPix
-from scipy.ndimage import map_coordinates
+from scipy.ndimage import gaussian_filter, map_coordinates
 
 from sky_tiles import TILE, WITHIN, WORKERS, coarser_tiles, describe, save, upload
 
 # A new look needs a new name, here and in sky-map.js: Cloudflare and browsers keep
 # the old tiles and would mix the two.
-NAME = 'milky-way-2020'
+NAME = 'milky-way-glow'
 ORDER = 3                # 52 arcseconds per pixel: fine enough until the close-up survey takes over
 # How strongly faint light is raised, and how much of the color stays. By eye, from
 # six versions: bright enough to show the dust lanes, dark enough for the pictures.
 STRETCH = 1500
 COLOR = 0.7
+# The glow of the stars too faint to see one by one, laid under them at this
+# strength. The map draws single points of a tile, and between the stars those are
+# black: without the glow the Milky Way comes out half as bright as it is.
+GLOW = 0.85
 QUALITY = 62             # of 100: the grain of a million stars compresses badly, and this is only the background
 
 
@@ -45,6 +49,16 @@ def stretch(light):
     raised = np.arcsinh(brightness * STRETCH) / np.arcsinh(STRETCH)
     color = light / np.maximum(brightness, 1e-7) * raised
     return np.clip(raised + (color - raised) * COLOR, 0, 1) * 255
+
+
+def glow_of(light, block=8):
+    """The map without its single stars: averaged over 8 x 8 pixels (0.2 degrees), smoothed, and stretched."""
+    height, width = light.shape[:2]
+    small = np.stack([light[y:y + block].astype(np.float32).reshape(block, width // block, block, 3).mean((0, 2))
+                      for y in range(0, height, block)])
+    for c in range(3):
+        small[..., c] = gaussian_filter(small[..., c], 1.2, mode=('nearest', 'wrap'))
+    return stretch(small) * GLOW
 
 
 def main():
@@ -57,6 +71,7 @@ def main():
     if not (folder / 'properties').exists():          # written last, so it stands for a finished set
         light = OpenEXR.File(str(args.map)).channels()['RGB'].pixels
         height, width = light.shape[:2]
+        glow = glow_of(light)
         pixels = HEALPix(nside=2 ** ORDER * TILE, order='nested', frame=ICRS())
 
         def make(number):
@@ -68,7 +83,8 @@ def main():
             rows = slice(max(0, int(y.min()) - 2), int(y.max()) + 4)
             part = light[rows].astype(np.float32)
             color = np.stack([map_coordinates(part[..., c], [y - rows.start, x], order=1, mode='grid-wrap') for c in range(3)], -1)
-            rgba[..., :3] = stretch(color).round()
+            under = np.stack([map_coordinates(glow[..., c], [(y + .5) / 8 - .5, (x + .5) / 8 - .5], order=1, mode='grid-wrap') for c in range(3)], -1)
+            rgba[..., :3] = np.maximum(stretch(color), under).round()
             save(folder, ORDER, number, rgba, QUALITY)
 
         numbers = list(range(12 * 4 ** ORDER))

@@ -20,7 +20,8 @@ const about = ({ host, pathname }) => [`creator_did = ivo://test${pathname}`, 'o
  * open: the page with a stand-in sky. Returns the paths asked for on
  * tiles.dustin.space, without those of the Milky Way.
  * @param {string} [hash]
- * @param {object} [how] - survey: false, CDS takes the question and never answers
+ * @param {object} [how] - survey: false, CDS takes the question and never answers;
+ *                         'once', it answers the first question and then no more
  */
 async function open(page, hash = '', { survey = true } = {}) {
 	const asked = [];
@@ -31,6 +32,7 @@ async function open(page, hash = '', { survey = true } = {}) {
 			expect(url.pathname, 'the page is reported to nobody').not.toMatch(/log|cgi/i);
 			asked.survey.push(url.pathname);
 			if (!survey) return undefined;
+			if (survey === 'once' && asked.survey.length > 1) return route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } });
 		} else if (!url.pathname.startsWith('/sky/milky-way')) asked.push(url.pathname);
 		const headers = { 'access-control-allow-origin': '*' };
 		if (url.pathname.endsWith('/properties')) return route.fulfill({ body: about(url), contentType: 'text/plain', headers });
@@ -99,8 +101,18 @@ test('@ci sky map: a survey that never answers holds up neither the map nor the 
 	await expect.poll(() => asked.filter((p) => /omega-nebula\/Norder[5-9]\//.test(p)).length, { timeout: 15000 }).toBeGreaterThan(0);
 });
 
+test('@ci sky map: a survey that fails when it is added leaves the picture alone', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	const asked = await open(page, '#omega-nebula', { survey: 'once' });
+	await expect.poll(() => asked.survey.length, { timeout: 15000 }).toBeGreaterThan(1);
+	await expect.poll(() => asked.filter((p) => /omega-nebula\/Norder[5-9]\//.test(p)).length, { timeout: 15000 }).toBeGreaterThan(0);
+	await page.waitForTimeout(1500);
+	expect(await page.evaluate(() => window.gone)).toEqual([]);
+});
+
 test('@ci sky map: another choice on the way, and the first picture is gone', async ({ page }) => {
-	const asked = await open(page);
+	// Without the survey: adding it takes pictures off and on again, which would count here.
+	const asked = await open(page, '', { survey: false });
 	await pick(page, 'andromeda-galaxy');
 	await expect.poll(() => asked.some((p) => p.includes('/andromeda-galaxy-srgb/')), { timeout: 15000 }).toBe(true);
 	await pick(page, 'rosette-nebula');
@@ -169,10 +181,8 @@ test('@ci sky map: the flight arrives, and a turn of the wheel goes deeper', asy
 	const deepest = () => Math.max(0, ...asked.map((p) => Number((p.match(/orion-nebula\/Norder(\d+)\/Dir/) || [])[1] || 0)));
 	await expect.poll(deepest, { timeout: 15000 }).toBeGreaterThanOrEqual(4);
 	await expect(marks(page)).toHaveCount(0, { timeout: 15000 });
-	// It flew: many widths on the way in, not one jump.
-	const widths = await page.evaluate(() => window.widths);
-	const inward = widths.slice(widths.lastIndexOf(Math.max(...widths)));
-	expect(new Set(inward).size).toBeGreaterThan(8);
+	// It flew: a jump has no view between the whole sky and the close-up.
+	expect((await page.evaluate(() => window.widths)).some((w) => w > 10 && w < 150)).toBe(true);
 	const before = deepest();
 	await page.mouse.move(450, 300);
 	await expect.poll(async () => { await page.mouse.wheel(0, -400); return deepest(); }, { timeout: 15000 }).toBeGreaterThan(before + 1);

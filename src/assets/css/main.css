@@ -2084,7 +2084,9 @@ p + p {
    (QA 2026-08-07, CR-1≡AA-1 — a class-hidden bar broke Tab in both
    directions). */
 .osd-filter-chips[hidden] { display: none; }
-#osd-viewer:has(.osd-behind-btn) .osd-filter-chips { left: 253px; max-width: calc(100% - 261px); }
+@media (min-width: 601px) {              /* on a phone the bar has a row of its own */
+	#osd-viewer:has(.osd-behind-btn) .osd-filter-chips { left: 253px; max-width: calc(100% - 261px); }
+}
 /* Too little room beside the buttons on a phone: a row of its own below them. */
 @media (max-width: 600px) {
 	.osd-filter-chips { top: 46px; left: 4px; max-width: calc(100% - 8px); }

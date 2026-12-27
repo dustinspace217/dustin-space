@@ -24,7 +24,6 @@
 
 'use strict';
 
-const fs = require('fs');
 const { runOrThrow } = require('./exec');
 
 // Metadata-strip flag appended to every WebP save option string.
@@ -115,7 +114,7 @@ async function generateThumbWebp(jpgPath, outputPath) {
 /**
  * generateDzi — create a DZI (Deep Zoom Image) tile tree from a TIF.
  *
- * DZI is the tile format consumed by OpenSeadragon. vips dzsave creates:
+ * DZI is the tile format consumed by OpenSeadragon. vips creates:
  *   {outputBase}.dzi        — XML descriptor (tile size, overlap, dimensions)
  *   {outputBase}_files/     — directory tree of JPEG tile images
  *
@@ -128,31 +127,24 @@ async function generateThumbWebp(jpgPath, outputPath) {
  *   large TIFs can take several minutes to tile)
  * @returns {Promise<string>} stdout from vips
  *
- * vips dzsave args:
- *   --tile-size 256   — standard OpenSeadragon tile size
- *   --overlap 1       — 1-pixel overlap between tiles (OSD default)
- *   --depth onepixel  — include a 1×1 pixel tile at the top of the pyramid
- *   --suffix .jpg[Q=90] — JPEG tiles at quality 90
+ * One vips command converts to sRGB, as TO_SRGB does for the web sizes, and writes the
+ * tiles. --input-profile is for a TIF without a profile. Options in the output name:
+ *   container=fs     — separate files, not one zip
+ *   tile-size=256    — standard OpenSeadragon tile size
+ *   overlap=1        — 1-pixel overlap between tiles (OSD default)
+ *   depth=onepixel   — include a 1×1 pixel tile at the top of the pyramid
+ *   suffix=.jpg[Q=90] — JPEG tiles at quality 90
  */
 async function generateDzi(tifPath, outputBase, opts = {}) {
 	const timeout = opts.timeout || 20 * 60 * 1000; // 20 min default
-	// dzsave writes tiles without a colour profile and can't convert, so an sRGB copy
-	// is made first (see TO_SRGB). --input-profile is for a TIF without a profile. The
-	// copy keeps 16 bits and is removed before the caller uploads the folder it is in.
-	const srgb = `${outputBase}.srgb.v`;
-	try {
-		await runOrThrow('vips', ['icc_transform', tifPath, srgb, 'srgb',
-			'--embedded', '--input-profile', 'srgb', '--depth', '16'], { timeout });
-		return await runOrThrow(
-			'vips',
-			['dzsave', srgb, outputBase,
-				'--tile-size', '256', '--overlap', '1',
-				'--depth', 'onepixel', '--suffix', '.jpg[Q=90]'],
-			{ timeout }
-		);
-	} finally {
-		fs.rmSync(srgb, { force: true });
+	// vips reads the 0 to 1 of a floating-point TIF as 0 to 255: black tiles, no error.
+	const format = await runOrThrow('vipsheader', ['-f', 'format', tifPath]);
+	if (!/uchar|ushort/i.test(format)) {
+		throw new Error('The TIF is neither 8-bit nor 16-bit (32-bit, perhaps), so its deep zoom would have the wrong colours. Save it as a 16-bit TIF and try again.');
 	}
+	return runOrThrow('vips', ['icc_transform', tifPath,
+		`${outputBase}.dz[container=fs,tile-size=256,overlap=1,depth=onepixel,suffix=.jpg[Q=90]]`,
+		'srgb', '--embedded', '--input-profile', 'srgb', '--depth', '16'], { timeout });
 }
 
 /**

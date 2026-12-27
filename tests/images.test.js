@@ -25,23 +25,33 @@ test('ingest pictures: a wide-colour export and a plain one come out in the same
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ingest-colours-'));
 	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 	const at = name => path.join(dir, name);
-	// One flat colour, as an untagged sRGB file and as a 16-bit Display P3 one.
+	// One flat colour, as an untagged file, as a usual sRGB JPG and as a 16-bit Display P3 TIF.
 	const colour = [200, 90, 40];
 	fs.writeFileSync(at('flat.ppm'), Buffer.concat([Buffer.from('P6 300 200 255\n'), Buffer.alloc(300 * 200 * 3, Buffer.from(colour))]));
 	vips('copy', at('flat.ppm'), at('plain.tif'));
+	vips('icc_transform', at('flat.ppm'), at('usual.jpg'), 'srgb', '--input-profile', 'srgb');
 	vips('icc_transform', at('flat.ppm'), at('wide.tif'), 'p3', '--input-profile', 'srgb', '--depth', '16');
 	const pixel = file => vips('getpoint', file, '100', '100').trim().split(/\s+/).map(Number);
 	const near = (file, what) => pixel(file).slice(0, 3).forEach((value, i) => assert.ok(Math.abs(value - colour[i]) <= 4, `${what}: ${pixel(file)}, not ${colour}`));
 	assert.ok(Math.abs(pixel(at('wide.tif'))[0] / 257 - colour[0]) > 8, 'the wide file stores other numbers for this colour');
 
-	for (const name of ['plain', 'wide']) {
+	for (const file of ['plain.tif', 'usual.jpg', 'wide.tif']) {
+		const { name } = path.parse(file);
 		for (const make of ['generatePreviewWebp', 'generatePreview1200Webp', 'generateThumbWebp']) {
-			await images[make](at(`${name}.tif`), at(`${name}-${make}.webp`));
+			await images[make](at(file), at(`${name}-${make}.webp`));
 			near(at(`${name}-${make}.webp`), `${name} ${make}`);
 		}
 		fs.mkdirSync(at(name));
-		await images.generateDzi(at(`${name}.tif`), at(`${name}/x`));
+		await images.generateDzi(at(file), at(`${name}/x`));
 		near(at(`${name}/x_files/9/0_0.jpg`), `${name} generateDzi`);
 		assert.deepEqual(fs.readdirSync(at(name)).sort(), ['x.dzi', 'x_files'], 'nothing else is left to upload');
 	}
+});
+
+test('ingest pictures: a floating-point TIF is refused, because its tiles would be black', { skip }, async t => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ingest-colours-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const tif = path.join(dir, 'float.tif');
+	vips('gaussnoise', tif, '64', '64', '--mean', '0.5', '--sigma', '0.1');
+	await assert.rejects(images.generateDzi(tif, path.join(dir, 'x')), /16-bit TIF/);
 });

@@ -10,7 +10,7 @@
 
 const { test } = require('node:test');
 const assert   = require('node:assert/strict');
-const { readableDate, formatExposure, dumpSafe, fieldOfView } = require('../lib/filters');
+const { readableDate, formatExposure, dumpSafe, fieldOfView, viewerData } = require('../lib/filters');
 
 // ── readableDate ─────────────────────────────────────────────────────────────
 test('readableDate: ISO date string formats to en-US long form', () => {
@@ -149,4 +149,23 @@ test('fieldOfView: an unsolved image uses the stored numbers, no data gives null
 	assert.deepEqual(fieldOfView({ sky }), { w: 3.53, h: 2.26, deg: 3.53 });
 	assert.equal(fieldOfView({ sky: null }), null);
 	assert.equal(fieldOfView(null), null);
+});
+
+// ── viewerData ───────────────────────────────────────────────────────────────
+
+test('viewerData: names change, and what is missing becomes null or empty', () => {
+	const sky = { aladin_target: 'M 42', ra_deg: 83.8, dec_deg: -5.4, fov_w: 2, fov_h: 1, fov_deg: 2 };
+	const wcs = { ra_deg: 83.8, dec_deg: -5.4, crpix1: 50.5, crpix2: 25.5, cd11: -0.04, cd12: 0, cd21: 0, cd22: -0.04, img_w: 100, img_h: 50, pix_scale_arcsec: 144 };
+	const [full, bare, noTarget] = viewerData({ variants: [
+		{ id: 'a', dzi_url: 'a.dzi', annotated_dzi_url: 'b.dzi', annotations: [{ name: 'M 42' }], sky, wcs, revisions: [{ id: 'v2' }], equipment: {} },
+		{ id: 'b' }, { id: 'c', sky: { ...sky, aladin_target: null } },
+	] }).variants;
+	assert.deepEqual(full, {
+		id: 'a', dziUrl: 'a.dzi', annotatedDziUrl: 'b.dzi', annotations: [{ name: 'M 42' }],
+		sky: { containerId: 'aladin-a', aladinTarget: 'M 42', fovDeg: 4, raDeg: 83.8, decDeg: -5.4, fovW: 4, fovH: 2 },
+		wcs: { raDeg: 83.8, decDeg: -5.4, crpix1: 50.5, crpix2: 25.5, cd11: -0.04, cd12: 0, cd21: 0, cd22: -0.04, imgW: 100, imgH: 50 },
+		revisions: [{ id: 'v2' }],
+	});
+	assert.deepEqual(bare, { id: 'b', dziUrl: null, annotatedDziUrl: null, annotations: [], sky: null, wcs: null, revisions: [] });
+	assert.equal(noTarget.sky, null, 'no target, no sky atlas');
 });

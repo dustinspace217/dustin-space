@@ -51,7 +51,7 @@
 	{% if ogImage %}
 	<!--
 		If ogImage is already an absolute URL (e.g. an AstroBin CDN thumbnail),
-		use it directly. If it's a root-relative path (e.g. /assets/img/og-home.jpg),
+		use it directly. If it's a root-relative path (one that starts with a slash),
 		prepend site.url so the OG tag contains a full absolute URL as required
 		by the Open Graph spec and social media scrapers.
 	-->

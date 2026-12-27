@@ -27,8 +27,11 @@ homePage: true
 		The image is set as a CSS background-image. You can swap it to any
 		of your gallery images. The gradient fallback ensures the page looks
 		reasonable even before images load.
+		--hero-phone is the upright crop that main.css shows on narrow screens. It is
+		named here, not there, so that it has the same address as the preload in
+		home-head.njk; two addresses would be two downloads.
 	-->
-	<div class="hero-bg" style="background-image: url('/assets/img/hero-bg-veil-srgb.webp'); background-color: #09090f;"></div>
+	<div class="hero-bg" style="background-image: url('/assets/img/hero-bg-veil-srgb.webp'); --hero-phone: url('/assets/img/hero-bg-veil-west-srgb.webp'); background-color: #09090f;"></div>
 
 	<!-- Dark gradient overlay for text legibility -->
 	<div class="hero-overlay"></div>

@@ -300,8 +300,7 @@ test.describe('the hero title when the window changes', () => {
 			const page = await context.newPage();
 			await page.goto(BASE_URL + '/');
 			await page.evaluate(() => document.fonts.ready);
-			// What the stylesheet asks for. Not the gap at load: on narrow phones that
-			// depends on the font the page is first drawn with (issue #243).
+			// What the stylesheet asks for.
 			const wanted = await page.locator('.hero-logo').evaluate((el) => parseFloat(getComputedStyle(el).marginBottom));
 			expect(wanted).toBeGreaterThan(0);
 			for (const [width, height] of sizes) {
@@ -316,6 +315,44 @@ test.describe('the hero title when the window changes', () => {
 				const off = [space.height - parseFloat(getComputedStyle(el).height), space.top - el.getBoundingClientRect().top];
 				return { position: getComputedStyle(el).position, off: Math.round(Math.max(...off.map(Math.abs))) };
 			}), 'fixed, at the top of a space of its own height').toEqual({ position: 'fixed', off: 0 });
+			await context.close();
+		});
+	}
+
+	test('@ci on narrow phones it is in its place from the start', async ({ browser }) => {
+		for (const width of [360, 390, 412]) {
+			const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true });
+			await context.route('**/*.woff2', () => {});   // the font never arrives
+			const page = await context.newPage();
+			await page.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded' });
+			const wanted = await page.locator('.hero-logo').evaluate((el) => parseFloat(getComputedStyle(el).marginBottom));
+			expect(await gap(page), `at ${width}px`).toBe(wanted);
+			await context.close();
+		}
+	});
+
+	for (const scrolled of [0, 1200]) {
+		test(`@ci the font arrives late, ${scrolled ? 'with the title in the header' : 'at the top of the page'}: it takes its place again`, async ({ browser }) => {
+			const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+			let arrive;
+			const late = new Promise((done) => { arrive = done; });
+			await context.route('**/*.woff2', async (route) => { await late; await route.continue(); });
+			const page = await context.newPage();
+			await page.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded' });
+			expect(await page.evaluate(() => document.fonts.status), 'the font is still on its way').toBe('loading');
+			await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), scrolled);
+			if (scrolled) await expect.poll(() => docked(page)).toBe(true);
+			// Whether the line below wraps again with the new font depends on the fonts of
+			// the machine. A taller one moves the text the same way on every machine.
+			await page.addStyleTag({ content: '.hero-tagline { padding-bottom: 24px; }' });
+			const off = () => page.locator('.hero-logo').evaluate((el) => Math.round(el.previousElementSibling.getBoundingClientRect().top + scrollY - parseFloat(el.style.top)));
+			expect(await off()).toBe(-12);
+			arrive();
+			await expect.poll(off).toBe(0);
+			if (scrolled) {
+				await expect.poll(() => docked(page)).toBe(true);
+				await expect(page.locator('.site-logo')).toHaveJSProperty('tabIndex', 0);
+			}
 			await context.close();
 		});
 	}
@@ -336,9 +373,10 @@ test.describe('the hero title when the window changes', () => {
 		const context = await browser.newContext({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true });
 		const page = await context.newPage();
 		await page.goto(BASE_URL + '/');
+		await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
 		// On a phone the bar doesn't change 100vh. Here it would, so the hero gets a fixed
-		// height. The line below the title gets taller, as it does on narrow phones when
-		// the font arrives and it wraps again: that must not show as a jump later.
+		// height. The line below the title gets taller, as if it wrapped again after the
+		// last measurement: that must not show as a jump.
 		await page.addStyleTag({ content: '.hero { height: 760px !important; } .hero-tagline { padding-bottom: 24px; }' });
 		await page.evaluate(() => {
 			const title = document.querySelector('.hero-logo');

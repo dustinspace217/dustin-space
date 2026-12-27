@@ -44,6 +44,7 @@ regression probes the manual verification round relied on.
 | Clusters in grid | 1920 | Two `.nav-cluster` lists sit in the outer grid columns, logo centered between them. | `@ci` |
 | Title, height only | 1400 wide, 1000 to 650 to 900 | The hero title keeps its distance to the text below, partly scrolled and in the header too. | `@ci` |
 | Title, width | 500 to 1400 and back; a phone turned | It grows and shrinks without covering the line below. | `@ci` |
+| Title, late font | 390 × 844, touch | It takes its place again when the font arrives, at the top of the page and in the header. | `@ci` |
 | Title, menu open | 1250 wide, 1000 to 650 | It stays in the header, and comes back to the right place. | `@ci` |
 | Title, address bar | 390 × 760, touch | It isn't drawn anywhere else while the bar comes and goes. | `@ci` |
 | Keyboard focus | 1250, nav closed | Tab never lands focus on a zero-height (collapsed, hidden) nav element. | on-demand |

@@ -24,7 +24,7 @@
 	'use strict';
 
 	// The pure WCS/formatting math lives in wcs.js, loaded as a plain <script>
-	// before this file (template wires ?v= via assetHash.wcsJs). It attaches to
+	// before this file (the template has its address from assetUrl.wcsJs). It attaches to
 	// window.DSWcs. We hold one reference so all the DOM/OSD glue below calls
 	// through it — the projection and sexagesimal-formatting logic is unit-tested
 	// in tests/wcs.test.js, which this file cannot be (it needs the DOM + OSD).

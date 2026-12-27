@@ -5,8 +5,7 @@
 // They are NOT part of `npm test`; those tagged "@ci" run on GitHub:
 //   - the `.spec.js` extension + `tests/probes/` location keep them out of the
 //     `node:test` glob (`tests/**/*.test.js`);
-//   - Playwright is intentionally not a project dependency (see
-//     tests/playwright-probes.md for how to run them on demand).
+//   - tests/playwright-probes.md says how to run them on demand.
 //
 // All probes are implemented (issue #118 W7 finished the former `test.fixme`
 // skeletons). Six are tagged "@ci" — the stable geometry probes wired into CI
@@ -200,7 +199,7 @@ test.describe('boundary edge cases', () => {
 				await page.keyboard.press('Escape');
 				await expect.poll(docked).toBe(false);
 
-				// One pixel wider, the nav is expanded. innerWidth is 1300 before and after.
+				// One pixel wider, the nav is expanded. At 137.5%, innerWidth is 1300 before and after.
 				await page.locator('#nav-toggle-btn').click();
 				await expect.poll(docked).toBe(true);
 				const cdp = await context.newCDPSession(page);

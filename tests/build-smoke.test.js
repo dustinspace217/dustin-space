@@ -238,6 +238,7 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 			const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
 			assert.equal(ld.contributor && ld.contributor.name, img.data_credit,
 				`gallery/${img.slug}/: contributor in the structured data`);
+			for (const url of [ld.contentUrl, ld.thumbnailUrl]) assert.match(url, /^https:\/\/dustin\.space\/assets\/img\//, `gallery/${img.slug}/: search engines keep this address`);
 
 			// The page shows the last night of exposures when it is known, and the
 			// finish date otherwise. The structured data carries both.
@@ -326,13 +327,32 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 		assert.ok(fs.existsSync(path.join(siteDir, '404.html')),
 			'without a 404 page, Cloudflare answers an unknown file name with the home page and keeps that for a year');
 		const linked = new Set(fs.readdirSync(siteDir, { recursive: true }).filter(name => name.endsWith('.html'))
-			.flatMap(name => [...fs.readFileSync(path.join(siteDir, name), 'utf8').matchAll(/(?:src|href)="(\/assets\/[^"]+?\.(?:css|js)[^"]*|\/assets\/img\/setup\/[^"]+)"/g)].map(m => m[1])));
+			.flatMap(name => [...fs.readFileSync(path.join(siteDir, name), 'utf8').matchAll(/(?:src|href)="(\/assets\/[^"]+?\.(?:css|js)[^"]*)"/g)].map(m => m[1])));
 		assert.equal(linked.size, Object.keys(ASSETS).length, [...linked].join('\n'));
 		for (const url of linked) {
 			const [, hash] = url.match(/\.([0-9a-f]{8})\.\w+$/) || [];
 			assert.ok(hash, `${url} has no content hash in its name`);
 			const content = fs.readFileSync(path.join(siteDir, url));
 			assert.equal(crypto.createHash('md5').update(content).digest('hex').slice(0, 8), hash, `${url} holds other content`);
+		}
+
+		// 7. The same for pictures: every one a page shows has its content's hash in its
+		// name (issue #123), and full addresses, which other sites keep, are plain names.
+		// Not seen here: the Moon and the viewer's buttons, named by main.css and detail.js.
+		const own = new Set(), full = new Set();
+		for (const name of fs.readdirSync(siteDir, { recursive: true }).filter(name => name.endsWith('.html'))) {
+			for (const [, site, url] of fs.readFileSync(path.join(siteDir, name), 'utf8').matchAll(/(https:\/\/dustin\.space)?(\/assets\/(?:immutable\/)?img\/[^\s"'<>)&,]+)/g)) (site ? full : own).add(url);
+		}
+		assert.ok(own.size > 40 && full.size > 10, `${own.size} pictures and ${full.size} full addresses found`);
+		for (const url of own) {
+			const [, hash] = url.match(/^\/assets\/immutable\/img\/.+\.([0-9a-f]{8})\.\w+$/) || [];
+			assert.ok(hash, `${url} has no content hash in its name`);
+			const content = fs.readFileSync(path.join(siteDir, url));
+			assert.equal(crypto.createHash('md5').update(content).digest('hex').slice(0, 8), hash, `${url} holds other content`);
+		}
+		for (const url of full) {
+			assert.ok(!url.includes('/immutable/'), `${url} is gone once the picture is replaced`);
+			assert.ok(fs.existsSync(path.join(siteDir, url)), `${url} does not exist`);
 		}
 	} finally {
 		// Always remove the isolated build output, even on assertion failure.
@@ -357,7 +377,8 @@ test('build smoke: a picture without deep-zoom tiles shows its preview', { skip:
 
 		const html = fs.readFileSync(path.join(root, '_site/gallery', image.slug, 'index.html'), 'utf8');
 		const hero = html.match(/<div class="image-hero-wrap[\s\S]*?<!-- \/\.image-hero-wrap -->|<div class="image-hero-wrap[\s\S]*?<\/div>/)[0];
-		assert.match(hero, new RegExp(`<img\\s[^>]*src="${image.variants[0].preview_url}"[^>]*fetchpriority="high"`));
+		const { name } = path.parse(image.variants[0].preview_url);
+		assert.match(hero, new RegExp(`<img\\s[^>]*src="/assets/immutable/img/gallery/${name}\\.[0-9a-f]{8}\\.webp"[^>]*fetchpriority="high"`));
 		assert.ok(!hero.includes('✦'), 'no placeholder where the picture should be');
 		assert.ok(!hero.includes('zoom-trigger'), 'nothing to zoom into');
 	} finally {

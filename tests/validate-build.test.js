@@ -54,3 +54,10 @@ test('validateBuild drives Eleventy from the project root via the injected runne
 	assert.ok(seen.args.includes('--output'), 'the build output is redirected via --output');
 	assert.equal(seen.opts.cwd, '/some/root', 'the build runs from the project root');
 });
+
+test('validateBuild: a long stack trace does not push the error out of the message', async () => {
+	const trace = Array.from({ length: 30 }, (_, i) => `[11ty]     at step${i} (file:///site/node_modules/eleventy/src/Template.js:${i}:1)`).join('\n');
+	const stderr = `[11ty] ENOENT: no such file or directory, open 'src/assets/img/gallery/gone.webp'\n${trace}`;
+	const result = await validateBuild('/nonexistent/project', null, { run: async () => ({ error: new Error('exit 1'), stdout: '', stderr }) });
+	assert.match(result.error, /gone\.webp/);
+});

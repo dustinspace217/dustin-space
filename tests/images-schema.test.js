@@ -213,3 +213,19 @@ test('validator accepts the minimal valid shape (guards against always-throw)', 
 	// does NOT throw, so the negatives are meaningful.
 	assert.doesNotThrow(() => validator.assertValidImages(minimalValid()));
 });
+
+/** webpSize — width and height from the first bytes of a WebP file, in either of its two lossy forms. */
+function webpSize(file) {
+	const b = fs.readFileSync(file);
+	const form = b.toString('latin1', 12, 16);
+	if (form === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+	assert.equal(form, 'VP8 ', `${file}: a WebP form this test cannot read`);
+	return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+}
+
+test('images.json: the stored preview size is the size of the file', () => {
+	// The page reserves room from these numbers; a crop changes the file only.
+	const variants = JSON.parse(fs.readFileSync(IMAGES_JSON, 'utf8')).flatMap(i => i.variants.flatMap(v => [v, ...(v.revisions || [])])).filter(v => v.preview_width);
+	assert.ok(variants.length > 10, `${variants.length} sizes to check`);
+	for (const v of variants) assert.deepEqual([v.preview_width, v.preview_height], webpSize(path.join(__dirname, '../src', v.preview_url)), v.preview_url);
+});

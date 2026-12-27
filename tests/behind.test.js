@@ -2,7 +2,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert   = require('node:assert/strict');
-const { travel, pickLabels } = require('../src/assets/js/behind.js');
+const { travel, farthest, pickLabels } = require('../src/assets/js/behind.js');
 const { viewerData } = require('../lib/filters.js');
 const images   = require('../src/_data/images.json');
 const behind   = require('../src/_data/behind.json');
@@ -15,10 +15,17 @@ test('travel: in words a visitor reads at a glance', () => {
 	assert.equal(travel(0.001), '10 million years');
 });
 
+test('farthest: how old, and how that compares with the Sun', () => {
+	assert.equal(farthest({ quasar: true, at: [0, 0, 12.34], text: travel(12.34) }, 'faint red speck'),
+		'The faint red speck in the middle is the farthest one here, a quasar. Its light set out 12.3 billion years ago, about 8 billion years before there was a Sun.');
+	assert.equal(farthest({ quasar: false, at: [0, 0, 3.1], text: travel(3.1) }, 'smudge'), 'The smudge in the middle is the farthest one here, a galaxy. Its light set out 3.1 billion years ago.');
+});
+
 test('pickLabels: the oldest first, none over another, more when closer', () => {
 	const at = (x, y) => ({ x, y, text: '12.3 billion years' });
 	const a = at(100, 100), b = at(110, 105), c = at(100, 200), d = at(990, 300);
 	assert.deepEqual(pickLabels([a, b, c, d], 4, 10, 1000), [a, c]);       // b under a's label, d's would leave the canvas
+	assert.deepEqual(pickLabels([a, c], 4, 10, 1000, [[150, 300, 80, 110]]), [c], 'nothing under a text');
 	const row = Array.from({ length: 100 }, (_, k) => at(10, 20 * k));
 	assert.equal(pickLabels(row, 4, 1, 1000).length, 5);
 	assert.equal(pickLabels(row, 4, 4, 1000).length, 20);
@@ -28,7 +35,7 @@ test('pickLabels: the oldest first, none over another, more when closer', () => 
 test('behind.json: places in the picture, possible ages, oldest first', () => {
 	for (const [slug, d] of Object.entries(behind)) {
 		assert.ok(images.some((i) => i.slug === slug), slug);
-		assert.ok(d.name && d.galaxies.length && d.quasars.length, slug);
+		assert.ok(d.name && d.farthestLooks && d.galaxies.length && d.quasars.length, slug);
 		for (const list of [d.galaxies, d.quasars]) {
 			assert.ok(list.every(([x, y, age]) => x >= 0 && x <= 1 && y >= 0 && y <= 1 && age > 0 && age < 13.7), slug);
 			assert.deepEqual(list, [...list].sort((p, q) => q[2] - p[2]), `${slug}: order`);

@@ -20,6 +20,17 @@
 	}
 
 	/**
+	 * farthest: what to say about the oldest light in the picture.
+	 * @param {{quasar: boolean, at: number[], text: string}} object
+	 * @param {string} looks - what it looks like, to help the eye ("faint red speck")
+	 */
+	function farthest(object, looks) {
+		return 'The ' + looks + ' in the middle is the farthest one here, a ' + (object.quasar ? 'quasar' : 'galaxy') + '. Its light set out ' + object.text + ' ago'
+			// The Sun is 4.6 billion years old.
+			+ (object.at[2] > 5.6 ? ', about ' + Math.round(object.at[2] - 4.6) + ' billion years before there was a Sun.' : '.');
+	}
+
+	/**
 	 * pickLabels: which objects on screen get their label, so that none covers
 	 * another one. The oldest light goes first; the closer the view, the more.
 	 *
@@ -27,14 +38,16 @@
 	 * @param {number} radius  - of the rings, in pixels
 	 * @param {number} zoom    - 1 when the whole picture shows
 	 * @param {number} width   - of the canvas
+	 * @param {number[][]} [covers] - what lies over the canvas, each [left, right, top, bottom]
 	 * @returns {object[]} the chosen ones
 	 */
-	function pickLabels(objects, radius, zoom, width) {
+	function pickLabels(objects, radius, zoom, width, covers) {
 		var most = Math.min(40, Math.round(5 * zoom)), boxes = [];
 		return objects.filter(function (o) {
 			if (boxes.length >= most) return false;
 			var left = o.x + radius + 5, right = left + o.text.length * 6.6;     // about the width of the text at 12px
 			if (right > width - 4) return false;
+			if ((covers || []).some(function (c) { return right > c[0] && left < c[1] && o.y + 8 > c[2] && o.y - 8 < c[3]; })) return false;
 			var free = boxes.every(function (b) { return right < b[0] || left > b[1] || Math.abs(o.y - b[2]) > 17; });
 			if (free) boxes.push([left, right, o.y]);
 			return free;
@@ -45,12 +58,12 @@
 	 * create: the layer for one picture, hidden at first.
 	 * @param {OpenSeadragon.Viewer} viewer
 	 * @param {Element} box  - the element around the viewer
-	 * @param {{name: string, galaxies: number[][], quasars: number[][]}} data -
+	 * @param {{name: string, farthestLooks: string, galaxies: number[][], quasars: number[][]}} data -
 	 *        each object is [x, y, age]: parts of the picture's width and height, billions of years
 	 * @returns {{toggle: function(): boolean, destroy: function()}} toggle returns whether it shows now
 	 */
 	function create(viewer, box, data) {
-		var showing = false;
+		var showing = false, sought = false;     // sought: the farthest one has been asked for
 		var objects = data.quasars.map(function (o) { return { at: o, quasar: true, text: travel(o[2]) }; })
 			.concat(data.galaxies.map(function (o) { return { at: o, quasar: false, text: travel(o[2]) }; }))
 			.sort(function (a, b) { return b.at[2] - a.at[2]; });
@@ -61,12 +74,22 @@
 		var legend = document.createElement('p');
 		legend.className = 'osd-behind-legend osd-overlay--hidden';
 		legend.setAttribute('aria-hidden', 'true');
+		var found = document.createElement('p');         // about the farthest one, once it has been asked for
+		found.className = legend.className;
+		found.setAttribute('aria-hidden', 'true');
+		found.textContent = farthest(objects[0], data.farthestLooks);
+		var button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'osd-behind-far';
+		button.textContent = 'Show the farthest';
+		button.hidden = true;            // the attribute, because the lightbox keeps the Tab key among what isn't hidden
+		button.addEventListener('click', showFarthest);
 		// The same words for screen readers. A place of its own that is always there:
 		// they often miss a text that appears together with its element.
 		var spoken = document.createElement('p');
 		spoken.className = 'visually-hidden';
 		spoken.setAttribute('role', 'status');
-		box.append(canvas, legend, spoken);
+		box.append(canvas, legend, found, button, spoken);
 
 		legend.append('Behind ' + data.name + ' this picture shows ', key(false), ' ' + data.galaxies.length + ' galaxies and ', key(true), ' '
 			+ data.quasars.length + ' quasars (galaxy cores lit up by matter falling into a black hole) whose distance has been measured. '
@@ -110,20 +133,40 @@
 			ctx.lineJoin = 'round';
 			ctx.lineWidth = 3.5;
 			ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
-			pickLabels(seen, radius, zoom, w).forEach(function (o) {
+			// The explanation has been read once people are among the galaxies. The words
+			// about the farthest one stay as long as it is on screen close up.
+			var there = sought && zoom > 3 && seen.indexOf(objects[0]) >= 0;
+			legend.classList.toggle('osd-overlay--hidden', zoom > 3);
+			found.classList.toggle('osd-overlay--hidden', !there);
+			// Nothing is drawn under the texts, the buttons and the small overview.
+			var at = box.getBoundingClientRect();
+			var covers = [viewer.buttonGroup && viewer.buttonGroup.element, viewer.navigator && viewer.navigator.element, button, zoom > 3 ? null : legend, there ? found : null]
+				.filter(Boolean).map(function (el) {
+					var r = el.getBoundingClientRect();
+					// A text and the button under it count as one.
+					var bottom = el === legend || el === found ? button.getBoundingClientRect().bottom : r.bottom;
+					return [r.left - at.left, r.right - at.left, r.top - at.top, bottom - at.top];
+				});
+			pickLabels(seen, radius, zoom, w, covers).forEach(function (o) {
 				var x = o.x + radius * (o.quasar ? 1.35 : 1) + 5;
 				ctx.strokeText(o.text, x, o.y);
 				ctx.fillStyle = o.quasar ? '#b8f1fb' : '#ffe0ab';
 				ctx.fillText(o.text, x, o.y);
 			});
-			// Nothing over the buttons and the small overview.
-			var at = box.getBoundingClientRect();
-			[viewer.buttonGroup, viewer.navigator].forEach(function (part) {
-				var r = part && part.element && part.element.getBoundingClientRect();
-				if (r) ctx.clearRect(r.left - at.left, r.top - at.top, r.width, r.height);
-			});
-			// The explanation has been read once people are among the galaxies.
-			legend.classList.toggle('osd-overlay--hidden', zoom > 3);
+			covers.forEach(function (c) { ctx.clearRect(c[0], c[2], c[1] - c[0], c[3] - c[2]); });
+		}
+
+		/** showFarthest: go to the oldest light in the picture, until it is as large as the viewer allows. */
+		function showFarthest() {
+			var item = viewer.world.getItemAt(0);
+			if (!item) return;
+			var size = item.getContentSize(), at = objects[0].at, half = 50;      // pixels of the picture around it
+			sought = true;
+			viewer.viewport.fitBoundsWithConstraints(
+				item.imageToViewportRectangle(at[0] * size.x - half, at[1] * size.y - half, 2 * half, 2 * half),
+				window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+			spoken.textContent = found.textContent;
+			draw();
 		}
 
 		['animation', 'animation-finish', 'resize'].forEach(function (name) { viewer.addHandler(name, draw); });
@@ -133,6 +176,9 @@
 				showing = !showing;
 				canvas.classList.toggle('osd-overlay--hidden', !showing);
 				legend.classList.toggle('osd-overlay--hidden', !showing);
+				found.classList.add('osd-overlay--hidden');
+				button.hidden = !showing;
+				sought = false;
 				draw();
 				spoken.textContent = showing ? legend.textContent : '';
 				return showing;
@@ -141,6 +187,8 @@
 				['animation', 'animation-finish', 'resize'].forEach(function (name) { viewer.removeHandler(name, draw); });
 				canvas.remove();
 				legend.remove();
+				found.remove();
+				button.remove();
 				spoken.remove();
 			},
 		};
@@ -153,5 +201,5 @@
 		return sign;
 	}
 
-	return { travel: travel, pickLabels: pickLabels, create: create };
+	return { travel: travel, farthest: farthest, pickLabels: pickLabels, create: create };
 }));

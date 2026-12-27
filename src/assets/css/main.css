@@ -1835,7 +1835,7 @@ p + p {
 .osd-behind-legend {
 	position: absolute;
 	left: 50%;
-	bottom: 74px;                    /* above the coordinates and the hint bar */
+	bottom: 116px;                   /* above its button, the coordinates and the hint bar */
 	transform: translateX(-50%);
 	width: max-content;
 	max-width: min(40rem, calc(100% - 24px));
@@ -1850,6 +1850,22 @@ p + p {
 	text-shadow: var(--label-outline);
 	pointer-events: none;
 }
+/* Under the text about the galaxies, and there on its own when that has gone. */
+.osd-behind-far {
+	position: absolute;
+	left: 50%;
+	bottom: 74px;
+	transform: translateX(-50%);
+	padding: 6px 14px;
+	font: 500 0.8125rem/1.4 var(--font-heading);
+	color: var(--text-primary);
+	background: rgba(0, 0, 0, 0.78);
+	border: 1px solid var(--border-nav);
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+}
+.osd-behind-far:hover { border-color: var(--accent); }
+.osd-behind-far[hidden] { display: none; }
 .osd-behind-legend i { display: inline-block; width: 9px; height: 9px; border: 1.5px solid #ffcd78; border-radius: 50%; }
 .osd-behind-legend .is-quasar { border-color: #7fe3f5; border-radius: 0; transform: rotate(45deg); margin: 0 2px; }
 
@@ -3572,6 +3588,9 @@ p + p {
 }
 
 /* RA / Dec coordinates line below the info grid */
+.aladin-more { margin-top: var(--space-3); font-size: 0.9375rem; }
+.aladin-more a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+
 .image-coords {
 	display: flex;
 	align-items: center;
@@ -4746,8 +4765,8 @@ p + p {
 	font: inherit; color: var(--accent); text-shadow: inherit; text-decoration: underline; text-underline-offset: 3px;
 }
 .smap-note { position: absolute; inset: auto 0 45%; text-align: center; padding: 0 var(--space-6); color: var(--text-secondary); }
-/* Aladin's gray box with "loading": the map shows that by itself. */
-.smap-map .aladin-status-bar,
+/* Aladin's gray box with "loading" and addresses, here and on the picture pages. */
+.aladin-container .aladin-status-bar,
 .smap-map[hidden] { display: none; }
 .smap-map:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 

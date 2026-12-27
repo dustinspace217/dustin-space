@@ -26,7 +26,7 @@ const inked = (page) => page.locator('.osd-behind').evaluate((c) => {
 test('@ci behind M101: the button rings the galaxies and says what they are, and takes them away again', async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 850 });
 	await openViewer(page, 'm101-pinwheel-galaxy', 6252, 4176);
-	const button = page.locator('.osd-behind-btn'), legend = page.locator('.osd-behind-legend');
+	const button = page.locator('.osd-behind-btn'), legend = page.locator('.osd-behind-legend').first();
 	await expect(button).toHaveAttribute('aria-label', 'Show What’s Behind It');
 	expect(await inked(page), 'nothing is drawn before').toBe(0);
 	await button.focus();
@@ -40,7 +40,23 @@ test('@ci behind M101: the button rings the galaxies and says what they are, and
 	const before = await page.locator('.osd-behind').evaluate((c) => c.toDataURL());
 	await page.locator('[title="Zoom in"]').click();
 	await expect.poll(() => page.locator('.osd-behind').evaluate((c) => c.toDataURL())).not.toBe(before);
+	// The farthest one: close up, with its story, and the button keeps the focus.
+	const far = page.getByRole('button', { name: 'Show the farthest' });
+	await far.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.locator('.osd-behind-legend', { hasText: 'before there was a Sun' })).toBeVisible({ timeout: 10000 });
+	await expect(page.locator('#osd-viewer [role="status"]')).toHaveText(/12\.3 billion years ago/);
+	await expect(far).toBeFocused();
+	// It is in the middle of the viewer: its diamond is drawn around the center.
+	await expect.poll(() => page.locator('.osd-behind').evaluate((c) => {
+		const box = document.getElementById('osd-viewer').getBoundingClientRect(), k = c.width / box.width;
+		const at = (dx, dy) => c.getContext('2d').getImageData(Math.round((box.width / 2 + dx) * k) - 2, Math.round((box.height / 2 + dy) * k) - 2, 5, 5).data.some((v, i) => i % 4 === 3 && v > 60);
+		return [at(27, 0), at(-27, 0), at(0, 27), at(0, -27), at(0, 0)].join();
+	}), { timeout: 10000 }).toBe('true,true,true,true,false');
+	await page.locator('[title="Go home"]').click();
+	await expect(page.locator('.osd-behind-legend', { hasText: 'before there was a Sun' })).toBeHidden();
 	await button.click();
+	await expect(far).toBeHidden();
 	await expect(button).toHaveAttribute('aria-pressed', 'false');
 	await expect(page.locator('.osd-behind')).toBeHidden();
 	await expect(legend).toBeHidden();

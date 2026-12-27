@@ -330,6 +330,10 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 		const onMap = [...sky.matchAll(/<a href="\/gallery\/([^"/]+)\/" data-slug="([^"]+)" data-ra="([\d.]+)" data-dec="(-?[\d.]+)"/g)];
 		assert.deepEqual(onMap.map((m) => m[1]).sort(), published.filter((t) => t.variants.some((v) => v.wcs)).map((t) => t.slug).sort(),
 			'where-this-light-comes-from/: pictures missing');
+		for (const t of published) {
+			const page = fs.readFileSync(path.join(siteDir, 'gallery', t.slug, 'index.html'), 'utf8');
+			assert.equal(page.includes(`href="/where-this-light-comes-from/#${t.slug}"`), onMap.some((m) => m[1] === t.slug), `gallery/${t.slug}/: its link to the map`);
+		}
 		assert.ok(onMap.every((m) => m[1] === m[2]), 'where-this-light-comes-from/: a link and its data-slug differ');
 
 		// 5. Currently-imaging section ships on the homepage, HIDDEN, with its

@@ -667,6 +667,9 @@ layout: "layouts/base.njk"
 							Sky atlas not available for solar images.
 						</div>
 					{% endif %}
+					{% if image | skyPlace(skyTiles) %}
+					<p class="aladin-more"><a href="/where-this-light-comes-from/#{{ image.slug }}">See it on the map of the whole sky</a></p>
+					{% endif %}
 				</div><!-- /.aladin-panel -->
 
 			</div><!-- /.image-info-grid -->

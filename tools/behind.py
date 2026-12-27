@@ -160,7 +160,8 @@ def main():
             continue
         found['quasars' if quasar else 'galaxies'].append(
             [round(float(lights['x'][k] + .5) / width, 5), round(float(lights['y'][k] + .5) / height, 5), round(travel_time(z), 2)])
-    result = {'name': 'M101', 'picture': variant['dzi_url'].rsplit('/', 1)[1], **{k: sorted(v, key=lambda o: -o[2]) for k, v in found.items()}}
+    # farthestLooks: for the eye, because it is faint. Look again if the farthest one changes.
+    result = {'name': 'M101', 'farthestLooks': 'faint red speck', 'picture': variant['dzi_url'].rsplit('/', 1)[1], **{k: sorted(v, key=lambda o: -o[2]) for k, v in found.items()}}
     text = json.dumps({SLUG: result}, separators=(',', ':')).replace('],[', '],\n[').replace('"galaxies"', '\n"galaxies"').replace('"quasars"', '\n"quasars"')
     (ROOT / 'src/_data/behind.json').write_text(text + '\n')
     print(f"{len(found['galaxies'])} galaxies, {len(found['quasars'])} quasars; the farthest {result['quasars'][0][2]} billion years")

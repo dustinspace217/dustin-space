@@ -293,18 +293,29 @@ test.describe('the hero title when the window changes', () => {
 	for (const [name, options, sizes] of [
 		['a window made wider and narrower', { viewport: { width: 500, height: 900 } }, [[1400, 900], [800, 900], [500, 900]]],
 		['a phone turned', { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true }, [[915, 412], [412, 915]]],
+		['a small phone turned', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }, [[740, 360], [360, 740]]],
 	]) {
 		test(`@ci ${name}: it grows and shrinks without covering the line below`, async ({ browser }) => {
 			const context = await browser.newContext(options);
 			const page = await context.newPage();
 			await page.goto(BASE_URL + '/');
 			await page.evaluate(() => document.fonts.ready);
-			const atLoad = await gap(page);
-			expect(atLoad).toBeGreaterThan(0);
+			// What the stylesheet asks for. Not the gap at load: on narrow phones that
+			// depends on the font the page is first drawn with (issue #243).
+			const wanted = await page.locator('.hero-logo').evaluate((el) => parseFloat(getComputedStyle(el).marginBottom));
+			expect(wanted).toBeGreaterThan(0);
 			for (const [width, height] of sizes) {
 				await resize(page, height, width);
-				expect(Math.abs(await gap(page) - atLoad), `at ${width} x ${height}`).toBeLessThanOrEqual(1);
+				expect(Math.abs(await gap(page) - wanted), `at ${width} x ${height}`).toBeLessThanOrEqual(1);
 			}
+			// Partly scrolled, the title is drawn smaller; its space must not shrink with it.
+			await page.evaluate(() => window.scrollTo({ top: 120, behavior: 'instant' }));
+			await resize(page, ...sizes[0].toReversed());
+			expect(await page.locator('.hero-logo').evaluate((el) => {
+				const space = el.previousElementSibling.getBoundingClientRect();
+				const off = [space.height - parseFloat(getComputedStyle(el).height), space.top - el.getBoundingClientRect().top];
+				return { position: getComputedStyle(el).position, off: Math.round(Math.max(...off.map(Math.abs))) };
+			}), 'fixed, at the top of a space of its own height').toEqual({ position: 'fixed', off: 0 });
 			await context.close();
 		});
 	}

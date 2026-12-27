@@ -51,7 +51,7 @@
   Cache-Control: public, max-age=31536000, immutable
 
 # The same pictures under their plain names, for links from elsewhere and for the
-# Moon, which main.css and detail.js name themselves. They can be replaced in place.
+# Moon and the viewer's buttons, which main.css and detail.js name themselves.
 /assets/img/*
   Cache-Control: public, max-age=86400
 

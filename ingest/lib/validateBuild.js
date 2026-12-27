@@ -120,10 +120,12 @@ async function validateBuild(projectRoot, emit, deps) {
 			{ cwd: projectRoot, timeout: 5 * 60 * 1000 }
 		);
 		if (error) {
-			// Surface the tail of the build log — that's where Eleventy prints the
-			// offending template and the JS error. Trim to keep the SSE line and
-			// server console readable.
-			const detail = (stderr || stdout || error.message || '').trim().slice(-600);
+			// Surface the tail of the build log, without the stack trace: Eleventy
+			// prints the offending template and the error (such as the name of a
+			// missing picture) above it. Trim to keep the SSE line and server
+			// console readable.
+			const detail = (stderr || stdout || error.message || '').split('\n')
+				.filter(line => !/^(\[11ty\])?\s+at /.test(line)).join('\n').trim().slice(-600);
 			return { ok: false, error: detail || 'Eleventy build failed with no output.' };
 		}
 		return { ok: true, error: null };

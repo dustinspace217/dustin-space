@@ -238,6 +238,7 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 			const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
 			assert.equal(ld.contributor && ld.contributor.name, img.data_credit,
 				`gallery/${img.slug}/: contributor in the structured data`);
+			for (const url of [ld.contentUrl, ld.thumbnailUrl]) assert.match(url, /^https:\/\/dustin\.space\/assets\/img\//, `gallery/${img.slug}/: search engines keep this address`);
 
 			// The page shows the last night of exposures when it is known, and the
 			// finish date otherwise. The structured data carries both.
@@ -337,9 +338,10 @@ test('build smoke: eleventy build produces expected pages', { skip: skipReason, 
 
 		// 7. The same for pictures: every one a page shows has its content's hash in its
 		// name (issue #123), and full addresses, which other sites keep, are plain names.
+		// Not seen here: the Moon and the viewer's buttons, named by main.css and detail.js.
 		const own = new Set(), full = new Set();
 		for (const name of fs.readdirSync(siteDir, { recursive: true }).filter(name => name.endsWith('.html'))) {
-			for (const [, site, url] of fs.readFileSync(path.join(siteDir, name), 'utf8').matchAll(/(https:\/\/dustin\.space)?(\/assets\/(?:immutable\/)?img\/[\w./-]+\.\w+)/g)) (site ? full : own).add(url);
+			for (const [, site, url] of fs.readFileSync(path.join(siteDir, name), 'utf8').matchAll(/(https:\/\/dustin\.space)?(\/assets\/(?:immutable\/)?img\/[^\s"'<>)&,]+)/g)) (site ? full : own).add(url);
 		}
 		assert.ok(own.size > 40 && full.size > 10, `${own.size} pictures and ${full.size} full addresses found`);
 		for (const url of own) {

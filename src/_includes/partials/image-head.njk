@@ -35,14 +35,18 @@
 {% if image.variants | selectattr("dzi_url") | list | length > 0 %}
 <link rel="preconnect" href="https://tiles.dustin.space" crossorigin />
 {% endif %}
+{# Search engines keep these addresses, so they are full ones: lib/versioned-assets.js
+   leaves those on their plain names, which outlive a replaced picture. #}
+{% set ldImage = heroSrcForLD or "" %}
+{% set ldThumb = pv.thumbnail or "" %}
 <script type="application/ld+json">
 {
 	"@context": "https://schema.org",
 	"@type": "ImageObject",
 	"name": {{ image.title | dumpSafe }},
 	"description": {{ (image.description or "") | dumpSafe }},
-	"contentUrl": {{ (heroSrcForLD or "") | dumpSafe }},
-	"thumbnailUrl": {{ (pv.thumbnail or "") | dumpSafe }},
+	"contentUrl": {{ ((site.url if ldImage.startsWith("/") else "") ~ ldImage) | dumpSafe }},
+	"thumbnailUrl": {{ ((site.url if ldThumb.startsWith("/") else "") ~ ldThumb) | dumpSafe }},
 	"datePublished": {{ pv.date | dumpSafe }},
 {% if pv.acquired %}	"dateCreated": {{ pv.acquired | dumpSafe }},
 {% endif %}	"url": "{{ site.url }}/gallery/{{ image.slug }}/",

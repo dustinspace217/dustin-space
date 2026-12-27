@@ -692,8 +692,7 @@ p + p {
  * (style="background-image: …"), and inline styles always win
  * specificity over stylesheet selectors. The only ways to override an
  * inline style from CSS are !important or removing the inline style
- * entirely. We use !important to keep this change scoped to a single
- * rule in a single file.
+ * entirely. The picture itself is named there too, as --hero-phone.
  *
  * background-size: auto 100lvh is the address-bar-resize fix.
  * The base rule has `cover`, which on Android Chrome with

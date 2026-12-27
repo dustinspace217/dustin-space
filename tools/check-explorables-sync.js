@@ -125,7 +125,8 @@ const EXPLORABLES = [
 			'shots', 'test.js'],
 	},
 	{
-		// Any Person Whomsoever (2026-12), an essay. web/ is made from the Markdown file beside it.
+		// Any Person Whomsoever (2026-12), an essay. web/ is made from the Markdown file beside it;
+		// this tool compares only web/, so an edit to the Markdown does not show up here until web/ is remade.
 		id: 'pound-overt',
 		source: path.join(SIBLINGS, 'pound-overt', 'web'),
 		deployed: path.join(REPO_ROOT, 'src', 'pound-overt'),

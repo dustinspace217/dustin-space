@@ -58,7 +58,7 @@
 	/* A span of cycles in words: "3.2 seconds". */
 	function duration(cycles) {
 		const s = cycles / HZ;
-		if (s >= 90) return `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+		if (s >= 90) { const whole = Math.round(s); return `${Math.floor(whole / 60)} min ${whole % 60} s`; }
 		if (s >= 0.1) return `${s.toFixed(1)} seconds`;
 		return s >= 0.001 ? `${s.toFixed(3)} seconds` : `${cycles} instructions`;
 	}
@@ -200,7 +200,7 @@
 		$("pause").hidden = true;
 		$("resume").hidden = false;
 		$("pad").hidden = true; // nothing to steer while time stands still
-		$("invite").textContent = "Time stands still. Click or tap the snake\u2019s head, or any other pixel, and ask about it.";
+		$("invite").textContent = "Time stands still. Click or tap the snake\u2019s head, or any other pixel, to ask why it is on or off.";
 		$("how").textContent = "Or move the ring with the arrow keys and press Enter.";
 		drawGame();
 	}
@@ -218,7 +218,7 @@
 		$("game").classList.remove("asked");
 		$("status").textContent = "";
 		$("invite").textContent = "Click or tap any pixel and ask why it is on.";
-		$("how").textContent = "Steer the snake with the arrow keys, WASD, or by swiping. When it is over, any key starts again.";
+		$("how").textContent = "Steer the snake with the arrow keys, WASD, or by swiping. When it is over, any of those starts again.";
 		drawThread();
 		drawGame();
 		scrollTo({ top: 0 });
@@ -305,9 +305,9 @@
 		}
 		box.append(para(`This dot is ${state}. The program last wrote its group of 16 dots ${ago(step.cycle)}.`));
 		box.append(shortStory(result));
-		// The story of a dark dot is often a few lines that never reach the visitor's own keys
-		// (an empty square in mid-field, say). Tell people where the longer ones are.
-		if (!result.value && result.root.kind !== "key") box.append(para("A dark dot often has a short story. For one that leads back to you, keep playing, turn the snake, then click its head.", "small"));
+		// Many stories end at a number in the program: an empty square, or the head before the
+		// first turn. Tell people how to get one that ends at their own key press.
+		if (result.root.kind !== "key") box.append(para("This story does not lead back to one of your key presses. For one that does, keep playing, turn the snake, then click its head.", "small"));
 		box.append(para(`It is dot ${x + 1} from the left and ${y + 1} from the top. Follow the line down to see each of these for real.`, "soft small"));
 	}
 
@@ -880,7 +880,7 @@
 	function wirePointer() {
 		const screen = $("screen");
 		let down = null;
-		screen.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; });
+		screen.addEventListener("pointerdown", (e) => { down = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; }); // not the right button
 		screen.addEventListener("pointercancel", () => { down = null; });
 		screen.addEventListener("pointerup", (e) => {
 			if (!down) return;

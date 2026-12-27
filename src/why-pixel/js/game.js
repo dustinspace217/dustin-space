@@ -50,7 +50,7 @@ fn stamp(spot, picture, rows) {                        // copy a small picture o
 	var from = picture << 3;                           // where the picture starts in the list
 	var until = from + rows;                           // where the picture ends in the list
 	while (from < until) {                             // go through the picture row by row
-		screen[word] = (screen[word] & ~(15 << shift)) | (pictures[from] << shift); // draw this row: a 1 is a lit dot, a 0 a dark one
+		screen[word] = (screen[word] & ~(15 << shift)) | (pictures[from] << shift); // draw this row: a 1 is a dot that is on, a 0 one that is off
 		word = word + 4;                               // go one row down on the screen
 		from = from + 1;                               // take the next row of the picture
 	}

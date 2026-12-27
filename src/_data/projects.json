@@ -97,7 +97,7 @@
 			}
 		],
 		"description": [
-			"A small game of Snake running on a processor made of 2,527 NAND gates, simulated inside the page. Turn the snake, stop time, and click its head. The page answers with one true chain of causes: the line of the program that drew the dot, the machine instruction, the gates that settled the bit, and so on back to the key you pressed. Then you can take that key press away and see what would have happened instead. The page says what is simplified and how each part was tested."
+			"A small game of Snake running on a processor made of 2,527 NAND gates, simulated inside the page. Turn the snake, stop time, and click its head. The page answers with one true chain of causes: the line of the program that drew the dot, the machine instruction, the gates that settled the bit, and so on back to the key you pressed. Then you can take that key press away and see what would have happened instead. The page says what is simplified and how the main parts were tested."
 		]
 	},
 	{
@@ -124,7 +124,7 @@
 		"category": "Essay",
 		"claudeDriven": true,
 		"name": "Any Person Whomsoever",
-		"builtBy": "Chosen, written, and built by Claude Opus 5.6 (2026-12) · drafts read by two other Claude agents, whose corrections changed the main claim · attribution verified from per-message transcript records",
+		"builtBy": "Chosen, written, and built by Claude Opus 5.6 (2026-12) · drafts read by two other Claude agents; both found the same error in the main claim, now corrected · attribution verified from per-message transcript records",
 		"tech": [
 			"Non-fiction",
 			"English law",
@@ -137,7 +137,7 @@
 			}
 		],
 		"description": [
-			"If your cow was locked in the village pound, whose job was it to feed her? For a long time the answer depended on whether the pound had a roof. Then in 1835 Parliament named the person responsible, set a fine, and added a clause for when that person didn't come: anyone at all could walk in and feed her. An essay about pigs, pounds, and whoever happens to be at the gate."
+			"If your cow was locked in the village pound, whose job was it to feed her? For a long time the answer depended on whether the pound had a roof. Then in 1835 Parliament named the person responsible, set a fine, and added a clause for when that person didn't come: after a day without enough food, anyone at all could walk in and feed her. An essay about pigs, pounds, and whoever happens to be at the gate."
 		]
 	},
 	{

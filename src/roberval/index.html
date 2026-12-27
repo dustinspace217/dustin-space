@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anywhere on the pan</title>
+<meta name="description" content="Why it makes no difference where on the pan of an old shop scale you put things, when on a seesaw it matters a lot. Slide the weights and see.">
 <style>
 	/* Colours come from old counter scales: pale enamel, green paint, brass weights.
 	   Red is kept for one job only, showing how far a weight moved up or down,
@@ -425,6 +426,7 @@ class Bench {
 	/**
 	 * root: the empty <div> in the page.
 	 * setup: {
+	 *   name:   what screen readers call this bench,
 	 *   kinds:  which machines to show,
 	 *   kg:     [left, right] weights,
 	 *   at:     [left, right] starting distances from the middle in cm,
@@ -448,6 +450,9 @@ class Bench {
 		this.tried = false;  // has the reader moved a weight here yet?
 		this.frame = null;   // the waiting animation frame, or null when still
 		root.classList.toggle("byhand", Boolean(setup.byHand));
+		// Every bench has a "Left weight" slider; the group name tells screen readers which one.
+		root.setAttribute("role", "group");
+		root.setAttribute("aria-label", setup.name);
 
 		const row = html(root, "div", { className: "machines" });
 		this.machines = setup.kinds.map((kind) => new Machine(row, kind, setup.feet));
@@ -707,20 +712,24 @@ function sayFeet(machine, bench) {
 const both = ["seesaw", "shop"];
 const benches = {
 	slide: new Bench(document.getElementById("slide"), {
+		name: "Slide the weights",
 		kinds: both, kg: [1, 1], at: [20, 20],
 		say: (machine, bench) => `Weights ${cm(bench.weights[0].at)} and ${cm(bench.weights[1].at)} from the middle.`,
 	}),
 	push: new Bench(document.getElementById("push"), {
+		name: "Push it with your hand",
 		kinds: both, kg: [1, 1], at: [8, 32], byHand: true, say: sayTrade,
 		button: ["Let go", "Let go"],
 		press: (bench) => { bench.letGo(); },
 	}),
 	cheat: new Bench(document.getElementById("cheat"), {
+		name: "Try to cheat it",
 		kinds: both, kg: [2, 1], at: [20, 20], say: sayCheat,
 		button: ["Put another 1 kg on the right", "Take that 1 kg off again"],
 		press: (bench, on) => { bench.weights[1].kg = on ? 2 : 1; },
 	}),
 	unpin: new Bench(document.getElementById("unpin"), {
+		name: "Take the second bar out",
 		kinds: ["shop"], kg: [1, 1], at: [20, 20], feet: true, say: sayFeet,
 		button: ["Take out the lower bar", "Put the lower bar back"],
 		press: (bench, on) => { bench.barIn = !on; },

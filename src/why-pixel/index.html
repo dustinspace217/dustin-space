@@ -16,7 +16,7 @@
 
 	<section id="game" aria-labelledby="title">
 		<div class="screen-side">
-			<canvas id="screen" tabindex="0" role="img" aria-label="The game screen, 64 by 64 dots. While playing, the arrow keys steer. Press Enter to stop time, move to a dot with the arrow keys, and press Enter again to ask about it."></canvas>
+			<canvas id="screen" tabindex="0" role="application" aria-label="The game screen, 64 by 64 dots. While playing, the arrow keys steer. Press Enter to stop time, move to a dot with the arrow keys, and press Enter again to ask about it."></canvas>
 			<div id="pad" aria-label="Steer the snake" role="group">
 				<button type="button" data-key="4" aria-label="Left">&#8592;</button>
 				<button type="button" data-key="1" aria-label="Up">&#8593;</button>
@@ -27,7 +27,7 @@
 		<div class="words">
 			<h1 id="title">Why is this pixel on?</h1>
 			<p class="lead" id="invite">This Snake runs on a processor made of 2,527 NAND gates, inside this page. Turn the snake, then click its head: the page shows why that dot is lit, down to the gates and back to your key press.</p>
-			<p id="how">Steer the snake with the arrow keys, WASD, or by swiping. When it is over, any key starts again.</p>
+			<p id="how">Steer the snake with the arrow keys, WASD, or by swiping. When it is over, any of those starts again.</p>
 			<div class="row">
 				<button type="button" id="pause">Stop time</button>
 				<button type="button" id="resume" class="main" hidden>Keep playing</button>
@@ -37,7 +37,7 @@
 				<div><dt>instructions carried out</dt><dd id="n-cycles">0</dd></div>
 				<div><dt>instructions × gates</dt><dd id="n-gates">0</dd></div>
 			</dl>
-			<p class="small">You can ask about any dot, lit or dark. Some answers end at a key you pressed, others at a number written in the program.</p>
+			<p class="small">You can ask about any dot, on or off. Some answers end at a key you pressed, others at a number written in the program.</p>
 		</div>
 	</section>
 
@@ -104,7 +104,7 @@
 			</div>
 		</div>
 		<h3 id="h-proof">Checked</h3>
-		<!-- Every number is from a test whose output is kept in ../results/. -->
+		<!-- Every number is from a test whose output is kept with the source, not on this site. -->
 		<ul id="proof">
 			<li><strong>The processor against a second one.</strong> The gates ran side by side with a separate emulator, written from the instruction list by a second AI agent told not to read the gate design: 28,402,905 instructions, random programs and this game, no difference in any register or memory word. They were compared after every instruction for 2.4 million, every 64 for 20 million, and every 1,000 in the game.</li>
 			<li><strong>The arithmetic.</strong> Every pair of 16-bit numbers for all 8 operations: 34,359,738,368 results, none wrong.</li>

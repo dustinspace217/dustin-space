@@ -8,6 +8,10 @@ sky_tiles.py: cuts a published picture into tiles for the sky map
 
     uv run tools/sky_tiles.py <slug> [<slug> ...] --out <folder>            make
     uv run tools/sky_tiles.py <slug> [<slug> ...] --out <folder> --upload   make, upload, check
+    uv run tools/sky_tiles.py --variant <file> --out <folder>               a picture not yet in images.json
+
+The ingest tool calls the last form for each new picture (ingest/lib/skyMap.js) and
+uploads the tiles itself. The others are for doing it again by hand.
 
 The map shows the whole sky as a HiPS: the sphere is divided into 12 diamonds,
 each of them into four again and again ("orders"), and every diamond is one
@@ -28,6 +32,7 @@ brightness are for the survey behind the picture (survey_tone).
 """
 import argparse
 import concurrent.futures as cf
+import http.client
 import io
 import json
 import math
@@ -62,7 +67,7 @@ def fetch(url, tries=4):
         try:
             request = urllib.request.Request(url, headers={'User-Agent': 'sky-tiles'})
             return urllib.request.urlopen(request, timeout=30).read()
-        except OSError:
+        except (OSError, http.client.HTTPException):       # the second: a reply that was cut off
             if n == tries - 1:
                 raise
 
@@ -273,14 +278,21 @@ def upload(folder, name):
 
 def main():
     options = argparse.ArgumentParser(description='Sky-map tiles from published pictures.')
-    options.add_argument('slugs', nargs='+')
+    options.add_argument('slugs', nargs='*')
+    options.add_argument('--variant', type=Path, help='a JSON file with the dzi_url (file:// too) and the wcs of one picture')
     options.add_argument('--out', type=Path, required=True)
     options.add_argument('--upload', action='store_true')
     args = options.parse_args()
     pictures = {p['slug']: p for p in json.loads((ROOT / 'src/_data/images.json').read_text())}
-    for slug in args.slugs:
-        variant = next((v for v in pictures[slug]['variants'] if v.get('primary')), pictures[slug]['variants'][0])
-        name = variant['dzi_url'].rsplit('/', 1)[1].removesuffix('.dzi')
+    variants = [next((v for v in pictures[slug]['variants'] if v.get('primary')), pictures[slug]['variants'][0]) for slug in args.slugs]
+    if args.variant:
+        variants.append(json.loads(args.variant.read_text()))
+    if not variants:
+        options.error('name a picture, or a file with --variant')
+    for variant in variants:
+        name = urllib.parse.unquote(variant['dzi_url'].rsplit('/', 1)[1]).removesuffix('.dzi')
+        if re.fullmatch(r'milky-way(-soft|-glow|-2020)?', name):
+            sys.exit(f'The name "{name}" belongs to the background of the map (sky_background.py), so these tiles would overwrite it.')
         folder = args.out / name
         if not (folder / 'properties').exists():      # written last, so it stands for a finished set
             picture = full_picture(variant['dzi_url'])
@@ -294,7 +306,11 @@ def main():
         if args.upload:
             upload(folder, name)
         order = int(re.search(r'hips_order += (\d+)', (folder / 'properties').read_text())[1])
-        gamma, brightness = survey_tone(variant)
+        try:
+            gamma, brightness = survey_tone(variant)
+        except (OSError, http.client.HTTPException) as problem:
+            gamma, brightness = GAMMA, 0
+            print(f'note: the sky survey in Strasbourg does not answer ({problem}), so the sky around the picture keeps its usual brightness')
         line = json.dumps({'order': order, 'gamma': gamma, 'brightness': brightness})
         print(f'for src/_data/skyTiles.json:  "{name}": {line}')
 

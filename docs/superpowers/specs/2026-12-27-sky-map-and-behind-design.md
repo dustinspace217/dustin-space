@@ -2,9 +2,9 @@
 
 ## Status (updated 2026-12-27)
 Phase: follow-up on Dustin's first look
-Done: both live since #248, two extras since #249. Built: deeper zoom, brightness matching, light-years, names that don't overlap, marks at their true size
-Next: last review, publish; then the ingest tool makes the sky tiles of a new picture itself (his yes, 2026-12-27)
-Blocked: nothing
+Done: both live since #248, two extras since #249; deeper zoom, brightness matching, light-years, names that don't overlap, marks at their true size since #250; the ingest tool makes the sky tiles of a new picture itself since #251
+Next: nothing planned
+Blocked: a first publish through the ingest tool needs R2 keys in ingest/config.json (Dustin)
 
 Follow-up (his words: "allow fullres zooming on the map", "blend the background into the map better ... without ruining the picture", "say lightyears instead of years", "two annotation labels overlap"):
 - The pictures did go down to full detail, but Aladin zooms to the middle of the view: the wheel over a mark ended on empty sky, where the map stopped at one degree. Now zooming keeps the place under the pointer or the fingers, and without a picture the limit is the finest detail of the survey.

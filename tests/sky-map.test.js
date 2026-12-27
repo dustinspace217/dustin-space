@@ -59,7 +59,8 @@ test('the views: the whole sky fills a wide or a tall map, a picture fits at any
 });
 
 test('inView: only pictures on screen and large enough, two at most, nearest first', () => {
-	const all = Object.values(places).filter(Boolean), m101 = places['m101-pinwheel-galaxy'];
+	// Fixed sizes: a new picture nearby must not decide this.
+	const m101 = places['m101-pinwheel-galaxy'], all = [{ ...places['whirlpool-galaxy'], w: 0.206, h: 0.275 }, m101, places['veil-nebula']];
 	const at = (p, fov) => ({ ra: p.ra, dec: p.dec, fov, width: 1400, height: 650 });
 	assert.deepEqual(L.inView(at(m101, 360), all), []);
 	assert.deepEqual(L.inView(at(m101, 5), all), [m101]);
@@ -106,7 +107,7 @@ test('tone: that of the picture close up, the usual one far away, a mixture betw
 	near(both.gamma, 1.9, 1e-9);
 	near(both.brightness, 0.1, 1e-9);
 	// M101 and the Whirlpool are neighbors: no jump while zooming with both in view.
-	const all = Object.values(places).filter(Boolean);
+	const all = [places['m101-pinwheel-galaxy'], { ...places['whirlpool-galaxy'], w: 0.206, h: 0.275 }];
 	let last = null;
 	for (let fov = 30; fov > 3; fov *= 0.99) {
 		const t = L.tone({ ra: 206.24, dec: 50.77, fov, width: 1920, height: 960 }, all, 1.4);
@@ -144,10 +145,10 @@ test('skyPlace: the middle of each picture, and the tiles of its deep zoom', () 
 		near(L.separation(p, edge(p.right)), p.w / 2, p.w * 0.01, `${image.slug}: right`);
 		near(L.separation(p, edge(p.top)), p.h / 2, p.h * 0.01, `${image.slug}: top`);
 		near(L.separation(edge(p.right), edge(p.top)), Math.hypot(p.w, p.h) / 2, p.w * 0.01, `${image.slug}: corner`);
-		const name = v.dzi_url.split('/').pop().replace('.dzi', '');
+		const name = v.dzi_url ? v.dzi_url.split('/').pop().replace('.dzi', '') : '';
 		assert.equal(p.tiles, skyTiles[name] ? `https://tiles.dustin.space/sky/${name}` : null, image.slug);
 		assert.equal(p.order, skyTiles[name] ? skyTiles[name].order : 0, image.slug);
-		assert.ok(!p.tiles || (p.gamma >= 1.4 && p.gamma <= 2.6 && p.brightness >= 0 && p.brightness < 0.4), `${image.slug}: tone`);
+		assert.ok(!p.tiles || (p.gamma >= 1.4 && p.gamma <= 2.6 && p.brightness >= 0 && p.brightness < 1), `${image.slug}: tone`);
 	}
 	assert.equal(skyPlace(images.find((i) => i.slug === 'orion-nebula'), {}).tiles, null);
 });

@@ -98,6 +98,8 @@ function uploadOneToR2(localPath, r2Key) {
 		'.jpeg': 'image/jpeg',
 		'.png':  'image/png',
 		'.webp': 'image/webp',
+		'.fits': 'application/fits',
+		'':      'text/plain',          // `properties`, which describes a set of sky tiles
 	};
 	const ct = contentTypes[ext] || 'application/octet-stream';
 
@@ -139,8 +141,8 @@ async function uploadOneWithRetry(localPath, r2Key, maxRetries = 2) {
 }
 
 /**
- * uploadDziToR2 — upload an entire DZI directory to R2 with a sliding-window
- * concurrency pool.
+ * uploadDziToR2 — upload an entire directory (a deep zoom, or the sky tiles of a
+ * picture) to R2 with a sliding-window concurrency pool.
  *
  * Enumerates all files using the async directory walker (non-blocking) and
  * uploads them with bounded concurrency using a true sliding window: when one
@@ -165,7 +167,7 @@ async function uploadDziToR2(dziOutputDir, emitFn) {
 		allFiles.push(f);
 	}
 	const total = allFiles.length;
-	emitFn(`Uploading ${total} DZI files to R2...`);
+	emitFn(`Uploading ${total} files to R2...`);
 
 	// True sliding window: keep exactly CONCURRENCY uploads in flight.
 	// When one finishes, the next starts immediately.

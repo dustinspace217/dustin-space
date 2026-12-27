@@ -15,8 +15,9 @@ When you submit an image, the server runs these steps in order:
 5. **Thumbnail WebP** — converts the JPG to a 600px-wide WebP at Q=80, saved to the same folder. Used in the gallery grid.
 6. **DZI tile generation** — if a TIF is provided, `vips` slices it into a deep-zoom tile tree. These tiles power the OpenSeadragon zoomable viewer.
 7. **R2 upload** — uploads the DZI tiles to the Cloudflare R2 bucket (`dustinspace`) using the S3-compatible API. Skipped if no TIF was provided.
-8. **images.json** — prepends a new entry to `src/_data/images.json`. The site rebuilds from this file.
-9. **Git commit + push** — stages the new images and updated JSON, commits, and pushes to GitHub. Cloudflare Pages deploys the live site from `main` only; a push from another branch is reported as such.
+8. **Sky map** — cuts the picture into tiles for the map on "Where This Light Comes From", matches the sky around it to its brightness, and uploads the tiles to R2. Needs a plate solution and a TIF; takes from ten seconds to two minutes. Runs for a new picture, and for a final new version of its main variant, the one the map shows. If it fails, the picture is published all the same: the map shows where it is, but doesn't zoom into it, and the log says how to add that later.
+9. **images.json** — prepends a new entry to `src/_data/images.json`, and adds a line to `src/_data/skyTiles.json` for the sky map. The site rebuilds from this file.
+10. **Git commit + push** — stages the new images and updated JSON, commits, and pushes to GitHub. Cloudflare Pages deploys the live site from `main` only; a push from another branch is reported as such.
 
 Progress for every step streams live to the browser while the job runs.
 
@@ -37,6 +38,7 @@ npm install
 |---|---|---|
 | `vips` | Yes — image conversion and DZI tiling | `sudo dnf install vips-tools` |
 | `git` | Yes — commit and push after ingest | already installed |
+| `uv` | For zooming into the picture on the sky map (runs `tools/sky_tiles.py`, and gets its Python packages itself) | `sudo dnf install uv` |
 | `exiftool` | Optional — reads FITS metadata from TIF to auto-fill the form | `sudo dnf install perl-Image-ExifTool` |
 
 Without `exiftool`, the form won't auto-fill from TIF metadata, but you can fill it manually.
@@ -83,7 +85,7 @@ Then open [http://localhost:3333](http://localhost:3333) in a browser.
 
 The server checks for required tools at startup and prints a summary. If `vips` or `git` is missing it will warn you — those must be present before starting a job.
 
-The server does not need to be restarted between jobs. It handles one job at a time (a mutex prevents two jobs from writing to `images.json` simultaneously).
+The server does not need to be restarted between jobs. Two jobs can run side by side; only their writing to `images.json` waits for each other. Don't start two for the same picture: their tiles would overwrite each other on R2.
 
 ---
 
@@ -118,6 +120,10 @@ The server does not need to be restarted between jobs. It handles one job at a t
 ### After publishing: words for "When This Light Left"
 
 A new picture appears on that page by itself, with its distance and dates. For the two paragraphs under it, add an entry to `src/_data/lightLeft.json` by hand.
+
+### The galaxies behind a picture
+
+"What's behind it" is there for M101 only. `tools/behind.py` finds candidates, but its limits were chosen by looking at that picture, so another one needs that look too.
 
 ### Verifying success
 

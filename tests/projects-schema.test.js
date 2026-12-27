@@ -82,6 +82,19 @@ for (const [i, project] of projects.entries()) {
 			}
 		}
 
+		// LLM Corner pieces — the card partial reads these unconditionally, and its
+		// title links to links[0], so a missing one renders a blank or dead card.
+		if (project.claudeDriven) {
+			for (const key of ['model', 'summary', 'builtBy']) {
+				assert.equal(typeof project[key], 'string', `${key} must be a string`);
+				assert.ok(project[key].trim().length > 0, `${key} must be non-empty`);
+			}
+			assert.equal(project.links.length, 1, 'a Corner card shows exactly one link: its title');
+			assert.equal(project.image, undefined, 'a Corner card has no place for an image');
+			// Short is the point of the card; the long version goes in description.
+			assert.ok(project.summary.length <= 180, `summary is ${project.summary.length} characters, over 180`);
+		}
+
 		// image — optional screenshot rendered above the description. When present,
 		// the template reads src/alt/width/height unconditionally, so all four
 		// must be there; src must be a site-relative asset that exists on disk.

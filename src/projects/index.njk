@@ -5,15 +5,14 @@ description: "Software projects and upstream contributions — KDE widgets, GPU 
 permalink: /projects/
 ---
 
+{% from "partials/corner-card.njk" import cornerCard %}
 {#
 	PROJECTS PAGE — driven from src/_data/projects.json.
 
-	Projects split into two sections: the ones I drive, and "Claude's Corner" — the
-	entries flagged "claudeDriven": true in the JSON, free-exploration explorables Claude
-	picked and built on its own. The row markup lives in the projectRow macro so it isn't
-	duplicated across the two sections; adding a project is still one JSON entry (set
-	claudeDriven to route it into the corner). The filtering uses a simple `if` on each
-	pass rather than selectattr — no dependency on a Jinja-only filter.
+	The projects I drive are full rows here. Entries flagged "claudeDriven": true are LLM
+	Corner pieces: the first three in the file (the newest) show here as short cards, and
+	all of them are on /corner/ (src/corner/index.njk). Adding either kind is one JSON
+	entry; a Corner entry goes at the top of the others and also needs "model" and "summary".
 
 	Layout: each project is a full-width row — metadata column on the left, narrative
 	description on the right. Rows over cards because the descriptions are the point.
@@ -28,16 +27,9 @@ permalink: /projects/
 		</p>
 		<h2 class="project-name">{{ project.name }}</h2>
 		<p class="project-tech">{{ project.tech | join(" · ") }}</p>
-		{# Model attribution for Claude's Corner entries — which model actually
-		   wrote each project, verified from session records (per-message model
-		   fields), not from memory. Only renders when the data provides it. #}
-		{% if project.builtBy %}<p class="project-builtby">{{ project.builtBy }}</p>{% endif %}
 		<ul class="project-links">
-			{# target="_blank" only for EXTERNAL links (QA AA-3): same-site links like
-			   the Corner explorables' /descent/ were inheriting the new-tab behaviour,
-			   an unexpected context change for ordinary internal navigation. The
-			   aria-label's "(opens in new tab)" warning goes with it, so the label
-			   never promises a behaviour the link doesn't have. #}
+			{# target="_blank" and the "(opens in new tab)" label only for EXTERNAL links
+			   (QA AA-3); a link within the site opens in place and must not promise a new tab. #}
 			{% for link in project.links %}
 			<li>
 				{% if link.url.startsWith("http") %}
@@ -92,17 +84,13 @@ permalink: /projects/
 		<section class="claude-corner" aria-labelledby="claude-corner-heading">
 			<div class="claude-corner-head">
 				<h2 id="claude-corner-heading">LLM Corner</h2>
-				<p class="claude-corner-intro">
-					Projects I handed to large language models with no brief beyond "pick
-					something you'd find interesting and build it." The model chose the topic,
-					designed it, and wrote every line; I, or a model standing in for me, weighed
-					in on direction and called when to ship. Each card says which model built it.
-					A look at what an AI makes when it's the one driving.
-				</p>
+				{% include "partials/corner-intro.njk" %}
 			</div>
-			<div class="projects-list">
-				{% for project in projects %}{% if project.claudeDriven %}{{ projectRow(project) }}{% endif %}{% endfor %}
+			{% set corner = projects | selectattr("claudeDriven") %}
+			<div class="corner-grid">
+				{% for project in corner.slice(0, 3) %}{{ cornerCard(project, "h3") }}{% endfor %}
 			</div>
+			<p class="corner-all"><a href="/corner/">See all {{ corner.length }} pieces&nbsp;<span aria-hidden="true">&rarr;</span></a></p>
 		</section>
 
 	</div>

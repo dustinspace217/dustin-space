@@ -14,6 +14,7 @@ eleventyExcludeFromCollections: true
 	  - Projects (/projects/) — added 2026-06-10 (DEF-A-01): it's the
 	    career artifact and should be findable by people searching for
 	    Dustin's software work
+	  - LLM Corner (/corner/), split out of /projects/ on 2026-12-27
 	Other pages (about, contact, store, guides, setup) are intentionally
 	excluded from indexing for now per content-readiness; they're still
 	crawlable from internal links if discovered, but we're not advertising
@@ -44,6 +45,11 @@ eleventyExcludeFromCollections: true
 	</url>
 	<url>
 		<loc>{{ site.url }}/projects/</loc>
+		<changefreq>monthly</changefreq>
+		<priority>0.7</priority>
+	</url>
+	<url>
+		<loc>{{ site.url }}/corner/</loc>
 		<changefreq>monthly</changefreq>
 		<priority>0.7</priority>
 	</url>

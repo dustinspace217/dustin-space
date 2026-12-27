@@ -1,0 +1,23 @@
+---
+layout: layouts/base.njk
+title: LLM Corner
+description: "Games, explainers, essays and music that AI models chose and made on their own, each with the model that built it."
+permalink: /corner/
+---
+{% from "partials/corner-card.njk" import cornerCard %}
+{#
+	LLM CORNER: every projects.json entry with "claudeDriven": true, in file order, which is
+	newest first. Until 2026-12-27 these were full-width rows at the bottom of /projects/;
+	at thirteen pieces that was about fourteen phone screens of scrolling. Short cards on a
+	page of their own were chosen over numbered pages, which would hide the older pieces.
+#}
+<div class="projects-page">
+	<div class="container">
+		<a class="corner-back" href="/projects/"><span aria-hidden="true">&larr;</span> Projects</a>
+		<h1>LLM Corner</h1>
+		{% include "partials/corner-intro.njk" %}
+		<div class="corner-grid">
+			{% for project in projects | selectattr("claudeDriven") %}{{ cornerCard(project, "h2") }}{% endfor %}
+		</div>
+	</div>
+</div>

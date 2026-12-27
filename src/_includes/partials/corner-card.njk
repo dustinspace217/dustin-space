@@ -1,0 +1,22 @@
+{#
+	One LLM Corner piece as a short card: kind, title, one or two sentences, and the model
+	that made it. The full description and the checked credit line sit behind "More". The
+	card shows no image and opens links[0] only; the schema test holds the data to that.
+
+	Used by /corner/ (every piece) and /projects/ (the newest few). heading is the heading
+	level for the title, because the two pages nest the cards at different depths.
+#}
+{% macro cornerCard(project, heading) %}
+<article class="corner-card">
+	<p class="project-category">{{ project.category }}</p>
+	<{{ heading }} class="corner-card-name"><a href="{{ project.links[0].url }}">{{ project.name }}</a></{{ heading }}>
+	<p class="corner-card-summary">{{ project.summary }}</p>
+	<p class="corner-card-model">{{ project.model }}</p>
+	<details class="corner-card-more">
+		<summary>More<span class="visually-hidden"> about {{ project.name }}</span></summary>
+		{% for para in project.description %}<p>{{ para }}</p>
+		{% endfor %}<p class="corner-card-credit">{{ project.builtBy }}</p>
+		<p class="corner-card-credit">{{ project.tech | join(" · ") }}</p>
+	</details>
+</article>
+{% endmacro %}

@@ -15,6 +15,7 @@ Allow: /$
 Allow: /gallery/
 Allow: /gallery/*
 Allow: /projects/
+Allow: /corner/
 Allow: /assets/
 Allow: /feed.xml
 Disallow: /

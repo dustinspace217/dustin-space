@@ -2502,9 +2502,8 @@ p + p {
 	margin-top: var(--space-12);
 }
 
-/* CLAUDE'S CORNER — a section set apart for the explorables Claude conceived and built on its
-   own. A heavier accent divider + a marked heading distinguish it from my own projects above
-   without breaking the page's cohesion (it reuses .projects-list / .project-row underneath). */
+/* LLM CORNER section on /projects/ (class names keep the old claude-corner prefix). A heavier
+   accent divider and a marked heading set it apart from my own projects above it. */
 .claude-corner {
 	margin-top: var(--space-20);
 	padding-top: var(--space-12);
@@ -2529,7 +2528,50 @@ p + p {
 	margin-top: var(--space-3);
 	max-width: 62ch;
 }
-.claude-corner .projects-list { margin-top: var(--space-8); }
+
+/* Short cards for LLM Corner pieces, on /corner/ and as the newest three on /projects/. */
+.corner-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+	gap: var(--space-5);
+	margin-top: var(--space-8);
+}
+/* With a card open its row gets tall; let the closed neighbours keep their own height. */
+.corner-grid:has(details[open]) { align-items: start; }
+.corner-card {
+	position: relative;       /* the title link covers the card, see ::after below */
+	display: flex;
+	flex-direction: column;
+	padding: var(--space-6);
+	background: var(--bg-surface);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-md);
+	transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+.corner-card:hover, .corner-card:focus-within { border-color: var(--border-active); background: var(--bg-elevated); }
+.corner-card .corner-card-name {
+	font-family: var(--font-heading);
+	font-size: 1.25rem;
+	font-weight: 600;
+	line-height: 1.25;
+	margin: 0 0 var(--space-3);
+}
+.corner-card-name a { color: var(--text-primary); }
+.corner-card-name a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.corner-card-summary { color: var(--text-secondary); font-size: 0.9375rem; line-height: 1.6; }
+/* The model and "More" sit on the card's floor, so they line up across a row. */
+.corner-card-model { margin-top: auto; padding-top: var(--space-4); color: var(--text-secondary); font-size: 0.8125rem; }
+/* Above the title link's cover, or a click on "More" would open the piece. */
+.corner-card-more { position: relative; z-index: 1; font-size: 0.875rem; }
+.corner-card-more summary { width: fit-content; padding: var(--space-2) var(--space-2) var(--space-2) 0; color: var(--accent); cursor: pointer; }
+.corner-card-more p { color: var(--text-secondary); line-height: 1.65; margin-top: var(--space-3); }
+.corner-card-more .corner-card-credit { font-size: 0.75rem; }
+.corner-all { margin-top: var(--space-6); }
+.corner-back { display: inline-block; margin-bottom: var(--space-5); font-size: 0.875rem; }
+
+@media (prefers-reduced-motion: reduce) {
+	.corner-card { transition: none; }
+}
 
 /*
  * Each row fades up on page load, reusing the gallery's card-enter
@@ -2604,16 +2646,6 @@ p + p {
 .project-tech {
 	font-size: 0.8125rem;
 	color: var(--text-muted);
-	margin-bottom: var(--space-4);
-}
-
-/* Model attribution on Claude's Corner cards — who actually wrote it,
-   verified from session records. Sits under the tech line, quieter. */
-.project-builtby {
-	font-size: 0.75rem;
-	font-style: italic;
-	color: var(--text-muted);
-	margin-top: calc(-1 * var(--space-3));
 	margin-bottom: var(--space-4);
 }
 

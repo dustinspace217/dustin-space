@@ -8,7 +8,7 @@
 //   - tests/playwright-probes.md says how to run them on demand.
 //
 // All probes are implemented (issue #118 W7 finished the former `test.fixme`
-// skeletons). Six are tagged "@ci" — the stable geometry probes wired into CI
+// skeletons). Those tagged "@ci" are the stable geometry probes wired into CI
 // via `--grep @ci` (see tests/probes/playwright.config.js). The rest (keyboard
 // focus, root-font, nav-state) are the slower/flakier human-run
 // class, run on demand.
@@ -263,10 +263,10 @@ test.describe('the hero title when only the height of the window changes', () =>
 	});
 	/** resize — change the height and wait until the page has drawn itself again. */
 	const resize = async (page, height) => {
-		const drawn = page.evaluate(() => new Promise((done) => addEventListener('resize',
-			() => requestAnimationFrame(() => requestAnimationFrame(done)), { once: true })));
+		await page.evaluate(() => { window.drawn = new Promise((done) => addEventListener('resize',
+			() => requestAnimationFrame(() => requestAnimationFrame(done)), { once: true })); });
 		await page.setViewportSize({ width: page.viewportSize().width, height });
-		await drawn;
+		await page.evaluate(() => window.drawn);
 	};
 
 	test('@ci it moves with the text around it', async ({ page }) => {
@@ -278,14 +278,11 @@ test.describe('the hero title when only the height of the window changes', () =>
 			await resize(page, height);
 			expect(await gap(page), `at ${height}px`).toBe(atLoad);
 		}
-		// Partly scrolled, it is where scrolling there at this height puts it.
+		// Partly scrolled, its top edge is at the top of the empty space that holds its place.
 		await page.evaluate(() => window.scrollTo({ top: 120, behavior: 'instant' }));
 		await resize(page, 650);
-		const top = () => page.locator('.hero-logo').evaluate((el) => Math.round(el.getBoundingClientRect().top));
-		const moved = await top();
-		await page.evaluate(() => { scrollTo({ top: 0, behavior: 'instant' }); scrollTo({ top: 120, behavior: 'instant' }); });
-		await page.waitForTimeout(100);
-		expect(moved).toBe(await top());
+		expect(await page.locator('.hero-logo').evaluate((el) => Math.round(el.getBoundingClientRect().top
+			- el.previousElementSibling.getBoundingClientRect().top))).toBe(0);
 		// Scrolled past it, it stays in the header.
 		await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
 		await expect.poll(() => docked(page)).toBe(true);

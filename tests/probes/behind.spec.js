@@ -101,6 +101,9 @@ test('@ci behind M101: on a phone on its side nothing covers the farthest one', 
 			expect(b.x >= v.x && b.x + b.width <= v.x + v.width && b.y >= v.y && b.y + b.height <= v.y + v.height, 'inside the viewer, ' + where).toBe(true);
 		}
 	}
+	// A page magnified to 400%: no room for both, and the text must be readable.
+	await page.setViewportSize({ width: 320, height: 256 });
+	await expect.poll(async () => (await story.boundingBox()).width).toBeGreaterThan(250);
 });
 
 test('@ci behind M101: closed and opened again, there is one layer; other pictures have none', async ({ page }) => {

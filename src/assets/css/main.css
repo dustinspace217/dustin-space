@@ -1744,12 +1744,7 @@ p + p {
 	top: 0;
 	left: 0;
 	pointer-events: none;
-	/* Stacking: above OSD's main canvas (which renders at z-index 0/auto)
-	   and above its navigator minimap, but below the .osd-annotation
-	   overlay divs OSD positions per-image (those use absolute positioning
-	   added after the canvas in DOM order, so they render on top of us
-	   without needing an explicit z-index). 50 is plenty of headroom. */
-	z-index: 50;
+	z-index: 50;                     /* see Stacking above */
 }
 
 /* ── OSD toolbar "Objects" button ──────────────────────────────────────
@@ -1868,12 +1863,15 @@ p + p {
 }
 .osd-behind-far:hover { border-color: var(--accent); }
 .osd-behind-far[hidden] { display: none; }
-/* A phone on its side: there is no room above or below the farthest one, so its text
-   stays in the left half. The button is to the right of the coordinates. */
+/* A phone on its side: the button goes down beside the coordinates. There is no room
+   above or below the farthest one, so its text stays in the left half, unless that is
+   too narrow to read (a page magnified to 400%). */
 @media (max-height: 480px) {
 	.osd-behind-legend { top: 46px; bottom: auto; }
-	.osd-behind-found { left: 8px; max-width: calc(50% - 45px); transform: none; text-align: left; }
 	.osd-behind-far { left: calc(50% + 8px); bottom: 6px; transform: none; }
+}
+@media (max-height: 480px) and (min-width: 560px) {
+	.osd-behind-found { left: 8px; max-width: calc(50% - 45px); transform: none; text-align: left; }
 }
 .osd-behind-legend i { display: inline-block; width: 9px; height: 9px; border: 1.5px solid #ffcd78; border-radius: 50%; }
 .osd-behind-legend .is-quasar { border-color: #7fe3f5; border-radius: 0; transform: rotate(45deg); margin: 0 2px; }

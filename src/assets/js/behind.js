@@ -22,10 +22,10 @@
 	/**
 	 * farthest: what to say about the oldest light in the picture.
 	 * @param {{quasar: boolean, at: number[], text: string}} object
-	 * @param {string} looks - what it looks like, to help the eye ("faint red speck")
+	 * @param {string} looks - what it looks like, to help the eye ("faint orange-red speck")
 	 */
 	function farthest(object, looks) {
-		return 'The ' + looks + ' in the middle is the farthest one here, a ' + (object.quasar ? 'quasar' : 'galaxy') + '. Its light set out ' + object.text + ' ago'
+		return 'The ' + looks + ' in the middle is the farthest one measured here, a ' + (object.quasar ? 'quasar' : 'galaxy') + '. Its light set out ' + object.text + ' ago'
 			// The Sun is 4.6 billion years old.
 			+ (object.at[2] > 5.6 ? ', about ' + Math.round(object.at[2] - 4.6) + ' billion years before there was a Sun.' : '.');
 	}
@@ -63,7 +63,7 @@
 	 * @returns {{toggle: function(): boolean, destroy: function()}} toggle returns whether it shows now
 	 */
 	function create(viewer, box, data) {
-		var showing = false, sought = false;     // sought: the farthest one has been asked for
+		var showing = false, there = false;      // there: the farthest one is close up and in the middle
 		var objects = data.quasars.map(function (o) { return { at: o, quasar: true, text: travel(o[2]) }; })
 			.concat(data.galaxies.map(function (o) { return { at: o, quasar: false, text: travel(o[2]) }; }))
 			.sort(function (a, b) { return b.at[2] - a.at[2]; });
@@ -74,7 +74,7 @@
 		var legend = document.createElement('p');
 		legend.className = 'osd-behind-legend osd-overlay--hidden';
 		legend.setAttribute('aria-hidden', 'true');
-		var found = document.createElement('p');         // about the farthest one, once it has been asked for
+		var found = document.createElement('p');         // about the farthest one, while it is in the middle
 		found.className = legend.className;
 		found.setAttribute('aria-hidden', 'true');
 		found.textContent = farthest(objects[0], data.farthestLooks);
@@ -134,8 +134,10 @@
 			ctx.lineWidth = 3.5;
 			ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
 			// The explanation has been read once people are among the galaxies. The words
-			// about the farthest one stay as long as it is on screen close up.
-			var there = sought && zoom > 3 && seen.indexOf(objects[0]) >= 0;
+			// about the farthest one are true only while it is in the middle.
+			var was = there;
+			there = zoom > 3 && Math.hypot(objects[0].x - w / 2, objects[0].y - h / 2) < 40;
+			if (there !== was) spoken.textContent = there ? found.textContent : '';
 			legend.classList.toggle('osd-overlay--hidden', zoom > 3);
 			found.classList.toggle('osd-overlay--hidden', !there);
 			// Nothing is drawn under the texts, the buttons and the small overview.
@@ -143,9 +145,9 @@
 			var covers = [viewer.buttonGroup && viewer.buttonGroup.element, viewer.navigator && viewer.navigator.element, button, zoom > 3 ? null : legend, there ? found : null]
 				.filter(Boolean).map(function (el) {
 					var r = el.getBoundingClientRect();
-					// A text and the button under it count as one.
-					var bottom = el === legend || el === found ? button.getBoundingClientRect().bottom : r.bottom;
-					return [r.left - at.left, r.right - at.left, r.top - at.top, bottom - at.top];
+					// A text and the button right under it count as one.
+					var next = button.getBoundingClientRect(), gap = next.top - r.bottom;
+					return [r.left - at.left, r.right - at.left, r.top - at.top, (gap > 0 && gap < 20 ? next.bottom : r.bottom) - at.top];
 				});
 			pickLabels(seen, radius, zoom, w, covers).forEach(function (o) {
 				var x = o.x + radius * (o.quasar ? 1.35 : 1) + 5;
@@ -161,11 +163,9 @@
 			var item = viewer.world.getItemAt(0);
 			if (!item) return;
 			var size = item.getContentSize(), at = objects[0].at, half = 50;      // pixels of the picture around it
-			sought = true;
 			viewer.viewport.fitBoundsWithConstraints(
 				item.imageToViewportRectangle(at[0] * size.x - half, at[1] * size.y - half, 2 * half, 2 * half),
 				window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-			spoken.textContent = found.textContent;
 			draw();
 		}
 
@@ -178,9 +178,9 @@
 				legend.classList.toggle('osd-overlay--hidden', !showing);
 				found.classList.add('osd-overlay--hidden');
 				button.hidden = !showing;
-				sought = false;
-				draw();
 				spoken.textContent = showing ? legend.textContent : '';
+				there = false;
+				draw();
 				return showing;
 			},
 			destroy: function () {

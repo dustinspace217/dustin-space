@@ -16,9 +16,9 @@ test('travel: in words a visitor reads at a glance', () => {
 });
 
 test('farthest: how old, and how that compares with the Sun', () => {
-	assert.equal(farthest({ quasar: true, at: [0, 0, 12.34], text: travel(12.34) }, 'faint red speck'),
-		'The faint red speck in the middle is the farthest one here, a quasar. Its light set out 12.3 billion years ago, about 8 billion years before there was a Sun.');
-	assert.equal(farthest({ quasar: false, at: [0, 0, 3.1], text: travel(3.1) }, 'smudge'), 'The smudge in the middle is the farthest one here, a galaxy. Its light set out 3.1 billion years ago.');
+	assert.equal(farthest({ quasar: true, at: [0, 0, 12.34], text: travel(12.34) }, 'faint orange-red speck'),
+		'The faint orange-red speck in the middle is the farthest one measured here, a quasar. Its light set out 12.3 billion years ago, about 8 billion years before there was a Sun.');
+	assert.equal(farthest({ quasar: false, at: [0, 0, 3.1], text: travel(3.1) }, 'smudge'), 'The smudge in the middle is the farthest one measured here, a galaxy. Its light set out 3.1 billion years ago.');
 });
 
 test('pickLabels: the oldest first, none over another, more when closer', () => {

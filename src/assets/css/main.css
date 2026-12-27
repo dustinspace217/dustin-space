@@ -1834,6 +1834,7 @@ p + p {
 .osd-behind { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .osd-behind-legend {
 	position: absolute;
+	z-index: 51;                     /* above the grid, whose labels are opaque */
 	left: 50%;
 	bottom: 116px;                   /* above its button, the coordinates and the hint bar */
 	transform: translateX(-50%);
@@ -1853,6 +1854,7 @@ p + p {
 /* Under the text about the galaxies, and there on its own when that has gone. */
 .osd-behind-far {
 	position: absolute;
+	z-index: 51;
 	left: 50%;
 	bottom: 74px;
 	transform: translateX(-50%);
@@ -1866,6 +1868,12 @@ p + p {
 }
 .osd-behind-far:hover { border-color: var(--accent); }
 .osd-behind-far[hidden] { display: none; }
+/* A phone on its side: the text at the top and the button at the bottom leave the
+   middle free, where the farthest one is. */
+@media (max-height: 480px) {
+	.osd-behind-legend { top: 46px; bottom: auto; }
+	.osd-behind-far { bottom: 6px; }
+}
 .osd-behind-legend i { display: inline-block; width: 9px; height: 9px; border: 1.5px solid #ffcd78; border-radius: 50%; }
 .osd-behind-legend .is-quasar { border-color: #7fe3f5; border-radius: 0; transform: rotate(45deg); margin: 0 2px; }
 
@@ -3587,10 +3595,10 @@ p + p {
 	border-bottom: none !important;
 }
 
-/* RA / Dec coordinates line below the info grid */
 .aladin-more { margin-top: var(--space-3); font-size: 0.9375rem; }
 .aladin-more a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
+/* RA / Dec coordinates line below the info grid */
 .image-coords {
 	display: flex;
 	align-items: center;
@@ -4765,8 +4773,9 @@ p + p {
 	font: inherit; color: var(--accent); text-shadow: inherit; text-decoration: underline; text-underline-offset: 3px;
 }
 .smap-note { position: absolute; inset: auto 0 45%; text-align: center; padding: 0 var(--space-6); color: var(--text-secondary); }
-/* Aladin's gray box with "loading" and addresses, here and on the picture pages. */
-.aladin-container .aladin-status-bar,
+/* Aladin's gray box while it shows "loading" and addresses, here and on the picture
+   pages. It stays for its other messages, such as "saved" after copying a position. */
+.aladin-container .aladin-status-bar:has(.rotating),
 .smap-map[hidden] { display: none; }
 .smap-map:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 

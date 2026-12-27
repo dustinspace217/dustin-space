@@ -8,7 +8,7 @@ Blocked: publishing waits for his yes
 
 Changed after the scope audit and while building:
 - No sky_tiles_url in images.json and no change to the ingest tool: src/_data/skyTiles.json lists the deep zooms that have tiles, with their depth.
-- Cut: the "Show the farthest" button, outlines for pictures without tiles, the link in each picture's Sky Position panel. To be offered, not built.
+- Cut: the "Show the farthest" button, outlines for pictures without tiles, the link in each picture's Sky Position panel. The button and the link were offered when #248 was ready, and built on Dustin's "add the left out items" (2026-12-27, #249).
 - Own flight after all: Aladin's zoomToFoV runs at 20 frames a second and does most of the zoom in the last tenth of the time (read in its source).
 - Prior art for the tiles: Python reproject and CDS Hipsgen make HiPS too; reproject writes no WebP (searched its source), and PNG with transparency would be several times larger. The trial script already did the job, so it was finished.
 - Marked are 590 galaxies and 47 quasars: only what can be made out by eye (brightness limit; the quasars were looked at one by one).

@@ -186,11 +186,11 @@ test('@ci the Moon: on the middle of the picture as long as that is in view, and
 	await openViewer(page, 'veil-nebula', 6142, 4065);
 	const button = page.locator('.osd-moon-btn'), moon = page.locator('.osd-moon');
 	const { width: W, height: H } = await page.locator('#osd-viewer').boundingBox();
-	/** place: put the picture's middle there. */
+	/** place: put the picture's middle there, or as near as the viewer lets it be dragged. */
 	const place = (x, y) => page.evaluate(([x, y]) => {
 		const v = OpenSeadragon.getViewer('osd-viewer'), box = v.viewport.getContainerSize();
 		const c = v.world.getItemAt(0).getBounds().getCenter(), pixel = v.viewport.getBounds().width / box.x;
-		v.viewport.panTo(new OpenSeadragon.Point(c.x + (box.x / 2 - x) * pixel, c.y + (box.y / 2 - y) * pixel), true);
+		v.viewport.panTo(new OpenSeadragon.Point(c.x + (box.x / 2 - x) * pixel, c.y + (box.y / 2 - y) * pixel), true).applyConstraints(true);
 	}, [x, y]);
 	/** rest: once nothing moves, where the picture's middle and the Moon's are in the viewer. */
 	const rest = async (time = 700) => {
@@ -204,7 +204,8 @@ test('@ci the Moon: on the middle of the picture as long as that is in view, and
 	const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 	// Where the picture's middle is, and whether the view must move for the Moon and its label.
 	for (const [x, y, moves] of [[W / 2 + 40, H / 2 + 30, false], [75, H / 2, false], [55, H / 2, true], [W - 75, H / 2, false], [W - 55, H / 2, true],
-		[W / 2, 37, false], [W / 2, 17, true], [W / 2, H - 82, false], [W / 2, H - 62, true]]) {
+		[W / 2, 75, false], [W / 2, 55, true], [W / 2, H - 75, false], [W / 2, H - 55, true],
+		[W * 2, H / 2, true], [-W, H / 2, true], [W / 2, H * 2, true], [W / 2, -H, true]]) {
 		const where = `${x}, ${y}`;
 		await place(x, y);
 		await button.click();

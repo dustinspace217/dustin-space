@@ -1711,9 +1711,11 @@
 			var look  = viewer.viewport.getCenter();
 			var away  = pic.getCenter().minus(look).rotate(viewer.viewport.getRotation()).divide(pixel);
 			var box   = viewer.viewport.getContainerSize();
-			var seen  = Math.abs(away.x) < box.x / 2 && Math.abs(away.y) < box.y / 2;
-			// OSD lets the picture be dragged half out of view, so the middle of
-			// the view can be off the picture: keep the Moon's center on it.
+			// OSD lets the picture be dragged half out of view. Its middle is then
+			// right on the edge, and still counts: hence the 2 pixels.
+			var seen  = Math.abs(away.x) < box.x / 2 + 2 && Math.abs(away.y) < box.y / 2 + 2;
+			// Out of view, for a visitor who has zoomed in: to the middle of the
+			// view, but with the Moon's center on the picture.
 			var mid   = large || seen ? pic.getCenter() : new OpenSeadragon.Point(
 				Math.min(Math.max(look.x, pic.x), pic.x + pic.width),
 				Math.min(Math.max(look.y, pic.y), pic.y + pic.height)
@@ -1748,10 +1750,13 @@
 			// The label hangs under the Moon at a fixed size, about 43 screen
 			// pixels, whatever the zoom.
 			if (!large && size <= view.width && size + 2 * 45 * pixel <= view.height) {
-				// It fits. Is it cut off where it lies? The label is about 130 wide.
-				var half = size / 2 / pixel;
-				if (seen && !keepView && (Math.abs(away.x) > box.x / 2 - Math.max(half, 65)
-					|| away.y < half - box.y / 2 || away.y > box.y / 2 - half - 45)) viewer.viewport.panTo(mid);
+				// It fits. Is it cut off where it lies? The label needs its 45 pixels
+				// on any side, because it turns with the picture (R key).
+				var room = Math.max(size / 2 / pixel + 45, 65);
+				if (seen && !keepView && (Math.abs(away.x) > box.x / 2 - room || Math.abs(away.y) > box.y / 2 - room)) {
+					// zoomTo ends a zoom that is still running, which would shift the target.
+					viewer.viewport.zoomTo(viewer.viewport.getZoom()).panTo(mid);
+				}
 				return;
 			}
 

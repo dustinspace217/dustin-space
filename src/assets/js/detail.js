@@ -1686,7 +1686,7 @@
 		 * the middle of what the visitor is looking at. Always the latter, as it
 		 * was at first, put it beside the galaxy after a small drag on a phone.
 		 * The view stays where it is. It moves only when the Moon and its label
-		 * would be cut off at the picture's middle (then it moves there), or do
+		 * would be cut off there, or nearly (then the middle comes along), or do
 		 * not fit on the screen: the Moon is larger than the picture (Tarantula,
 		 * Whirlpool), or the visitor is zoomed in close. A Moon that fills the
 		 * whole screen is a gray wash and shows no size at all.
@@ -1751,10 +1751,12 @@
 			// pixels, whatever the zoom.
 			if (!large && size <= view.width && size + 2 * 45 * pixel <= view.height) {
 				// It fits. Is it cut off where it lies? The label needs its 45 pixels
-				// on any side, because it turns with the picture (R key).
+				// on any side, because it turns with the picture (R key). (Not covered:
+				// a turned label beside a Moon nearly as wide as the view.)
 				var room = Math.max(size / 2 / pixel + 45, 65);
 				if (seen && !keepView && (Math.abs(away.x) > box.x / 2 - room || Math.abs(away.y) > box.y / 2 - room)) {
-					// zoomTo ends a zoom that is still running, which would shift the target.
+					// A zoom that is still running around a point would shift the
+					// target. zoomTo with the same goal lets go of that point.
 					viewer.viewport.zoomTo(viewer.viewport.getZoom()).panTo(mid);
 				}
 				return;

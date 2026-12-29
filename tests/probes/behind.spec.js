@@ -182,6 +182,7 @@ test('@ci behind M101: with the picture mirrored (F key) the rings go along', as
 });
 
 test('@ci the Moon: on the middle of the picture as long as that is in view, and never cut off', async ({ page }) => {
+	test.setTimeout(90000);          // many places, and it waits for the view to rest at each
 	await page.setViewportSize({ width: 390, height: 844 });
 	await openViewer(page, 'veil-nebula', 6142, 4065);
 	const button = page.locator('.osd-moon-btn'), moon = page.locator('.osd-moon');
@@ -216,6 +217,20 @@ test('@ci the Moon: on the middle of the picture as long as that is in view, and
 		await button.click();
 		await expect(moon).toHaveCount(0);
 	}
+	// Pressed while the wheel still zooms around a point: the picture's middle comes to the right place all the same.
+	await place(55, H / 2);
+	const goal = await page.evaluate(() => {
+		const v = OpenSeadragon.getViewer('osd-viewer').viewport, b = v.getBounds(), zoom = v.getZoom() * 1.15;
+		[v.zoomSpring, v.centerSpringX, v.centerSpringY].forEach((spring) => { spring.animationTime = 2; });
+		v.zoomTo(zoom, new OpenSeadragon.Point(b.x + b.width, b.y + b.height * 0.6));
+		return zoom;
+	});
+	await button.click();
+	const zoomed = await rest(3000);
+	expect(gap(zoomed.picture, [W / 2, H / 2]), 'during a zoom').toBeLessThan(2);
+	expect(gap(zoomed.moon, zoomed.picture), 'during a zoom: on the middle').toBeLessThan(2);
+	expect(await page.evaluate(() => OpenSeadragon.getViewer('osd-viewer').viewport.getZoom(true))).toBeCloseTo(goal, 3);
+	await button.click();
 	// Pressed during a glide (a slow one, for this test) that takes the picture's middle out of view:
 	// the Moon goes to where the visitor will be looking.
 	await place(W / 2, H / 2);

@@ -117,7 +117,10 @@ test('zoomed in on a corner: the Moon appears where the visitor is looking, and 
 	await page.waitForTimeout(800);
 	const view = await page.locator('#osd-viewer').boundingBox();
 	await page.mouse.move(view.x + view.width * 0.1, view.y + view.height * 0.3);
-	for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -100);
+	for (let i = 0; i < 6; i++) {
+		await page.mouse.wheel(0, -100);
+		await page.waitForTimeout(100);           // the viewer skips turns that come too fast
+	}
 	await page.waitForTimeout(1200);
 	const before = await percent(page);
 	// The sky position under a resting pointer: it changes if the view moves at all.
@@ -125,7 +128,7 @@ test('zoomed in on a corner: the Moon appears where the visitor is looking, and 
 	await page.mouse.move(view.x + 300, view.y + 300);
 	const spot = await sky();
 	expect(spot).toMatch(/RA .*Dec /s);
-	expect(before).toBeGreaterThan(150);
+	expect(before).toBeGreaterThan(220);
 	await button.click();
 	const { moon, label } = await settled(page);
 	expect(await percent(page)).toBe(before);
@@ -178,7 +181,7 @@ test('zoomed in close: the view goes out until the whole Moon shows', async ({ p
 	expect(inside(label, view)).toBe(true);
 });
 
-test('picture dragged half away: the Moon still lands on it', async ({ page }) => {
+test('picture dragged half away: the Moon lands on its middle, and the view comes along', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	const button = await open(page, 'veil-nebula');
 	await page.waitForTimeout(800);
@@ -191,8 +194,9 @@ test('picture dragged half away: the Moon still lands on it', async ({ page }) =
 	const pic = await pictureBox(page);
 	expect(pic.y).toBeGreaterThan(440);        // control: the view's middle is off the picture
 	await button.click();
-	const { moon } = await settled(page);
-	expect(moon.y + moon.height / 2).toBeGreaterThanOrEqual(pic.y - 2);
+	const { moon, label, view } = await settled(page), now = await pictureBox(page);
+	expect(Math.abs(moon.y + moon.height / 2 - now.y - now.height / 2)).toBeLessThan(2);
+	expect(inside(moon, view) && inside(label, view)).toBe(true);
 });
 
 test('keyboard: Enter toggles; after closing and reopening, one press shows it again', async ({ page }) => {

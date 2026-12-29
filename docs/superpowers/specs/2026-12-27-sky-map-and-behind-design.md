@@ -47,18 +47,18 @@ A fourth toggle in the picture's viewer. Rings mark galaxies and quasars behind 
 
 Data: src/_data/behind.json, made by tools/behind.py and checked in.
 
-More pictures (2026-12-28, his words: "the galaxy button doesn't exist on other images. Can you add it there as well?"): Andromeda (99 galaxies, 2 quasars), the Hidden Galaxy (18), the Veil (16) and Orion (7).
-- M101 lies where surveys took spectra of nearly everything. Elsewhere many distances are estimates from color and brightness (2MASS Photometric Redshift catalog, typically within 12%). Those say "about", and "Show the farthest" goes to the farthest measured one.
-- Andromeda's 74 measured galaxies are mostly by-catch of a star cluster survey (Caldwell et al. 2009). NED lists their method as not stated, but their errors are those of spectra.
+More pictures (2026-12-28, his words: "the galaxy button doesn't exist on other images. Can you add it there as well?"): Andromeda (99 galaxies, 2 quasars), the Hidden Galaxy (18), the Veil (10) and Orion (7).
+- M101 lies where surveys took spectra of nearly everything. Elsewhere many distances are estimates from color and brightness (2MASS Photometric Redshift catalog: uncertain by 0.015 in redshift, about 0.2 billion light-years). Those say "about" and get one digit; below redshift 0.02 they are left out. "Show the farthest" goes to the farthest measured one, and says so where an estimate is farther.
+- Andromeda's 78 measured galaxies are mostly by-catch of a star cluster survey (Caldwell et al. 2009). NED lists their method as not stated, but their errors are those of spectra.
 - Without a button, after looking at cutouts: Pleiades (43 candidates, nearly all noise to the eye), Whirlpool (two), Flaming Star (five among the knots of the nebula), and Tarantula, Omega, Rosette and NGC 6914 (none).
-- Positions and redshifts from NED, spectroscopic only. Star positions from Gaia DR3 to correct the lens distortion (0.1 arcsec afterwards; the published plate solution is up to 28 pixels off at the edges).
-- Only objects that the picture shows: a source detected within 1.6 arcsec. Chance matches: 0.2%.
-- Left out: "galaxies" with z > 1 (three, doubtful), and whatever is too faint to be made out by eye.
+- Positions and redshifts from NED; for M101 spectroscopic only. Star positions from Gaia DR3 to correct the lens distortion (0.1 arcsec afterwards; the published plate solution is up to 28 pixels off at the edges).
+- Only objects that the picture shows: a source detected within 1.6 arcsec (Veil: 2.4). A random place has one that close in 0.2% (M101) to 1.1% (Hidden Galaxy).
+- Left out: "galaxies" with z > 1 (three in M101, doubtful), and whatever is too faint to be made out by eye.
 - Light travel time from the redshift with H0 = 67.7, Om = 0.31, flat.
 
 Tied to one picture: the entry names the deep zoom it was made for, and the button appears only for that one.
 
-Not doing: other pictures (Whirlpool shows 1 of 15), clicking single objects, names of the galaxies, sound, tours.
+Not doing: clicking single objects, names of the galaxies, sound, tours.
 
 ## Checks
 - Node tests for the logic modules and the data; a browser test per feature; real pictures compared with the sky survey.

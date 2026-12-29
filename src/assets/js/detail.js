@@ -1685,7 +1685,8 @@
 		 * It goes to the middle of the picture, or, when that is out of view, to
 		 * the middle of what the visitor is looking at. Always the latter, as it
 		 * was at first, put it beside the galaxy after a small drag on a phone.
-		 * The view stays where it is. It moves only when the Moon and its label do
+		 * The view stays where it is. It moves only when the Moon and its label
+		 * would be cut off at the picture's middle (then it moves there), or do
 		 * not fit on the screen: the Moon is larger than the picture (Tarantula,
 		 * Whirlpool), or the visitor is zoomed in close. A Moon that fills the
 		 * whole screen is a gray wash and shows no size at all.
@@ -1700,20 +1701,20 @@
 			if (!item || !activeVariant) return;             // tiles are still opening
 
 			var pic   = item.getBounds();
-			var view  = viewer.viewport.getBounds();
+			var view  = viewer.viewport.getBoundsNoRotate();    // the R key turns the picture
 			var pixel = view.width / viewer.viewport.getContainerSize().x;
 			var size  = DSWcs.moonWidthFrac(activeVariant.sky.fovW) * pic.width;
 			var large = size > Math.min(pic.width, pic.height);
-			// Is there room for the Moon and its label (130 by 43 pixels) around
-			// the middle of the picture? In pixels: the R key turns the picture.
-			var spot  = viewer.viewport.viewportToViewerElementCoordinates(pic.getCenter());
+			// How far the middle of the picture is from the middle of the view, in
+			// pixels to the right and down. Of the view as it will be once it has
+			// come to rest, like all other numbers here.
+			var look  = viewer.viewport.getCenter();
+			var away  = pic.getCenter().minus(look).rotate(viewer.viewport.getRotation()).divide(pixel);
 			var box   = viewer.viewport.getContainerSize();
-			var half  = size / 2 / pixel, side = Math.max(half, 65);
-			var shows = spot.x >= side && spot.x <= box.x - side && spot.y >= half && spot.y <= box.y - half - 45;
+			var seen  = Math.abs(away.x) < box.x / 2 && Math.abs(away.y) < box.y / 2;
 			// OSD lets the picture be dragged half out of view, so the middle of
 			// the view can be off the picture: keep the Moon's center on it.
-			var look  = viewer.viewport.getCenter();
-			var mid   = large || shows ? pic.getCenter() : new OpenSeadragon.Point(
+			var mid   = large || seen ? pic.getCenter() : new OpenSeadragon.Point(
 				Math.min(Math.max(look.x, pic.x), pic.x + pic.width),
 				Math.min(Math.max(look.y, pic.y), pic.y + pic.height)
 			);
@@ -1746,7 +1747,13 @@
 
 			// The label hangs under the Moon at a fixed size, about 43 screen
 			// pixels, whatever the zoom.
-			if (!large && size <= view.width && size + 2 * 45 * pixel <= view.height) return;
+			if (!large && size <= view.width && size + 2 * 45 * pixel <= view.height) {
+				// It fits. Is it cut off where it lies? The label is about 130 wide.
+				var half = size / 2 / pixel;
+				if (seen && !keepView && (Math.abs(away.x) > box.x / 2 - Math.max(half, 65)
+					|| away.y < half - box.y / 2 || away.y > box.y / 2 - half - 45)) viewer.viewport.panTo(mid);
+				return;
+			}
 
 			// need = how wide the view must be to hold a box.
 			var aspect = viewer.viewport.getAspectRatio();

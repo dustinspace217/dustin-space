@@ -15,7 +15,8 @@ async function openViewer(page, slug, width, height) {
 	await page.locator('.zoom-trigger').first().click();
 	await expect(page.locator('.osd-moon-btn')).toBeVisible({ timeout: 15000 });
 }
-const oldest = (({ quasars, galaxies }) => [...quasars, ...galaxies].sort((a, b) => b[2] - a[2])[0].slice(0, 2))(require('../../src/_data/behind.json')['m101-pinwheel-galaxy']);
+const data = require('../../src/_data/behind.json');
+const oldest = (({ quasars, galaxies }) => [...quasars, ...galaxies].sort((a, b) => b[2] - a[2])[0].slice(0, 2))(data['m101-pinwheel-galaxy']);
 /** middle: the place in the picture that is in the middle of the viewer, in thousandths of its size. */
 const middle = (page) => page.evaluate(() => {
 	const viewer = OpenSeadragon.getViewer('osd-viewer'), item = viewer.world.getItemAt(0), size = item.getContentSize();
@@ -118,30 +119,115 @@ test('@ci behind M101: closed and opened again, there is one layer; other pictur
 	await expect(page.locator('.osd-behind-btn')).toHaveCount(0);
 });
 
-for (const [slug, width, height, says, story] of [
-	['andromeda-galaxy', 6242, 4171, /^Behind Andromeda this picture shows +99 galaxies and +2 quasars .*“About” means an estimate/, /^The faint blue speck .* measured here, a quasar\. .* 10\.7 billion light-years .* before there was a Sun\.$/],
-	['hidden-galaxy', 4508, 2963, /^Behind the Hidden Galaxy this picture shows +18 galaxies\. .*“About” means an estimate/, /^The bright oval .* measured here, a galaxy\. .* traveled 500 million light-years to get here\.$/],
-	['orion-nebula', 6179, 4081, /^Behind the Orion Nebula this picture shows +7 galaxies\. /, /measured here, a galaxy\. .* traveled 890 million light-years to get here\.$/],
-	['veil-nebula', 6142, 4065, /^Behind the Veil Nebula this picture shows +16 galaxies\. /, /measured here, a galaxy\. .* traveled 1\.1 billion light-years to get here\.$/],
+for (const [slug, width, height, says, number, button, story] of [
+	['andromeda-galaxy', 6242, 4171, /^Behind Andromeda this picture shows +99 galaxies and +2 quasars .*“About” means an estimate/, '10.7 billion light-years', 'Show the farthest',
+		/^The faint blue speck .* measured here, a quasar\. .* 10\.7 billion light-years .* before there was a Sun\.$/],
+	['hidden-galaxy', 4508, 2963, /^Behind the Hidden Galaxy this picture shows +18 galaxies\. .*“About” means an estimate/, 'about 2 billion light-years', 'Show the farthest measured',
+		/^The bright oval .* measured here, a galaxy\. .* traveled 500 million light-years to get here\.$/],
+	['orion-nebula', 6179, 4081, /^Behind the Orion Nebula this picture shows +7 galaxies\. /, 'about 2 billion light-years', 'Show the farthest measured',
+		/^The small golden smudge .* measured here, a galaxy\. .* traveled 890 million light-years to get here\.$/],
+	['veil-nebula', 6142, 4065, /^Behind the Veil Nebula this picture shows +10 galaxies\. /, '1.1 billion light-years', 'Show the farthest',
+		/^The faint smudge .* measured here, a galaxy\. .* traveled 1\.1 billion light-years to get here\.$/],
 ]) {
 	test(`@ci behind ${slug}: what the button says, on a phone`, async ({ page }) => {
+		// What is written and how many circles are drawn on the layer.
+		await page.addInitScript(() => {
+			window.written = new Set();
+			window.circles = 0;
+			const P = CanvasRenderingContext2D.prototype, { fillText, arc } = P, ours = (c) => c.canvas.className.includes('osd-behind');
+			P.fillText = function (text, ...rest) { if (ours(this)) window.written.add(text); return fillText.call(this, text, ...rest); };
+			P.arc = function (...rest) { if (ours(this)) window.circles++; return arc.call(this, ...rest); };
+		});
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openViewer(page, slug, width, height);
 		await page.locator('.osd-behind-btn').click();
 		const legend = page.locator('.osd-behind-legend').first();
 		await expect(legend).toHaveText(says);
-		await expect(legend.locator('i')).toHaveCount(says.source.includes('quasars') ? 2 : 1);
-		expect(await inked(page)).toBeGreaterThan(200);
+		expect(await legend.locator('i').evaluateAll((all) => all.map((i) => i.className))).toEqual(says.source.includes('quasars') ? ['', 'is-quasar'] : ['']);
+		// There is room for it once the names that show at first have faded.
+		await expect.poll(() => page.evaluate(() => [...window.written]), { timeout: 12000 }).toContain(number);
+		const { galaxies, quasars } = data[slug];
+		expect(await page.evaluate(() => window.circles)).toBeGreaterThanOrEqual(galaxies.length);
 		// The longest text there is must not reach the toolbar or leave the screen.
 		const box = await legend.boundingBox(), bar = await page.locator('.osd-behind-btn').boundingBox();
 		expect(box.x).toBeGreaterThanOrEqual(0);
 		expect(box.x + box.width).toBeLessThanOrEqual(390);
 		expect(box.y).toBeGreaterThan(bar.y + bar.height);
-		await page.getByRole('button', { name: 'Show the farthest' }).click();
+		await page.getByRole('button', { name: button, exact: true }).click();
 		await expect(page.locator('.osd-behind-found')).toBeVisible({ timeout: 10000 });
 		await expect(page.locator('.osd-behind-found')).toHaveText(story);
+		const far = [...quasars, ...galaxies].filter((o) => o.length === 3).sort((p, q) => q[2] - p[2])[0];
+		await expect.poll(async () => Math.hypot(...(await middle(page)).map((n, k) => n - far[k] * 1000))).toBeLessThan(3);
 	});
 }
+
+test('@ci behind M101: with the picture mirrored (F key) the rings go along', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 850 });
+	await openViewer(page, 'm101-pinwheel-galaxy', 6252, 4176);
+	await page.locator('.osd-behind-btn').click();
+	/** ink: whether something in the quasars' blue is drawn around the oldest one, or around its mirror image. */
+	const ink = () => page.locator('.osd-behind').evaluate((c, [x, y]) => {
+		const viewer = OpenSeadragon.getViewer('osd-viewer'), item = viewer.world.getItemAt(0), size = item.getContentSize(), k = window.devicePixelRatio;
+		const p = item.imageToViewerElementCoordinates(new OpenSeadragon.Point(x * size.x, y * size.y));
+		return [p.x, c.clientWidth - p.x].map((at) => {
+			const d = c.getContext('2d').getImageData((at - 8) * k, (p.y - 8) * k, 16 * k, 16 * k).data;
+			for (let n = 0; n < d.length; n += 4) if (d[n + 3] > 100 && d[n + 2] > d[n] + 60) return true;
+			return false;
+		});
+	}, oldest);
+	expect(await ink()).toEqual([true, false]);
+	await page.locator('#osd-viewer .openseadragon-canvas').first().focus();
+	await page.keyboard.press('f');
+	await expect.poll(ink).toEqual([false, true]);
+});
+
+test('@ci the Moon: on the middle of the picture as long as that is in view, and never cut off', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await openViewer(page, 'veil-nebula', 6142, 4065);
+	const button = page.locator('.osd-moon-btn'), moon = page.locator('.osd-moon');
+	const { width: W, height: H } = await page.locator('#osd-viewer').boundingBox();
+	/** place: put the picture's middle there. */
+	const place = (x, y) => page.evaluate(([x, y]) => {
+		const v = OpenSeadragon.getViewer('osd-viewer'), box = v.viewport.getContainerSize();
+		const c = v.world.getItemAt(0).getBounds().getCenter(), pixel = v.viewport.getBounds().width / box.x;
+		v.viewport.panTo(new OpenSeadragon.Point(c.x + (box.x / 2 - x) * pixel, c.y + (box.y / 2 - y) * pixel), true);
+	}, [x, y]);
+	/** rest: once nothing moves, where the picture's middle and the Moon's are in the viewer. */
+	const rest = async (time = 700) => {
+		await page.waitForTimeout(time);
+		return page.evaluate(() => {
+			const v = OpenSeadragon.getViewer('osd-viewer'), at = document.getElementById('osd-viewer').getBoundingClientRect();
+			const p = v.viewport.viewportToViewerElementCoordinates(v.world.getItemAt(0).getBounds().getCenter()), m = document.querySelector('.osd-moon').getBoundingClientRect();
+			return { picture: [p.x, p.y], moon: [m.x + m.width / 2 - at.x, m.y + m.height / 2 - at.y] };
+		});
+	};
+	const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+	// Where the picture's middle is, and whether the view must move for the Moon and its label.
+	for (const [x, y, moves] of [[W / 2 + 40, H / 2 + 30, false], [75, H / 2, false], [55, H / 2, true], [W - 75, H / 2, false], [W - 55, H / 2, true],
+		[W / 2, 37, false], [W / 2, 17, true], [W / 2, H - 82, false], [W / 2, H - 62, true]]) {
+		const where = `${x}, ${y}`;
+		await place(x, y);
+		await button.click();
+		const { picture, moon: at } = await rest();
+		expect(gap(at, picture), `${where}: on the picture's middle`).toBeLessThan(2);
+		if (moves) expect(gap(picture, [W / 2, H / 2]), `${where}: the view has moved`).toBeLessThan(2);
+		else expect(gap(picture, [x, y]), `${where}: the view has not moved`).toBeLessThan(2);
+		await button.click();
+		await expect(moon).toHaveCount(0);
+	}
+	// Pressed during a glide (a slow one, for this test) that takes the picture's middle out of view:
+	// the Moon goes to where the visitor will be looking.
+	await place(W / 2, H / 2);
+	await page.evaluate(() => {
+		const v = OpenSeadragon.getViewer('osd-viewer').viewport;
+		[v.zoomSpring, v.centerSpringX, v.centerSpringY].forEach((spring) => { spring.animationTime = 4; });
+		v.zoomTo(v.getHomeZoom() * 4);
+		v.panTo(new OpenSeadragon.Point(0.15, 0.3));
+	});
+	await button.click();
+	const { moon: at } = await rest(5000);
+	expect(gap(at, [W / 2, H / 2]), 'zoomed in on a corner').toBeLessThan(2);
+});
 
 for (const [width, height] of [[1400, 850], [390, 844]]) {
 	test(`@ci objects in M101, ${width} wide: no name covers another, and going closer brings them all`, async ({ page }) => {

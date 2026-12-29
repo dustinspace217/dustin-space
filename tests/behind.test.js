@@ -22,7 +22,9 @@ test('farthest: how old, and how that compares with the Sun', () => {
 });
 
 test('an estimated distance says so', () => {
-	assert.equal(label([0, 0, 3.46, 1]), 'about 3.5 billion light-years');
+	assert.equal(label([0, 0, 3.46, 1]), 'about 3 billion light-years');
+	assert.equal(label([0, 0, 0.57, 1]), 'about 600 million light-years');
+	assert.equal(label([0, 0, 0.96, 1]), 'about 1 billion light-years');
 	assert.equal(label([0, 0, 3.46]), '3.5 billion light-years');
 });
 

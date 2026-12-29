@@ -23,9 +23,14 @@
 		return age < 1 ? Math.max(1, Math.round(age * 100)) * 10 + ' million light-years' : age.toFixed(1) + ' billion light-years';
 	}
 
-	/** label: the distance of one object. A fourth value says that it is an estimate. */
+	/**
+	 * label: the distance of one object. A fourth value says that it is an estimate. Those are
+	 * uncertain by about 0.2 billion light-years, so they get one digit.
+	 */
 	function label(at) {
-		return (at[3] ? 'about ' : '') + travel(at[2]);
+		if (!at[3]) return travel(at[2]);
+		var round = Number(at[2].toPrecision(1));
+		return 'about ' + (round < 1 ? Math.round(round * 1000) + ' million light-years' : round + ' billion light-years');
 	}
 
 	/**
@@ -109,7 +114,7 @@
 		var button = document.createElement('button');
 		button.type = 'button';
 		button.className = 'osd-behind-far';
-		button.textContent = 'Show the farthest';
+		button.textContent = objects[0] === far ? 'Show the farthest' : 'Show the farthest measured';
 		button.hidden = true;            // the attribute, because the lightbox keeps the Tab key among what isn't hidden
 		button.addEventListener('click', showFarthest);
 		// The same words for screen readers. A place of its own that is always there:
@@ -140,7 +145,7 @@
 			var radius = Math.min(20, Math.max(2.5, item.viewportToImageZoom(viewer.viewport.getZoom()) * size.x * 0.0032));
 			var seen = objects.filter(function (o) {
 				var p = item.imageToViewerElementCoordinates(new OpenSeadragon.Point(o.at[0] * size.x, o.at[1] * size.y));
-				o.x = p.x;
+				o.x = viewer.viewport.getFlip() ? w - p.x : p.x;      // the F key mirrors the picture, but not these numbers
 				o.y = p.y;
 				return o.x > -radius && o.x < w + radius && o.y > -radius && o.y < h + radius;
 			});

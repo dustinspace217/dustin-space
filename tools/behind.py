@@ -47,6 +47,7 @@ from sky_tiles import ROOT, fetch, full_picture, plate_solution
 #   near      arcseconds between the catalogue position and the point of light
 #   faintest  brightness above the background, of 255; fainter ones can't be made out by eye
 #   not_seen  redshifts of those that turned out not to be there, looked at one by one
+#   flags     only for M101, which has plenty: nothing but NED's surest measurements, and no estimates
 #   looks     what the farthest measured one looks like. Look again if that one changes.
 PICTURES = {
     # The farthest quasar here (SDSS, z = 4.2) is fainter than `faintest` but clearly there.
@@ -57,7 +58,7 @@ PICTURES = {
     'hidden-galaxy': dict(name='the Hidden Galaxy', years=10.5, stars=17, near=1.6, faintest=27, not_seen=set(), looks='bright oval'),
     # Left out: 0.283, in the bright nebula and probably a part of it, and 0.293, hardly there.
     'orion-nebula': dict(name='the Orion Nebula', years=8.1, stars=17, near=1.6, faintest=22, not_seen={0.283, 0.293}, looks='small golden smudge'),
-    'veil-nebula': dict(name='the Veil Nebula', years=9.2, stars=14.5, near=2.4, faintest=27, not_seen=set(), looks='faint smudge'),
+    'veil-nebula': dict(name='the Veil Nebula', years=9.2, stars=14.5, near=2.4, faintest=35, not_seen=set(), looks='faint smudge'),
 }
 # Looked at and left out (2026-12-28): in the Pleiades nearly all 43 candidates are noise to the eye. In the
 # Flaming Star five of 157 known galaxies have a light in their place, among the knots of the nebula. In the
@@ -104,8 +105,9 @@ def measured(row, flags):
     if flags:
         return flag in flags
     # The first letter: S from a spectrum, P from brightness in several colors, U not stated. A U with an error
-    # below 0.0002 (60 km/s) can only be from a spectrum; in Andromeda they are Caldwell et al. 2009.
-    return (flag[:1] == 'S' and not flag.endswith('?')) or (flag[:1] == 'U' and 0 < float(row['zunc'] or 0) < 0.0002)
+    # below 0.001 can only be from a spectrum, because estimates are uncertain by 0.015 (Bilicki et al. 2014).
+    # In Andromeda most of them are from Caldwell et al. 2009.
+    return (flag[:1] == 'S' and not flag.endswith('?')) or (flag[:1] == 'U' and 0 < float(row['zunc'] or 0) < 0.001)
 
 
 def travel_time(z, hubble=67.7, matter=0.31, steps=4000):
@@ -203,8 +205,9 @@ def look(slug, cache, sheet):
         z, quasar, sure = float(row['z']), row['prefphytype'] == 'QSO', measured(row, rule.get('flags'))
         if away > rule['near'] or not (0 < px < width and 0 < py < height) or round(z, 3) in rule['not_seen']:
             continue
-        # Estimates only for galaxies: for quasars they are often far off.
-        if not sure and (quasar or rule.get('flags')):
+        # Estimates only for galaxies, because for quasars they are often far off, and not for the
+        # nearest, where the uncertainty is as large as the distance.
+        if not sure and (quasar or rule.get('flags') or z < 0.02):
             continue
         if not quasar and (z > GALAXY_LIMIT or lights['peak'][k] < rule['faintest']):
             continue
@@ -246,6 +249,8 @@ def main():
     options.add_argument('--dry-run', action='store_true', help="don't write behind.json")
     given = options.parse_args()
     given.cache.mkdir(parents=True, exist_ok=True)
+    if given.sheet:
+        given.sheet.mkdir(parents=True, exist_ok=True)
     path = ROOT / 'src/_data/behind.json'
     entries = json.loads(path.read_text())
     for slug in given.slug or PICTURES:

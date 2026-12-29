@@ -23,6 +23,26 @@
 		return age < 1 ? Math.max(1, Math.round(age * 100)) * 10 + ' million light-years' : age.toFixed(1) + ' billion light-years';
 	}
 
+	/** label: the distance of one object. A fourth value says that it is an estimate. */
+	function label(at) {
+		return (at[3] ? 'about ' : '') + travel(at[2]);
+	}
+
+	/**
+	 * legendText: what the button explains, in three parts, for the signs of a galaxy and a quasar
+	 * to go in between. Without quasars there are two.
+	 */
+	function legendText(data) {
+		var estimates = data.galaxies.some(function (o) { return o[3]; }), quasars = data.quasars.length;
+		var parts = ['Behind ' + data.name + ' this picture shows ', ' ' + data.galaxies.length + ' galaxies' + (quasars ? ' and ' : '')];
+		if (quasars) parts.push(' ' + quasars + ' quasars (galaxy cores lit up by matter falling into a black hole)');
+		parts[parts.length - 1] += (estimates ? '. ' : ' whose distance has been measured. ')
+			+ 'Each number is how far that light has traveled to get here. '
+			+ (estimates ? '“About” means an estimate from the galaxy’s color and brightness; the others were measured. ' : '')
+			+ 'Zoom in to see them.';
+		return parts;
+	}
+
 	/**
 	 * farthest: what to say about the oldest light in the picture.
 	 * @param {{quasar: boolean, at: number[], text: string}} object
@@ -63,15 +83,18 @@
 	 * @param {OpenSeadragon.Viewer} viewer
 	 * @param {Element} box  - the element around the viewer
 	 * @param {{name: string, farthestLooks: string, galaxies: number[][], quasars: number[][]}} data -
-	 *        each object is [x, y, age]: parts of the picture's width and height, billions of years
+	 *        each object is [x, y, age]: parts of the picture's width and height, billions of years;
+	 *        a fourth value, 1, when the age is an estimate
 	 * @returns {{toggle: function(): boolean, draw: function(), destroy: function()}} toggle
 	 *        returns whether it shows now; draw is for when the names of objects come or go
 	 */
 	function create(viewer, box, data) {
 		var showing = false, there = false;      // there: the farthest one is close up and in the middle
-		var objects = data.quasars.map(function (o) { return { at: o, quasar: true, text: travel(o[2]) }; })
-			.concat(data.galaxies.map(function (o) { return { at: o, quasar: false, text: travel(o[2]) }; }))
+		var objects = data.quasars.map(function (o) { return { at: o, quasar: true, text: label(o) }; })
+			.concat(data.galaxies.map(function (o) { return { at: o, quasar: false, text: label(o) }; }))
 			.sort(function (a, b) { return b.at[2] - a.at[2]; });
+		// Not an estimate: dust in front of a galaxy reddens it, which can throw that off.
+		var far = objects.find(function (o) { return !o.at[3]; });
 
 		var canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
 		canvas.className = 'osd-behind osd-overlay--hidden';
@@ -82,7 +105,7 @@
 		var found = document.createElement('p');         // about the farthest one, while it is in the middle
 		found.className = legend.className + ' osd-behind-found';
 		found.setAttribute('aria-hidden', 'true');
-		found.textContent = farthest(objects[0], data.farthestLooks);
+		found.textContent = farthest(far, data.farthestLooks);
 		var button = document.createElement('button');
 		button.type = 'button';
 		button.className = 'osd-behind-far';
@@ -96,9 +119,10 @@
 		spoken.setAttribute('role', 'status');
 		box.append(canvas, legend, found, button, spoken);
 
-		legend.append('Behind ' + data.name + ' this picture shows ', key(false), ' ' + data.galaxies.length + ' galaxies and ', key(true), ' '
-			+ data.quasars.length + ' quasars (galaxy cores lit up by matter falling into a black hole) whose distance has been measured. '
-			+ 'Each number is how far that light has traveled to get here. Zoom in to see them.');
+		legendText(data).forEach(function (part, n) {
+			if (n) legend.append(key(n === 2));
+			legend.append(part);
+		});
 
 		function draw() {
 			var item = viewer.world.getItemAt(0);
@@ -141,7 +165,7 @@
 			// The explanation has been read once people are among the galaxies. The words
 			// about the farthest one are true only while it is in the middle.
 			var was = there;
-			there = zoom > 3 && Math.hypot(objects[0].x - w / 2, objects[0].y - h / 2) < 40;
+			there = zoom > 3 && Math.hypot(far.x - w / 2, far.y - h / 2) < 40;
 			if (there !== was) spoken.textContent = there ? found.textContent : '';
 			// Back at the whole picture, the explanation is there again for screen readers too.
 			if (zoom <= 3 && !spoken.textContent) spoken.textContent = legend.textContent;
@@ -170,11 +194,11 @@
 			covers.forEach(function (c) { ctx.clearRect(c[0], c[2], c[1] - c[0], c[3] - c[2]); });
 		}
 
-		/** showFarthest: go to the oldest light in the picture, until it is as large as the viewer allows. */
+		/** showFarthest: go to the oldest light measured in the picture, until it is as large as the viewer allows. */
 		function showFarthest() {
 			var item = viewer.world.getItemAt(0);
 			if (!item) return;
-			var size = item.getContentSize(), at = objects[0].at, half = 50;      // pixels of the picture around it
+			var size = item.getContentSize(), at = far.at, half = 50;      // pixels of the picture around it
 			viewer.viewport.fitBoundsWithConstraints(
 				item.imageToViewportRectangle(at[0] * size.x - half, at[1] * size.y - half, 2 * half, 2 * half),
 				window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -214,5 +238,5 @@
 		return sign;
 	}
 
-	return { travel: travel, farthest: farthest, pickLabels: pickLabels, create: create };
+	return { travel: travel, label: label, legendText: legendText, farthest: farthest, pickLabels: pickLabels, create: create };
 }));

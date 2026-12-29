@@ -1,4 +1,4 @@
-// tests/probes/behind.spec.js: the "What's behind it" button in M101's viewer.
+// tests/probes/behind.spec.js: the "What's behind it" button in the viewers that have one.
 'use strict';
 const { test, expect } = require('@playwright/test');
 const fs   = require('node:fs');
@@ -114,9 +114,34 @@ test('@ci behind M101: closed and opened again, there is one layer; other pictur
 	await page.locator('.zoom-trigger').first().click();
 	await expect(page.locator('.osd-behind-btn')).toHaveAttribute('aria-pressed', 'false');
 	await expect(page.locator('.osd-behind')).toHaveCount(1);
-	await openViewer(page, 'orion-nebula', 6179, 4081);
+	await openViewer(page, 'omega-nebula', 5269, 5348);
 	await expect(page.locator('.osd-behind-btn')).toHaveCount(0);
 });
+
+for (const [slug, width, height, says, story] of [
+	['andromeda-galaxy', 6242, 4171, /^Behind Andromeda this picture shows +99 galaxies and +2 quasars .*“About” means an estimate/, /^The faint blue speck .* measured here, a quasar\. .* 10\.7 billion light-years .* before there was a Sun\.$/],
+	['hidden-galaxy', 4508, 2963, /^Behind the Hidden Galaxy this picture shows +18 galaxies\. .*“About” means an estimate/, /^The bright oval .* measured here, a galaxy\. .* traveled 500 million light-years to get here\.$/],
+	['orion-nebula', 6179, 4081, /^Behind the Orion Nebula this picture shows +7 galaxies\. /, /measured here, a galaxy\. .* traveled 890 million light-years to get here\.$/],
+	['veil-nebula', 6142, 4065, /^Behind the Veil Nebula this picture shows +16 galaxies\. /, /measured here, a galaxy\. .* traveled 1\.1 billion light-years to get here\.$/],
+]) {
+	test(`@ci behind ${slug}: what the button says, on a phone`, async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await openViewer(page, slug, width, height);
+		await page.locator('.osd-behind-btn').click();
+		const legend = page.locator('.osd-behind-legend').first();
+		await expect(legend).toHaveText(says);
+		await expect(legend.locator('i')).toHaveCount(says.source.includes('quasars') ? 2 : 1);
+		expect(await inked(page)).toBeGreaterThan(200);
+		// The longest text there is must not reach the toolbar or leave the screen.
+		const box = await legend.boundingBox(), bar = await page.locator('.osd-behind-btn').boundingBox();
+		expect(box.x).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width).toBeLessThanOrEqual(390);
+		expect(box.y).toBeGreaterThan(bar.y + bar.height);
+		await page.getByRole('button', { name: 'Show the farthest' }).click();
+		await expect(page.locator('.osd-behind-found')).toBeVisible({ timeout: 10000 });
+		await expect(page.locator('.osd-behind-found')).toHaveText(story);
+	});
+}
 
 for (const [width, height] of [[1400, 850], [390, 844]]) {
 	test(`@ci objects in M101, ${width} wide: no name covers another, and going closer brings them all`, async ({ page }) => {

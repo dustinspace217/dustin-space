@@ -1682,8 +1682,10 @@
 		/**
 		 * showMoon — lay a translucent Moon over the picture, at its scale.
 		 *
-		 * It goes to the middle of what the visitor is looking at, and the view
-		 * stays where it is. The view moves only when the Moon and its label do
+		 * It goes to the middle of the picture, or, when that is out of view, to
+		 * the middle of what the visitor is looking at. Always the latter, as it
+		 * was at first, put it beside the galaxy after a small drag on a phone.
+		 * The view stays where it is. It moves only when the Moon and its label do
 		 * not fit on the screen: the Moon is larger than the picture (Tarantula,
 		 * Whirlpool), or the visitor is zoomed in close. A Moon that fills the
 		 * whole screen is a gray wash and shows no size at all.
@@ -1702,10 +1704,16 @@
 			var pixel = view.width / viewer.viewport.getContainerSize().x;
 			var size  = DSWcs.moonWidthFrac(activeVariant.sky.fovW) * pic.width;
 			var large = size > Math.min(pic.width, pic.height);
+			// Is there room for the Moon and its label (130 by 43 pixels) around
+			// the middle of the picture? In pixels: the R key turns the picture.
+			var spot  = viewer.viewport.viewportToViewerElementCoordinates(pic.getCenter());
+			var box   = viewer.viewport.getContainerSize();
+			var half  = size / 2 / pixel, side = Math.max(half, 65);
+			var shows = spot.x >= side && spot.x <= box.x - side && spot.y >= half && spot.y <= box.y - half - 45;
 			// OSD lets the picture be dragged half out of view, so the middle of
 			// the view can be off the picture: keep the Moon's center on it.
 			var look  = viewer.viewport.getCenter();
-			var mid   = large ? pic.getCenter() : new OpenSeadragon.Point(
+			var mid   = large || shows ? pic.getCenter() : new OpenSeadragon.Point(
 				Math.min(Math.max(look.x, pic.x), pic.x + pic.width),
 				Math.min(Math.max(look.y, pic.y), pic.y + pic.height)
 			);

@@ -123,7 +123,7 @@ A new picture appears on that page by itself, with its distance and dates. For t
 
 ### The galaxies behind a picture
 
-"What's behind it" is there for M101 only. `tools/behind.py` finds candidates, but its limits were chosen by looking at that picture, so another one needs that look too.
+"What's behind it" is there for the pictures listed in `tools/behind.py`. To add one, give it an entry there, run `uv run tools/behind.py <slug> --dry-run --sheet <folder>`, look at the cutouts, and set its limits by what you can really see.
 
 ### Verifying success
 
